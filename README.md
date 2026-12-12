@@ -189,6 +189,8 @@ Ideas, issues and pull requests are welcome. Before you start:
 - use only documentation addresses in examples and test data (`192.0.2.0/24`, `198.51.100.0/24`,
   `203.0.113.0/24`, `2001:db8::/32`, AS 64496–64511), never data from a real network.
 
+To report a security problem, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
+
 **Translations** are a great first contribution. `cargo xtask i18n new <language>` creates the
 files, and [docs/TRANSLATING.md](docs/TRANSLATING.md) explains the rest.
 
