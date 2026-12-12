@@ -178,11 +178,15 @@ On macOS 27.0.1 (Apple Silicon, Ethernet and Wi-Fi both connected):
   is the responsible-app effect from ADR 005.
 - **Watch mode.** `--watch` started on the route socket. A unit test checks that dropping the
   watcher stops its thread in under 2 s. The process itself was ended with a signal, like Ctrl+C.
+- **Wi-Fi ↔ cable switch (acceptance criterion).** The maintainer ran `local --watch` with the cable
+  as the default route and Wi-Fi connected, unplugged the cable and plugged it back in (2026-12-13).
+  - Unplugging: a primary interface change from Ethernet to Wi-Fi, then the cable's link down, its
+    addresses removed and the DNS servers changed.
+  - Plugging back: the cable's link up, a primary interface change from Wi-Fi to Ethernet, then
+    its addresses and the DNS servers changed.
 
 Not verified:
 
-- **Pending: the Wi-Fi ↔ cable event on real hardware.** It needs the maintainer to switch the
-  network.
 - Windows and Linux at run time: the CI tests run there, but nobody looked at real output.
 - VPN, proxy and split DNS on a machine that has them: only the parsers' hand-written fixtures.
 - TCP statistics as root.

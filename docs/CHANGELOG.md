@@ -23,7 +23,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - ADR 010 records the sources, the macOS findings (TCP statistics hidden from unprivileged
   processes, idle ports that look "running", the system's own `utun` interfaces) and the check
   cadence.
-- Not verified yet: the Wi-Fi ↔ cable event on real hardware, which needs the maintainer.
+- Verified by the maintainer: unplugging and plugging back the cable while Wi-Fi stays connected
+  is reported as a primary interface change both ways.
 
 ### S05: result model and basic probes (2026-12-12)
 
