@@ -133,7 +133,7 @@ above fail.
 **`unsafe` code.** Windows probes call IP Helper and Winsock through FFI. `mynetdiag-probe`
 therefore uses its own lint table with `unsafe_code = "deny"` instead of the workspace's `forbid`;
 only modules with an explicit `#[allow(unsafe_code)]` and a `SAFETY:` comment on each block may use
-it (today: `examples/capabilities/windows.rs`). macOS and Linux probes stay safe Rust (`socket2`,
+it (`examples/capabilities/windows.rs` and, since S05, `src/sys/windows.rs`). macOS and Linux probes stay safe Rust (`socket2`,
 `nix`). The other crates keep `forbid`.
 
 ## Consequences

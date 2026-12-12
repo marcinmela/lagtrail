@@ -4,6 +4,21 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S05: result model and basic probes (2026-12-12)
+
+- `mynetdiag-probe` now has the probes the core will use (ADR 009):
+  - `ProbeSpec` / `ProbeResult` with the statuses `ok`, `timeout`, `error(code)`,
+    `skipped(reason)` and `blocked(permission)`, as serializable enums (no user-visible text);
+  - ICMP echo, UDP, TCP connect (closed with RST) and DNS (`hickory-proto` 0.26) from a fixed
+    source port with an optional TTL, using the per-OS mechanisms of ADR 004;
+  - late answers (`late_window`) and answers to earlier probes on the same flow
+    (`stale_replies`) are told apart from this probe's answer;
+  - `Prober`: a global packets-per-second budget (pacing plus a hard one-second cap), a hard
+    timeout and cancellation for every probe, and a watchdog.
+- The S02 spike's packet parser moved into the library (`mynetdiag_probe::packet`); the
+  `capabilities` example imports it.
+- Tests against loopback servers and TEST-NET-1, including the S05 acceptance criteria.
+
 ### Dependency updates (2026-12-12)
 
 - Merged Dependabot updates:
