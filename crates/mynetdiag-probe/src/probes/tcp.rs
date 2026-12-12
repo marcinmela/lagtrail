@@ -2,7 +2,8 @@
 //! the handshake, an RST or an ICMP error about the SYN. The socket is closed with RST
 //! (`SO_LINGER` 0, set **before** `connect` so every path, including timeout and cancellation,
 //! resets), which frees the source port at once without `SO_REUSEADDR` and leaves no
-//! TIME_WAIT. TTL-limited probes set `SO_REUSEADDR`, as ADR 004 decided.
+//! TIME_WAIT. TTL-limited probes set `SO_REUSEADDR`, as ADR 004 decided. On macOS the same
+//! flow (same ports and addresses) is not reliably reusable right after the RST (ADR 009).
 //!
 //! The kernel may retransmit the SYN within a long timeout; the budget counts one packet.
 

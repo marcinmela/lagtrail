@@ -38,8 +38,12 @@ async fn run(prober: &Prober, spec: &ProbeSpec) -> ProbeResult {
 }
 
 /// A free local port for `udp` or TCP (bound to port 0, then released).
+///
+/// It is picked on the unspecified address, which is what a probe binds its source port to: a
+/// port picked on loopback may still be in use on another local address, and the probe's bind
+/// then fails with `AddrInUse`.
 fn free_port(udp: bool) -> u16 {
-    let addr = SocketAddr::new(LOOPBACK, 0);
+    let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0);
     if udp {
         std::net::UdpSocket::bind(addr)
             .unwrap()
@@ -209,9 +213,8 @@ async fn udp_to_a_closed_port_is_port_unreachable() {
     assert!(result.rtt.is_some());
 }
 
-#[tokio::test]
-async fn tcp_connects_repeatedly_from_the_same_port() {
-    let prober = prober();
+/// A TCP server that accepts and drops every connection; returns its port.
+async fn tcp_server() -> u16 {
     let listener = TcpListener::bind((LOOPBACK, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
@@ -223,8 +226,18 @@ async fn tcp_connects_repeatedly_from_the_same_port() {
             }
         }
     });
+    port
+}
+
+/// The source port is bound again at once after each probe (RST close, no `SO_REUSEADDR`).
+/// Each probe goes to its own server: macOS does not reliably reuse the same flow (same ports
+/// and addresses) right after an RST close (ADR 009), and that is not what this test checks.
+#[tokio::test]
+async fn tcp_connects_repeatedly_from_the_same_port() {
+    let prober = prober();
     let source = free_port(false);
-    for _ in 0..3 {
+    for _ in 0..5 {
+        let port = tcp_server().await;
         let spec = ProbeSpec::tcp_connect(LOOPBACK, port).with_source_port(source);
         let result = run(&prober, &spec).await;
         assert_eq!(result.status, ProbeStatus::Ok, "{result:?}");
