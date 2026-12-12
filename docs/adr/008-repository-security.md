@@ -33,6 +33,9 @@ Option 3, together with the scanning and Actions settings below.
   - `Lint (rustfmt, clippy, ESLint, Prettier, i18n)`;
   - `Build and test (ubuntu-24.04)`, `Build and test (macos-latest)` and
     `Build and test (windows-latest)`.
+- The pull request branch must be up to date with `main` (strict status checks), so the checks
+  run on exactly what will land. This was added after two Dependabot pull requests each passed on
+  their own but, merged one after the other, left an inconsistent `Cargo.lock` on `main`.
 
 **Code and dependency scanning:**
 
@@ -73,6 +76,14 @@ Option 3, together with the scanning and Actions settings below.
   update whose notes contain an address can therefore fail the check. Ask Dependabot to recreate it
   (`@dependabot recreate`), or update by hand.
 
+- Once one pull request is merged, the other open ones fall behind `main`. Update them ("Update
+  branch" or a rebase) and wait for CI again. Dependabot rebases its own pull requests.
+- In code scanning, new alerts open review threads on the pull request, and these block the merge
+  until each alert is fixed or dismissed.
+- `windows` follows the version Tauri uses, so that a single copy is built and the types match.
+  Dependabot was told to ignore its 0.x updates (`@dependabot ignore this major version` on the
+  0.101 pull request). Move it by hand together with Tauri, or undo the ignore with
+  `@dependabot unignore windows`.
 - A new third-party action fails until it is added to the allowed list in Settings → Actions.
 - Dependabot cannot bump `dtolnay/rust-toolchain`, because it is pinned to a branch (`stable`), not
   a release. Move the SHA by hand now and then.
