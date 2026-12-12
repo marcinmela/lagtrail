@@ -94,6 +94,25 @@ pub fn location_state() -> PermissionState {
     return PermissionState::Unknown;
 }
 
+/// Whether this process may send ICMP without privileges (DESIGN §6, ADR 004).
+///
+/// macOS and Linux: opens and closes an ICMP datagram ("ping") socket; nothing is sent. On Linux
+/// it fails with `EACCES` when the user's group is outside `net.ipv4.ping_group_range`. Windows
+/// uses `IcmpSendEcho2`, which needs no privileges.
+pub fn icmp_state() -> PermissionState {
+    #[cfg(unix)]
+    {
+        use socket2::{Domain, Protocol, Socket, Type};
+        match Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::ICMPV4)) {
+            Ok(_) => PermissionState::Granted,
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => PermissionState::Denied,
+            Err(_) => PermissionState::Unknown,
+        }
+    }
+    #[cfg(not(unix))]
+    PermissionState::NotRequired
+}
+
 /// Which location notice to show on macOS, if any. `ssid_visible` is what CoreWLAN actually
 /// returned: R3 says the SSID can be missing even with permission, so both are checked.
 pub fn macos_location_notice(
@@ -137,6 +156,18 @@ mod tests {
             let id = notice.message_id();
             assert!(defined_with_body(en, id), "en: {id}");
             assert!(defined_with_body(pl, id), "pl: {id}");
+        }
+    }
+
+    #[test]
+    fn icmp_state_is_decided() {
+        let state = icmp_state();
+        if cfg!(target_os = "macos") {
+            // The ICMP datagram socket works without privileges on macOS (ADR 004).
+            assert_eq!(state, PermissionState::Granted);
+        }
+        if cfg!(windows) {
+            assert_eq!(state, PermissionState::NotRequired);
         }
     }
 

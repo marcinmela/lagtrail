@@ -14,3 +14,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [007](007-privacy-guard.md)                 | Privacy guard                                              | —       |
 | [008](008-repository-security.md)           | Repository security settings                               | —       |
 | [009](009-probe-engine.md)                  | Probe engine: results, packet budget, timeouts             | S05     |
+| [010](010-local-connection-adapters.md)     | Local connection adapters                                  | S06     |

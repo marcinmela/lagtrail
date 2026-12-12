@@ -62,6 +62,28 @@ impl Localizer {
         }
         id.to_owned()
     }
+
+    /// Formats attribute `attribute` of message `id` (for example a notice's `.body`); returns
+    /// `id.attribute` when no language has it.
+    pub fn format_attribute(
+        &self,
+        id: &str,
+        attribute: &str,
+        args: Option<&FluentArgs<'_>>,
+    ) -> String {
+        for bundle in &self.bundles {
+            if let Some(attr) = bundle
+                .get_message(id)
+                .and_then(|m| m.get_attribute(attribute))
+            {
+                let mut errors = Vec::new();
+                return bundle
+                    .format_pattern(attr.value(), args, &mut errors)
+                    .into_owned();
+            }
+        }
+        format!("{id}.{attribute}")
+    }
 }
 
 #[cfg(test)]
@@ -78,7 +100,7 @@ mod tests {
                 (
                     "en",
                     "a.ftl",
-                    "hello = Hello\nonly-en = Only English\npackets = { $count ->\n    [one] one packet\n   *[other] { $count } packets\n}\n",
+                    "hello = Hello\n    .tip = Say it\nonly-en = Only English\npackets = { $count ->\n    [one] one packet\n   *[other] { $count } packets\n}\n",
                 ),
                 (
                     "pl",
@@ -99,6 +121,14 @@ mod tests {
             l10n.format("missing-everywhere", None),
             "missing-everywhere"
         );
+    }
+
+    #[test]
+    fn formats_attributes_with_fallback() {
+        let l10n = Localizer::new(&catalog(), "pl");
+        // Polish "hello" has no `.tip`; English has.
+        assert_eq!(l10n.format_attribute("hello", "tip", None), "Say it");
+        assert_eq!(l10n.format_attribute("hello", "nope", None), "hello.nope");
     }
 
     #[test]

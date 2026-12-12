@@ -1,12 +1,54 @@
-//! Command-line version of MyNetDiag. Commands arrive from S08 (`mynetdiag scan`).
+//! Command-line version of MyNetDiag.
 //!
-//! For now it only prints a localized message, which shows that Rust code uses the
-//! same Fluent files as the UI (`locales/<code>/cli.ftl`).
+//! - `mynetdiag local [--json] [--watch] [--no-lan-check]` (S06): the local connection.
+//! - `mynetdiag scan` arrives in S08.
+//!
+//! All text comes from the same Fluent files as the UI (`locales/<code>/cli.ftl`).
+
+mod local;
+
+use std::process::ExitCode;
 
 use fluent_bundle::FluentArgs;
 use mynetdiag_i18n::{Catalog, Localizer, negotiate};
 
-fn main() {
+/// A parsed command line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Command {
+    Help,
+    Local(local::Args),
+}
+
+/// A command-line error, reported with its Fluent message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum UsageError {
+    UnknownCommand(String),
+    UnknownOption(String),
+}
+
+fn parse(args: &[String]) -> Result<Command, UsageError> {
+    let Some((command, rest)) = args.split_first() else {
+        return Ok(Command::Help);
+    };
+    match command.as_str() {
+        "help" | "--help" | "-h" => Ok(Command::Help),
+        "local" => {
+            let mut parsed = local::Args::default();
+            for arg in rest {
+                match arg.as_str() {
+                    "--json" => parsed.json = true,
+                    "--watch" => parsed.watch = true,
+                    "--no-lan-check" => parsed.lan_check = false,
+                    other => return Err(UsageError::UnknownOption(other.to_owned())),
+                }
+            }
+            Ok(Command::Local(parsed))
+        }
+        other => Err(UsageError::UnknownCommand(other.to_owned())),
+    }
+}
+
+fn localizer() -> Localizer {
     let catalog = Catalog::builtin().expect("embedded languages.toml is valid");
     // MYNETDIAG_LANG overrides the system language (e.g. MYNETDIAG_LANG=pl).
     let requested: Vec<String> = std::env::var("MYNETDIAG_LANG")
@@ -23,9 +65,79 @@ fn main() {
             .map(|l| l.code.as_str()),
     );
     let language = negotiate(&requested, &available, &catalog.default_language);
-    let l10n = Localizer::new(&catalog, &language);
+    Localizer::new(&catalog, &language)
+}
 
-    let mut args = FluentArgs::new();
-    args.set("version", env!("CARGO_PKG_VERSION"));
-    println!("{}", l10n.format("cli-not-implemented", Some(&args)));
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let l10n = localizer();
+    match parse(&args) {
+        Ok(Command::Help) => {
+            println!("{}", l10n.format("cli-usage", None));
+            ExitCode::SUCCESS
+        }
+        Ok(Command::Local(args)) => local::run(&l10n, args),
+        Err(error) => {
+            let mut fargs = FluentArgs::new();
+            let id = match &error {
+                UsageError::UnknownCommand(c) => {
+                    fargs.set("command", c.clone());
+                    "cli-error-unknown-command"
+                }
+                UsageError::UnknownOption(o) => {
+                    fargs.set("option", o.clone());
+                    "cli-error-unknown-option"
+                }
+            };
+            eprintln!("{}\n", l10n.format(id, Some(&fargs)));
+            eprintln!("{}", l10n.format("cli-usage", None));
+            ExitCode::from(2)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn parses_commands_and_options() {
+        assert_eq!(parse(&args(&[])), Ok(Command::Help));
+        assert_eq!(parse(&args(&["--help"])), Ok(Command::Help));
+        assert_eq!(
+            parse(&args(&["local"])),
+            Ok(Command::Local(local::Args::default()))
+        );
+        assert_eq!(
+            parse(&args(&["local", "--json", "--watch", "--no-lan-check"])),
+            Ok(Command::Local(local::Args {
+                json: true,
+                watch: true,
+                lan_check: false
+            }))
+        );
+        assert_eq!(
+            parse(&args(&["scan"])),
+            Err(UsageError::UnknownCommand("scan".into()))
+        );
+        assert_eq!(
+            parse(&args(&["local", "--jsn"])),
+            Err(UsageError::UnknownOption("--jsn".into()))
+        );
+    }
+
+    #[test]
+    fn usage_is_translated() {
+        let catalog = Catalog::builtin().unwrap();
+        for code in ["en", "pl"] {
+            let l10n = Localizer::new(&catalog, code);
+            let usage = l10n.format("cli-usage", None);
+            assert!(usage.contains("local"), "{code}: {usage}");
+            assert!(usage.contains("--json"), "{code}");
+        }
+    }
 }

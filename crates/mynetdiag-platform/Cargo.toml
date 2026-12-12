@@ -8,6 +8,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Interfaces, addresses, default gateway, per-interface DNS servers and byte counters on every
+# OS (S06). The gateway MAC it reads from the ARP table is informational only (ADR 005).
+netdev = { version = "0.48", default-features = false, features = ["gateway"] }
 serde = { version = "1", features = ["derive"] }
 socket2 = "0.6"
 
@@ -15,7 +18,7 @@ socket2 = "0.6"
 serde_json = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-netdev = { version = "0.48", default-features = false, features = ["gateway"] }
+libc = "0.2.172"
 objc2 = "0.6.5"
 objc2-core-location = { version = "0.3.2", default-features = false, features = [
   "std",

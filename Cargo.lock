@@ -2042,6 +2042,8 @@ version = "0.1.0"
 dependencies = [
  "fluent-bundle",
  "mynetdiag-i18n",
+ "mynetdiag-platform",
+ "serde_json",
  "sys-locale",
 ]
 
