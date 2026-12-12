@@ -4,6 +4,18 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### Dependency updates (2026-12-12)
+
+- Merged Dependabot updates:
+  - `serde_with` 3.25.0, which fixes the panic advisory;
+  - `actions/checkout`, `actions/setup-node` and `actions/upload-artifact` v7, pinned to SHAs;
+  - `windows-sys` 0.101 (a dev-dependency of the S02 example).
+- Fixed `Cargo.lock` after two of those pull requests were merged one after the other: each had
+  passed CI on its own, but the combined lockfile was ambiguous.
+- Deferred:
+  - `windows` stays on 0.62, the version Tauri uses, so a single copy of the crate is built;
+  - TypeScript 7 waits until `typescript-eslint` supports it.
+
 ### CodeQL triage (2026-12-12)
 
 - `wifi/windows.rs`:
