@@ -92,7 +92,8 @@ DOC_ASNS = [(64496, 64511), (65536, 65551), (64512, 65534), (4200000000, 4294967
 ALLOWED_EMAIL_DOMAINS = ("users.noreply.github.com", "noreply.github.com", "example.com",
                          "example.org", "example.net")
 ALLOWED_EMAIL_TLDS = (".example", ".test", ".invalid", ".localhost", ".local")
-ALLOWED_EMAILS = {"git@github.com", "noreply@github.com", "noreply@anthropic.com"}
+# GitHub service addresses; support@ is in the Signed-off-by trailer of every Dependabot commit
+ALLOWED_EMAILS = {"git@github.com", "noreply@github.com", "support@github.com", "noreply@anthropic.com"}
 PERSONAL_EMAIL_DOMAINS = re.compile(
     r"@(gmail|googlemail|outlook|hotmail|live|msn|icloud|me|mac|yahoo|ymail|aol|proton|protonmail|pm|gmx|"
     r"wp|o2|onet|op|interia|poczta|tlen|vp|autograf|buziaczek|int|go2|spoko|amorki|tutanota|tuta|zoho|"

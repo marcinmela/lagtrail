@@ -12,3 +12,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [005](005-wifi-and-os-permissions.md)       | Wi-Fi and OS permissions                                   | S03     |
 | [006](006-charts-and-timer-limits.md)       | Charts and timer limits                                    | S04     |
 | [007](007-privacy-guard.md)                 | Privacy guard                                              | —       |
+| [008](008-repository-security.md)           | Repository security settings                               | —       |

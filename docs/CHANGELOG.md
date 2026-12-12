@@ -4,6 +4,19 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### Repository security (2026-12-12)
+
+- `SECURITY.md`: report vulnerabilities through GitHub private vulnerability reporting; never attach
+  real network data.
+- `.github/dependabot.yml`: weekly grouped updates for Cargo, npm and GitHub Actions.
+- Every action in the workflows is pinned to a full commit SHA.
+- The privacy guard allows GitHub's support address, which is in the `Signed-off-by` trailer of
+  Dependabot commits.
+- ADR 008 records the repository settings that live outside the code:
+  - the `main` ruleset;
+  - CodeQL, Dependabot and secret scanning;
+  - the Actions allow-list and fork approval.
+
 ### Documentation cleanup (2026-12-12)
 
 - Process notes removed from `docs/DESIGN.md`, `docs/PLAN.md`, `docs/TRANSLATING.md`, ADR 001

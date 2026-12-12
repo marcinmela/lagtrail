@@ -38,6 +38,7 @@ GLOBAL_V6 = "2a02" + ":1234:5678::1"
 PRIVATE_NET = ".".join(["192", "168", "77", "0"]) + "/24"
 LAN_HOST = "ping kitchen-pi" + ".local"
 OTHER_EMAIL = "user" + "@" + "corp.example.org.pl"
+DEPENDABOT_SIGNOFF = "Signed-off-by: dependabot[bot] <" + "support" + "@" + "github.com>"
 
 
 def empty_identity():
@@ -75,6 +76,9 @@ class ScanLineTests(unittest.TestCase):
                 "Mail user@example.com, path /Users/<user>/dev and ~/dev, Chrome/120.0.0.0, OID 1.3.6.1.4.1.\n"
                 "Ranges 2000::/3 and fc00::/7, file config/.env.local, router.local.")
         self.assertEqual(scan(text), set())
+
+    def test_dependabot_signoff_passes(self):
+        self.assertEqual(scan("Bump serde_with from 3.20.0 to 3.21.0\n\n" + DEPENDABOT_SIGNOFF), set())
 
     def test_generic_patterns_need_review(self):
         for text in (PUBLIC_IP, PRIVATE_IP, PUBLIC_IP + "/32", ".".join(["11", "22", "33", "0"]) + "/24",
