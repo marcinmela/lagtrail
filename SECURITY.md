@@ -28,9 +28,9 @@ values (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`,
 
 ## What to expect
 
-This is a small project run by one maintainer. Reports are acknowledged on a best-effort basis,
-usually within a week. A confirmed problem is fixed on `main` and, when that is done, published as
-a GitHub security advisory with credit to the reporter, unless they prefer to stay anonymous.
+This is a small project run by one maintainer, so reports are handled on a best-effort basis. A
+confirmed problem is fixed on `main` and then published as a GitHub security advisory with credit
+to the reporter, unless they prefer to stay anonymous.
 
 ## Scope
 

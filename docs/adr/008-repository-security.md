@@ -39,8 +39,9 @@ Option 3, together with the scanning and Actions settings below.
 - Dependabot alerts and security updates are on. Weekly version updates for Cargo, npm and
   Actions are configured in `.github/dependabot.yml`.
 - CodeQL runs with the default setup (the detected languages, including Rust and Actions).
-- Secret scanning and push protection are on. Non-provider patterns and validity checks need
-  GitHub Secret Protection, which personal repositories do not have.
+- Secret scanning and push protection are on. Turning on non-provider patterns and validity
+  checks was accepted by the API, but both stayed disabled on this personal repository. They are
+  likely part of GitHub Secret Protection.
 - Private vulnerability reporting is on. `SECURITY.md` points reporters to it, so no e-mail
   address is published.
 
@@ -64,6 +65,14 @@ Option 3, together with the scanning and Actions settings below.
   Rules.
 - Adding a CI job does not make it required. Add its check name to the ruleset as well, and remove
   a check from the ruleset before renaming its job; otherwise every pull request waits forever.
+- Dependabot commits pass the required privacy check:
+  - their author is a `users.noreply.github.com` address;
+  - the guard allows GitHub's support address, which is in their `Signed-off-by` trailer.
+
+  The guard still scans the rest of each message, which holds the upstream release notes. A rare
+  update whose notes contain an address can therefore fail the check. Ask Dependabot to recreate it
+  (`@dependabot recreate`), or update by hand.
+
 - A new third-party action fails until it is added to the allowed list in Settings → Actions.
 - Dependabot cannot bump `dtolnay/rust-toolchain`, because it is pinned to a branch (`stable`), not
   a release. Move the SHA by hand now and then.
