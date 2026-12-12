@@ -1,0 +1,20 @@
+[package]
+name = "mynetdiag-cli"
+description = "MyNetDiag command-line version"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mynetdiag"
+path = "src/main.rs"
+
+[dependencies]
+fluent-bundle = "0.16"
+mynetdiag-i18n.workspace = true
+sys-locale = "0.3"
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Code-signing entitlements for the macOS bundle (ADR 005). Tauri signs with the hardened runtime,
+  under which Core Location ignores authorization requests unless this entitlement is present.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.personal-information.location</key>
+  <true/>
+</dict>
+</plist>

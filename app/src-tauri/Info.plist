@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged by Tauri into the app bundle's Info.plist (and embedded in `tauri dev` builds).
+  Usage descriptions for the macOS permission prompts (ADR 005). These strings are shown by
+  macOS itself, so they cannot come from locales/*.ftl; translations would need
+  <lang>.lproj/InfoPlist.strings in the bundle.
+-->
+<plist version="1.0">
+<dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>MyNetDiag tests your router and other devices on your local network to find where connection problems come from.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>macOS shows the Wi-Fi network name and access point only to apps with location access. MyNetDiag does not use your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>macOS shows the Wi-Fi network name and access point only to apps with location access. MyNetDiag does not use your location.</string>
+</dict>
+</plist>

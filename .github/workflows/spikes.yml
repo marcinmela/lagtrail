@@ -1,0 +1,107 @@
+# S04 spike (docs/adr/006-charts-and-timer-limits.md): runs the ECharts benchmark in the real
+# WebView of each OS (WKWebView, WebView2, WebKitGTK) and a short timer drift run, then puts
+# the numbers into the job summary and uploads them. Runners are shared VMs without a GPU
+# (Linux under Xvfb): the numbers are for comparing engines, not representative of desktops.
+# The jobs fail only when the app crashes or times out, never on timing thresholds.
+name: Spikes
+
+on:
+  pull_request:
+    paths:
+      - 'app/src-tauri/src/spikes/**'
+      - 'app/ui/src/spikes/**'
+      - 'app/ui/spikes/**'
+      - '.github/workflows/spikes.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spikes-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: '24'
+  LINUX_PACKAGES: >-
+    libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+    libxdo-dev libssl-dev patchelf xvfb
+
+jobs:
+  bench:
+    name: Chart benchmark and timers (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Software rendering under Xvfb; the DMA-BUF renderer needs a GPU.
+      WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: clippy (spikes feature)
+        run: cargo clippy -p mynetdiag-app --all-targets --features spikes --locked -- -D warnings
+      - name: Rust tests (spikes feature)
+        run: cargo test -p mynetdiag-app --features spikes --locked
+      - name: Build app with the spike pages
+        run: MYNETDIAG_SPIKES=1 npm run tauri -- build --debug --no-bundle --features spikes
+
+      - name: Run chart benchmark
+        run: |
+          app=target/debug/mynetdiag-app
+          [ "$RUNNER_OS" = Windows ] && app=target/debug/mynetdiag-app.exe
+          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" "$@"; else "$@"; fi; }
+          set +e
+          run "$app" --spike=charts-bench --out=spike-out/charts --timeout=25m 2>&1 | tee spike-out-charts.log
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "exit code: $code"
+          if [ -f spike-out/charts/results.md ]; then
+            cat spike-out/charts/results.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No results; last progress:"; tail -20 spike-out/charts/progress.log || true
+          fi
+          # 1 = some scenario failed (listed in the results); 3 = watchdog timeout.
+          [ -f spike-out/charts/results.json ] && [ "$code" -ne 3 ]
+
+      - name: Run timers (3 min, not representative)
+        run: |
+          app=target/debug/mynetdiag-app
+          [ "$RUNNER_OS" = Windows ] && app=target/debug/mynetdiag-app.exe
+          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1280x1024x24" "$@"; else "$@"; fi; }
+          run "$app" --spike=timers --app-nap=allow --duration=3m --out=spike-out/timers &
+          if [ "$RUNNER_OS" = macOS ]; then
+            "$app" --spike=timers --app-nap=prevent --duration=3m --out=spike-out/timers &
+          fi
+          wait
+          {
+            echo "## Timers on a CI runner (3 min, VM: not representative)"
+            "$app" --spike-timer-report spike-out/timers/*.csv
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-results-${{ matrix.os }}
+          path: |
+            spike-out/
+            spike-out-charts.log
+          if-no-files-found: warn

@@ -1,0 +1,57 @@
+[package]
+name = "mynetdiag-platform"
+description = "MyNetDiag platform adapters (macOS, Windows, Linux)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+socket2 = "0.6"
+
+[dev-dependencies]
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+netdev = { version = "0.48", default-features = false, features = ["gateway"] }
+objc2 = "0.6.5"
+objc2-core-location = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "CLLocationManager",
+] }
+objc2-core-wlan = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "CWChannel",
+  "CWInterface",
+  "CWWiFiClient",
+  "CoreWLANTypes",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSData",
+  "NSProcessInfo",
+  "NSString",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2.172"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+  "Networking_Connectivity",
+  "Win32_Foundation",
+  "Security_Authorization_AppCapabilityAccess",
+  "Win32_NetworkManagement_WiFi",
+] }
+
+# Same as `[workspace.lints]`, except `unsafe_code`: this crate calls OS APIs (CoreWLAN,
+# CoreLocation, the WLAN API, netlink), which needs `unsafe`. `forbid` cannot be relaxed
+# per module, so it is `deny` here and each FFI module opts in with `#[allow(unsafe_code)]`
+# (ADR 005).
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

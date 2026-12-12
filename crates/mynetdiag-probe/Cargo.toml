@@ -1,0 +1,33 @@
+[package]
+name = "mynetdiag-probe"
+description = "MyNetDiag network probes: ICMP, UDP, TCP, DNS, HTTP, TTL"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[[example]]
+name = "capabilities"
+# Run the packet parser's unit tests in `cargo test --workspace` (ADR 004).
+test = true
+
+# Not `workspace = true`: the Windows part of the S02 spike (examples/capabilities/windows.rs)
+# calls IP Helper and Winsock through FFI, which needs `unsafe` (ADR 004). `deny` still rejects
+# `unsafe` everywhere else; only code under an explicit `#[allow(unsafe_code)]` may use it.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dev-dependencies]
+socket2 = { version = "0.6", features = ["all"] }
+
+[target."cfg(unix)".dev-dependencies]
+nix = { version = "0.32.0", features = ["net", "poll", "socket", "uio", "user"] }
+
+[target."cfg(windows)".dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_UI_Shell", "Win32_System_IO"] }

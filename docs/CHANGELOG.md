@@ -1,0 +1,82 @@
+# Changelog
+
+Session notes (docs/PLAN.md, definition of done). Newest first.
+
+## [Unreleased]
+
+### Documentation cleanup (2026-12-12)
+
+- Process notes removed from `docs/DESIGN.md`, `docs/PLAN.md`, `docs/TRANSLATING.md`, ADR 001
+  and `CLAUDE.md`. The name decision now reads "MyNetDiag, to be confirmed before release".
+
+### S04: spike: charts and timers (2026-12-12)
+
+- Risks R5 and R6 checked; decisions and measured numbers in ADR 006.
+- Spike code behind the `spikes` cargo feature (not in normal builds): an ECharts benchmark page
+  (separate Vite entry, `MYNETDIAG_SPIKES=1`) run in the real WebView with `--spike=charts-bench`,
+  and a `tokio` timer drift harness with App Nap allowed or prevented (`--spike=timers`,
+  `--spike-timer-report`).
+- `.github/workflows/spikes.yml`: the benchmark and a short timer run in WKWebView, WebView2 and
+  WebKitGTK on CI, results in the job summary and artifacts.
+- `echarts` 6.1.0 added as a dependency (used only by the benchmark so far).
+
+### README as a project landing page (2026-12-12)
+
+- `README.md` rewritten as a landing page: a status notice at the top, the problem the app solves,
+  its main features with the design mockups, how it works, platforms and status, tech stack,
+  building from source, contributing and license.
+- `docs/mockups/*.svg`: the subtitle under the app name in the sidebar is removed.
+
+### Privacy guard (2026-12-12)
+
+- `tools/privacy-guard/privacy_guard.py`: a checker for private data in outgoing commits. It looks
+  for real network identifiers, home paths, personal e-mail addresses, secrets, sensitive files,
+  Claude attribution trailers and images nobody has looked at. It has unit tests and uses only the
+  Python standard library.
+- `.githooks/pre-push`, the `privacy.yml` workflow, `.privacy-allowlist` (synthetic LAN
+  placeholders), a project `CLAUDE.md`, and ADR 007.
+
+### S03: spike, Wi-Fi and OS permissions (2026-12-12)
+
+- `mynetdiag-platform`: Wi-Fi read paths for macOS (CoreWLAN), Windows (WinRT
+  `GetConnectedSsid` + WLAN API, runtime unverified) and Linux (nl80211 over generic netlink,
+  runtime unverified); macOS Location authorization (Core Location); macOS Local Network block
+  detection (immediate `EHOSTUNREACH` on UDP and TCP to a random on-link host other than the
+  gateway, which may be exempt as the DNS server); a redacted JSON report (no SSID, BSSID or
+  addresses). The crate uses `unsafe_code = "deny"` instead of the
+  workspace's `forbid`, with opt-ins in the FFI modules.
+- `examples/wifi_spike.rs` (CLI view) and the app's `wifi-spike` cargo feature (bundle view; off by
+  default, not wired into the UI).
+- `app/src-tauri/Info.plist`: `NSLocalNetworkUsageDescription`, `NSLocationUsageDescription`,
+  `NSLocationWhenInUseUsageDescription`. `app/src-tauri/Entitlements.plist` (referenced from
+  `tauri.conf.json`): `com.apple.security.personal-information.location`, without which the
+  hardened runtime suppresses the Location prompt.
+- `locales/{en,pl}/permissions.ftl`: drafts of the messages for missing permissions.
+- ADR 005 with the results on macOS 27.0.1.
+
+### S02: spike: unprivileged probes (2026-12-12)
+
+- `crates/mynetdiag-probe/examples/capabilities`: prints a works / no answer / needs privileges
+  matrix for ICMP echo, ICMP/UDP/TCP with a set TTL and per-flow attribution of ICMP Time Exceeded,
+  and UDP/TCP from a fixed source port. Its ICMP parser is unit-tested.
+- ADR 004 "Probes and privileges": macOS and Linux need no privileges for any probe the flow test
+  uses (TCP traceroute included, R2 closed); Linux ICMP echo depends on `ping_group_range` (R9
+  partly closed); Windows per-flow traceroute is permitted for a standard user but its delivery is
+  unverified (R1 open until a Windows 11 run).
+- DESIGN §4.1, §4.3, §6 and §18 updated with the results.
+- `mynetdiag-probe` uses `unsafe_code = "deny"` instead of the workspace `forbid` (Windows FFI).
+
+### S01: repository and application skeleton (2026-12-12)
+
+- Cargo workspace with empty crates `mynetdiag-{probe,platform,store,diagnosis,core,report,cli}`
+  plus `mynetdiag-i18n` (translations, ADR 001) and `xtask`.
+- Tauri 2.13 + React 19 + TypeScript + Vite 8 + Mantine 9 application: sidebar with the 10 tabs
+  from DESIGN §11.1 (empty pages), Settings with theme (light / dark / system) and language.
+- Fluent translations (`locales/en`, `locales/pl`, `locales/languages.toml`) in the UI and in Rust;
+  system language with fallback to English; switching without a restart; language packs
+  in `translations/` in the app data directory; `en-XA` pseudo-locale.
+- `cargo xtask i18n new <code>` and `cargo xtask i18n check`.
+- CI (GitHub Actions): tests and build on macOS, Windows, Ubuntu; rustfmt, clippy, ESLint, Prettier,
+  `i18n check`.
+- Strict CSP and a single permission (`allow-i18n-catalog`) in capabilities (ADR 003).
+- MIT and Apache-2.0 licenses, README, `docs/TRANSLATING.md`, ADR 001–003.

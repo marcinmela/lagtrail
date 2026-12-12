@@ -1,0 +1,27 @@
+# Languages shipped with MyNetDiag. See docs/TRANSLATING.md.
+#
+# Each [[language]] entry needs a folder locales/<code>/ with .ftl files
+# (except pseudo-languages, which are generated at run time).
+#   code     – BCP 47 code, the same as the folder name
+#   name     – the language's own name, shown in Settings
+#   dir      – "ltr" (default) or "rtl"
+#   required – fully supported: `cargo xtask i18n check` fails on a missing message.
+#              Other languages may be partial; missing texts fall back to English.
+#   pseudo   – generated from the given language (developer builds only)
+
+default = "en"
+
+[[language]]
+code = "en"
+name = "English"
+required = true
+
+[[language]]
+code = "pl"
+name = "Polski"
+required = true
+
+[[language]]
+code = "en-XA"
+name = "English (pseudo)"
+pseudo = "en"

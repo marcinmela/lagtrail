@@ -1,0 +1,8 @@
+# Synthetic values that are fine to publish (docs/adr/007-privacy-guard.md).
+# One per line: IP address, CIDR, literal text or re:<regex>.
+# Never add a real value from anyone's network or machine.
+
+# Private-LAN placeholders used in mockups and examples
+192.168.50.0/24
+10.44.0.1
+10.1.2.3

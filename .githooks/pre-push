@@ -1,0 +1,13 @@
+#!/bin/sh
+# Privacy check before every push (docs/adr/007-privacy-guard.md).
+# Enable once per clone:  git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)" || exit 1
+for py in python3 python; do
+  if command -v "$py" >/dev/null 2>&1 &&
+    "$py" -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
+    exec "$py" "$root/tools/privacy-guard/privacy_guard.py" pre-push "$@"
+  fi
+done
+echo "privacy guard: Python 3.9+ not found, push stopped. Install Python, or check the commits" \
+  "yourself and push with --no-verify." >&2
+exit 1

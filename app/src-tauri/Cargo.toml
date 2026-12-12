@@ -1,0 +1,39 @@
+[package]
+name = "mynetdiag-app"
+description = "MyNetDiag desktop app (Tauri 2)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+default-run = "mynetdiag-app"
+
+[features]
+# S03 spike (ADR 005): at startup, check Wi-Fi and OS permissions and write a redacted report
+# to the app's log folder. Off by default; not wired into the UI.
+wifi-spike = ["dep:mynetdiag-platform", "dep:serde_json"]
+# S04 spike (ADR 006): the chart benchmark window and the timer drift harness. Off by default;
+# never part of a release build.
+spikes = ["dep:tokio", "dep:serde_json", "dep:objc2-foundation"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+mynetdiag-i18n.workspace = true
+mynetdiag-platform = { path = "../../crates/mynetdiag-platform", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", optional = true }
+sys-locale = "0.3"
+tauri = { version = "2.13", features = [] }
+tokio = { version = "1", features = ["time", "net"], optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = [
+  "std",
+  "NSProcessInfo",
+  "NSString",
+] }
+
+[lints]
+workspace = true

@@ -1,0 +1,31 @@
+name: Privacy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: privacy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  privacy:
+    name: Privacy guard (no private data in commits)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Unit tests
+        run: python3 -m unittest discover -s tools/privacy-guard -p 'test_*.py' -v
+      - name: Scan commits
+        env:
+          PRIVACY_GUARD_NO_LOCAL_IDENTITY: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 tools/privacy-guard/privacy_guard.py ci "$BASE_SHA" "$HEAD_SHA"
