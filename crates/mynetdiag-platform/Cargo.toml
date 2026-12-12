@@ -39,7 +39,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
 libc = "0.2.172"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", features = [
+windows = { version = "0.101.0", features = [
   "Networking_Connectivity",
   "Win32_Foundation",
   "Security_Authorization_AppCapabilityAccess",
