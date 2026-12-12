@@ -59,6 +59,10 @@ or `failed` with an error for the log. The JSON therefore has the same keys on e
   - The gateway MAC that `netdev` reads from the ARP table is passed through as
     `default_route.gateway_mac` and labeled informational.
 
+- **Default route without a next hop.** `netdev` records a gateway only for routes with
+  `RTF_GATEWAY`, which many VPN tunnels and PPP links do not have. Their default route is kept,
+  with empty gateway lists, instead of being reported as "no default route".
+
 ### 3. Findings on macOS 27.0.1 that shaped the model
 
 - **TCP statistics are hidden from unprivileged processes.**
@@ -161,7 +165,9 @@ Dropping it calls `endActivity`.
 On macOS 27.0.1 (Apple Silicon, Ethernet and Wi-Fi both connected):
 
 - **Snapshot and output.** `mynetdiag local --json` printed all sections as `ok`, with `tcp` as
-  `null` (§3). It took about 0.3 s in a debug build, including the Local Network check.
+  `null` (§3). Two runs in a debug build took 0.07 s and 0.32 s, including the Local Network
+  check. The check answered at once because its verdict was "blocked"; with access granted it
+  waits up to 1 s for the TCP attempt (ADR 005).
 - **Kernel reads.** A throwaway script compared them with the system tools. No values are recorded
   here.
   - Default routes: the same interfaces and scoping as `netstat -rn`.
@@ -170,7 +176,8 @@ On macOS 27.0.1 (Apple Silicon, Ethernet and Wi-Fi both connected):
   - UDP "dropped due to no socket" and "datagrams received": equal to `netstat -s -p udp`.
 - **Local Network verdict.** For the CLI started from a desktop app's shell it was "blocked". This
   is the responsible-app effect from ADR 005.
-- **Watch mode.** `--watch` started on the route socket and stopped within the 200 ms stop check.
+- **Watch mode.** `--watch` started on the route socket. A unit test checks that dropping the
+  watcher stops its thread in under 2 s. The process itself was ended with a signal, like Ctrl+C.
 
 Not verified:
 

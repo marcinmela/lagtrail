@@ -22,8 +22,7 @@ pub struct Activity {
 }
 
 impl Activity {
-    /// Begins an activity. `reason` is shown by the system in diagnostics (`pmset -g
-    /// assertions`), not to the user.
+    /// Begins an activity. `reason` is for the system's diagnostics, not shown to the user.
     pub fn begin(reason: &str, latency_critical: bool) -> Activity {
         #[cfg(target_os = "macos")]
         {

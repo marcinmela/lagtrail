@@ -2,6 +2,7 @@
 
 use std::io::{self, Read};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// Time limit for the read-only system tools used by [`crate::local`] (`scutil`).
@@ -10,9 +11,12 @@ pub const TOOL_TIMEOUT: Duration = Duration::from_secs(2);
 /// Runs `program` with `args` and returns its standard output.
 ///
 /// Standard output is read on a separate thread, so a large output cannot fill the pipe and
-/// block the child. After `timeout` the child is killed and the result is `TimedOut`. A non-zero
-/// exit status is an error too.
+/// block the child. After `timeout` the child is killed and the result is `TimedOut`. The reader
+/// is never joined: a descendant that inherited the pipe could keep it open past the deadline, so
+/// its result arrives through a channel with the remaining time, and on a timeout the thread is
+/// left to finish on its own when the pipe closes. A non-zero exit status is an error too.
 pub fn run(program: &str, args: &[&str], timeout: Duration) -> io::Result<String> {
+    let started = Instant::now();
     let mut child = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
@@ -20,11 +24,17 @@ pub fn run(program: &str, args: &[&str], timeout: Duration) -> io::Result<String
         .stderr(Stdio::null())
         .spawn()?;
     let mut stdout = child.stdout.take().expect("stdout is piped");
-    let reader = std::thread::spawn(move || {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
         let mut out = Vec::new();
-        stdout.read_to_end(&mut out).map(|_| out)
+        let _ = tx.send(stdout.read_to_end(&mut out).map(|_| out));
     });
-    let started = Instant::now();
+    let timed_out = || {
+        io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("{program} did not finish within {} ms", timeout.as_millis()),
+        )
+    };
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
@@ -32,17 +42,18 @@ pub fn run(program: &str, args: &[&str], timeout: Duration) -> io::Result<String
         if started.elapsed() >= timeout {
             let _ = child.kill();
             let _ = child.wait();
-            let _ = reader.join();
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("{program} did not finish within {} ms", timeout.as_millis()),
-            ));
+            return Err(timed_out());
         }
         std::thread::sleep(Duration::from_millis(5));
     };
-    let out = reader
-        .join()
-        .map_err(|_| io::Error::other("output reader panicked"))??;
+    let remaining = timeout.saturating_sub(started.elapsed());
+    let out = match rx.recv_timeout(remaining) {
+        Ok(result) => result?,
+        Err(mpsc::RecvTimeoutError::Timeout) => return Err(timed_out()),
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            return Err(io::Error::other("output reader failed"));
+        }
+    };
     if !status.success() {
         return Err(io::Error::other(format!("{program} exited with {status}")));
     }
@@ -81,6 +92,30 @@ mod tests {
             "/bin/sh",
             &["-c", "exec sleep 5"],
             Duration::from_millis(200),
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn a_descendant_holding_the_pipe_does_not_block() {
+        // The shell is killed at the deadline, but its `sleep` child keeps the pipe open.
+        let started = Instant::now();
+        let err = run(
+            "/bin/sh",
+            &["-c", "sleep 5; echo done"],
+            Duration::from_millis(200),
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < Duration::from_secs(2));
+        // The tool exits at once but leaves a background child holding the pipe.
+        let started = Instant::now();
+        let err = run(
+            "/bin/sh",
+            &["-c", "sleep 5 & echo hi"],
+            Duration::from_millis(300),
         )
         .unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::TimedOut);

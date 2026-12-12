@@ -227,7 +227,8 @@ pub fn decode_media(status: i32, active: i32) -> (Option<Duplex>, Option<bool>) 
     (duplex, media_active)
 }
 
-/// The interface and gateway of the default route.
+/// The interface and gateway of the default route. The gateway lists are empty when the route
+/// has no next hop, as with many VPN tunnels and PPP links.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DefaultRoute {
     pub interface: String,
@@ -244,22 +245,34 @@ pub struct DefaultRoute {
 pub fn read() -> (Vec<Interface>, Option<DefaultRoute>, Vec<netdev::Interface>) {
     let raw = netdev::get_interfaces();
     let interfaces: Vec<Interface> = raw.iter().map(|i| from_netdev(i, media_of(i))).collect();
-    let default = raw.iter().find(|i| i.default).and_then(|i| {
-        let gateway = i.gateway.as_ref()?;
-        Some(DefaultRoute {
-            interface: i.name.clone(),
-            kind: interfaces
-                .iter()
-                .find(|x| x.index == i.index)
-                .map_or(InterfaceKind::Other, |x| x.kind),
-            ipv4_gateways: gateway.ipv4.clone(),
-            ipv6_gateways: gateway.ipv6.clone(),
-            gateway_mac: Some(gateway.mac_addr)
-                .filter(|m| *m != netdev::MacAddr::zero())
-                .map(|m| m.to_string()),
-        })
+    let default = raw.iter().find(|i| i.default).map(|i| {
+        let kind = interfaces
+            .iter()
+            .find(|x| x.index == i.index)
+            .map_or(InterfaceKind::Other, |x| x.kind);
+        default_route(&i.name, kind, i.gateway.as_ref())
     });
     (interfaces, default, raw)
+}
+
+/// The default route of the interface `netdev` marks as default. `netdev` records a gateway only
+/// for routes with a next hop, so a default route without one keeps empty gateway lists instead
+/// of disappearing.
+pub fn default_route(
+    interface: &str,
+    kind: InterfaceKind,
+    gateway: Option<&netdev::NetworkDevice>,
+) -> DefaultRoute {
+    DefaultRoute {
+        interface: interface.to_owned(),
+        kind,
+        ipv4_gateways: gateway.map(|g| g.ipv4.clone()).unwrap_or_default(),
+        ipv6_gateways: gateway.map(|g| g.ipv6.clone()).unwrap_or_default(),
+        gateway_mac: gateway
+            .map(|g| g.mac_addr)
+            .filter(|m| *m != netdev::MacAddr::zero())
+            .map(|m| m.to_string()),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -348,6 +361,25 @@ mod tests {
         assert!(is_link_local_v6(&"febf::1".parse().unwrap()));
         assert!(!is_link_local_v6(&"2001:db8::1".parse().unwrap()));
         assert!(!is_link_local_v6(&"fec0::1".parse().unwrap()));
+    }
+
+    #[test]
+    fn default_route_with_and_without_a_gateway() {
+        // A full-tunnel VPN: default route on the tunnel, no next hop.
+        let tunnel = default_route("utun4", InterfaceKind::Tunnel, None);
+        assert_eq!(tunnel.interface, "utun4");
+        assert!(tunnel.ipv4_gateways.is_empty() && tunnel.ipv6_gateways.is_empty());
+        assert_eq!(tunnel.gateway_mac, None);
+
+        let gateway = netdev::NetworkDevice {
+            mac_addr: netdev::MacAddr::zero(),
+            ipv4: vec![Ipv4Addr::new(192, 0, 2, 1)],
+            ipv6: vec![],
+        };
+        let wired = default_route("en8", InterfaceKind::Ethernet, Some(&gateway));
+        assert_eq!(wired.ipv4_gateways, [Ipv4Addr::new(192, 0, 2, 1)]);
+        // An unresolved MAC (all zero) is reported as missing.
+        assert_eq!(wired.gateway_mac, None);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 //! `mynetdiag local`: the local connection state (S06), once or as a stream of changes.
 
 use std::process::ExitCode;
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant, SystemTime};
 
 use fluent_bundle::FluentArgs;
@@ -592,8 +593,21 @@ fn watch(l10n: &Localizer, args: Args) -> ExitCode {
     let mut policy = CheckPolicy::new();
     maybe_check(l10n, args, &mut policy, Trigger::Startup);
     loop {
-        let Ok(event) = watcher.recv_timeout(Duration::from_secs(1)) else {
-            continue;
+        let event = match watcher.recv_timeout(Duration::from_secs(1)) {
+            Ok(event) => event,
+            Err(RecvTimeoutError::Timeout) => continue,
+            // The watcher thread ended (its route socket failed): stop instead of spinning.
+            Err(RecvTimeoutError::Disconnected) => {
+                eprintln!(
+                    "{}",
+                    msg(
+                        l10n,
+                        "cli-local-failed",
+                        &[("error", "network change watcher stopped".to_owned())]
+                    )
+                );
+                return ExitCode::FAILURE;
+            }
         };
         let mut path_changed = false;
         for event in std::iter::once(event).chain(watcher.try_iter()) {
