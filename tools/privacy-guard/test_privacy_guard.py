@@ -113,6 +113,18 @@ class ScanLineTests(unittest.TestCase):
                 self.assertEqual(got, {level} if level else set())
 
 
+class NoreplyTests(unittest.TestCase):
+    def test_domain_must_match_exactly(self):
+        noreply = "12345+someone" + "@" + "users.noreply.github.com"
+        self.assertTrue(pg.is_noreply(noreply))
+        self.assertTrue(pg.is_noreply(noreply.upper()))
+        for lookalike in ("someone" + "@" + "evilusers.noreply.github.com",
+                          "someone" + "@" + "users.noreply.github.com.example.org",
+                          "users.noreply.github.com"):
+            with self.subTest(email=lookalike):
+                self.assertFalse(pg.is_noreply(lookalike))
+
+
 class CommandParsingTests(unittest.TestCase):
     def actions(self, cmd):
         acts, ack = pg.parse_command(cmd, "/tmp")

@@ -292,7 +292,7 @@ def detect_identity():
     for scope in ("--global", "--system"):
         rc, out, _ = run(["git", "config", scope, "user.email"], timeout=5)
         e = out.strip()
-        if e and not e.lower().endswith("noreply.github.com"):
+        if e and not is_noreply(e, ("users.noreply.github.com", "noreply.github.com")):
             ident["emails"].add(e)
     add_denylist(ident)
     return ident
@@ -682,7 +682,7 @@ def check_ident_env(repo, F, where):
     for var in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
         rc, out, _ = git(repo, "var", var)
         m = re.search(r"<([^>]*)>", out)
-        if m and not m.group(1).lower().endswith("users.noreply.github.com"):
+        if m and not is_noreply(m.group(1)):
             F.add(BLOCK, "commit identity is not the GitHub noreply address", where,
                   "%s=%s" % (var, m.group(1)), "git config user.email <id>+<login>@users.noreply.github.com")
 
@@ -736,7 +736,7 @@ def scan_revs(repo, revs, exclude, ident, allow, F, reviewed, remote_is_github=T
         label = "commit %s" % sha
         if remote_is_github:
             for who, e in (("author", ae), ("committer", ce)):
-                if e and not e.lower().endswith("users.noreply.github.com") and not (
+                if e and not is_noreply(e) and not (
                         who == "committer" and e.lower() == "noreply@github.com") and not allowed_by_list(e, allow):
                     F.add(BLOCK, "%s e-mail is not the GitHub noreply address" % who, label, e,
                           "rewrite with the noreply identity before pushing")
@@ -1238,7 +1238,7 @@ def analyse_bash(cmd, cwd, F):
                       "write the body to a file and use --body-file <file>")
             if act.get("merge"):
                 ae = act.get("author_email") or ""
-                if not ae.lower().endswith("users.noreply.github.com"):
+                if not is_noreply(ae):
                     noreply = git(root, "config", "user.email")[1].strip() if root else ""
                     F.add(BLOCK, "gh pr merge without a noreply --author-email: GitHub would author the merge "
                                  "commit with the account's default (possibly personal) e-mail", "command",
@@ -1369,6 +1369,12 @@ def hook_main(wrapped_only=False):
 
 def is_image_finding(item):
     return item["kind"].startswith("unreviewed ")
+
+
+def is_noreply(email, domains=("users.noreply.github.com",)):
+    """True if the e-mail's domain is exactly one of `domains` (not merely ends with it)."""
+    local, at, domain = email.strip().lower().rpartition("@")
+    return bool(local and at) and domain in domains
 
 
 def mask(value):

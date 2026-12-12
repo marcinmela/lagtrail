@@ -111,27 +111,32 @@ pub fn udp_connect(target: SocketAddrV4) -> Attempt {
     Attempt::from_result(result, started, false)
 }
 
-/// An on-link address to probe in the subnet `own/prefix`, chosen by `salt` among the host
+/// An on-link address to probe in the subnet `own/prefix`, chosen by `offset` among the host
 /// addresses other than ours and the gateway. `None` for /31 and /32 (no spare host).
 ///
 /// The address changes from check to check on purpose: after an ARP request for an absent host
 /// fails, macOS answers further sends to that address at once with `EHOSTUNREACH` (UDP) or
 /// `EHOSTDOWN` (TCP) for a while, which looks like the permission block (seen in S03).
-pub fn on_link_target(own: Ipv4Addr, prefix: u8, gateway: Ipv4Addr, salt: u32) -> Option<Ipv4Addr> {
+pub fn on_link_target(
+    own: Ipv4Addr,
+    prefix: u8,
+    gateway: Ipv4Addr,
+    offset: u32,
+) -> Option<Ipv4Addr> {
     if prefix > 30 {
         return None;
     }
     let mask = u32::MAX << (32 - u32::from(prefix));
     let network = u32::from(own) & mask;
     let hosts = !mask - 1; // excludes the network and broadcast addresses
-    let first = salt % hosts;
+    let first = offset % hosts;
     (0..3)
         .map(|i| Ipv4Addr::from(network + 1 + (first + i) % hosts))
         .find(|a| *a != own && *a != gateway)
 }
 
-/// A salt for [`on_link_target`] that differs between checks.
-pub fn fresh_salt() -> u32 {
+/// An offset for [`on_link_target`] that differs between checks (not cryptographic).
+pub fn fresh_offset() -> u32 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.subsec_nanos() ^ (d.as_secs() as u32).rotate_left(16))
@@ -265,7 +270,7 @@ pub fn check() -> Check {
                 let arp = arp_entry(ip);
                 let on_link = netdev::get_default_interface().ok().and_then(|iface| {
                     let net = iface.ipv4.first()?;
-                    on_link_target(net.addr(), net.prefix_len(), ip, fresh_salt())
+                    on_link_target(net.addr(), net.prefix_len(), ip, fresh_offset())
                 });
                 let target = |port| on_link.map(|a| SocketAddrV4::new(a, port));
                 Evidence {
@@ -509,12 +514,15 @@ mod tests {
     fn on_link_targets() {
         let ip = |s: &str| s.parse::<Ipv4Addr>().unwrap();
         let (own, gw) = (ip("192.0.2.10"), ip("192.0.2.1"));
-        for salt in [0, 1, 8, 9, 252, 253, 1000, u32::MAX] {
-            let t = on_link_target(own, 24, gw, salt).unwrap();
-            assert!(t != own && t != gw, "{salt}: {t}");
-            assert!(t > ip("192.0.2.0") && t < ip("192.0.2.255"), "{salt}: {t}");
+        for offset in [0, 1, 8, 9, 252, 253, 1000, u32::MAX] {
+            let t = on_link_target(own, 24, gw, offset).unwrap();
+            assert!(t != own && t != gw, "{offset}: {t}");
+            assert!(
+                t > ip("192.0.2.0") && t < ip("192.0.2.255"),
+                "{offset}: {t}"
+            );
         }
-        // Different salts give different targets.
+        // Different offsets give different targets.
         assert_ne!(
             on_link_target(own, 24, gw, 100),
             on_link_target(own, 24, gw, 101)
