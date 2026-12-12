@@ -4,6 +4,17 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### CodeQL triage (2026-12-12)
+
+- `wifi/windows.rs`:
+  - each `WlanQueryInterface` buffer is checked against the size of the type it is read as;
+  - the BSS list is checked against `dwTotalSize`;
+  - the variable-length arrays are read through `ptr::addr_of!`, so the slice's provenance covers
+    every entry and not only the first.
+- `on_link_target` takes an `offset` instead of a `salt`, since the value is not cryptographic.
+- Privacy guard: noreply e-mail checks compare the domain exactly (`is_noreply`), so a lookalike
+  domain no longer passes.
+
 ### Repository security (2026-12-12)
 
 - `SECURITY.md`: report vulnerabilities through GitHub private vulnerability reporting; never attach
