@@ -3,8 +3,10 @@
 //! An ICMP error (Time Exceeded, Destination Unreachable) quotes the IPv4 header and the first
 //! 8 bytes of the packet that caused it. For UDP and TCP those 8 bytes hold the source and
 //! destination ports, which is what lets a probe attribute a hop's answer to one flow.
-
-#![cfg_attr(target_os = "windows", allow(dead_code))]
+//!
+//! Written for the S02 spike (`examples/capabilities`) and moved here in S05, so that the
+//! probes and the spike share one parser. [`dns_query`] stays for the spike; the DNS probe
+//! builds its queries with `hickory-proto`.
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 

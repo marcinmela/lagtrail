@@ -22,7 +22,6 @@
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 compile_error!("the capabilities spike supports macOS, Linux and Windows");
 
-mod packet;
 mod portable;
 mod report;
 
@@ -45,6 +44,8 @@ use windows as os;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 
+// The packet parser lives in the library since S05 (one copy for the spike and the probes).
+use mynetdiag_probe::packet;
 use report::{Redactor, Row, Status};
 
 /// Public resolvers the spike may probe (task rules: no other public hosts).

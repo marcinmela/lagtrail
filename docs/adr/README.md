@@ -13,3 +13,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [006](006-charts-and-timer-limits.md)       | Charts and timer limits                                    | S04     |
 | [007](007-privacy-guard.md)                 | Privacy guard                                              | —       |
 | [008](008-repository-security.md)           | Repository security settings                               | —       |
+| [009](009-probe-engine.md)                  | Probe engine: results, packet budget, timeouts             | S05     |
