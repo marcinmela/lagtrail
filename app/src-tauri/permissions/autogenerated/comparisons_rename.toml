@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-rename"
+description = "Enables the comparisons_rename command without any pre-configured scope."
+commands.allow = ["comparisons_rename"]
+
+[[permission]]
+identifier = "deny-comparisons-rename"
+description = "Denies the comparisons_rename command without any pre-configured scope."
+commands.deny = ["comparisons_rename"]

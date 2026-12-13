@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-run"
+description = "Enables the comparisons_run command without any pre-configured scope."
+commands.allow = ["comparisons_run"]
+
+[[permission]]
+identifier = "deny-comparisons-run"
+description = "Denies the comparisons_run command without any pre-configured scope."
+commands.deny = ["comparisons_run"]

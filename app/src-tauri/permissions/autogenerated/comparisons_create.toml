@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-create"
+description = "Enables the comparisons_create command without any pre-configured scope."
+commands.allow = ["comparisons_create"]
+
+[[permission]]
+identifier = "deny-comparisons-create"
+description = "Denies the comparisons_create command without any pre-configured scope."
+commands.deny = ["comparisons_create"]

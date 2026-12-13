@@ -448,6 +448,57 @@ pub fn relation(home: Option<&Fingerprint>, fp: Option<&Fingerprint>) -> Network
     }
 }
 
+/// The network check before a run (DESIGN §9.2 step 3): where the computer is now, against
+/// what the change expects.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Check {
+    pub relation: NetworkRelation,
+    pub expect: Option<Expect>,
+    pub interface: Option<String>,
+    pub interface_kind: Option<InterfaceKind>,
+    pub gateway: Option<IpAddr>,
+    /// The network is what the change expects (always true for the first run).
+    pub network_ok: bool,
+    /// The connection kind is what the change expects (true if it sets none).
+    pub interface_ok: bool,
+}
+
+impl Check {
+    /// Whether the run can start without asking.
+    pub fn as_expected(&self) -> bool {
+        self.network_ok && self.interface_ok
+    }
+}
+
+/// Checks `current` against the home network `home` for `change`. Without a home network (an
+/// empty experiment) any network with a gateway will do.
+pub fn check(change: Change, home: Option<&Fingerprint>, current: &Fingerprint) -> Check {
+    let Fingerprint { local: l, .. } = current;
+    let gateway = l.gateway();
+    let relation = relation(home, Some(current));
+    let network_ok = match (change.expect(), home, relation) {
+        (_, _, _) if gateway.is_none() => false,
+        (None, _, _) | (_, None, _) => true,
+        (Some(Expect::SameNetwork), _, NetworkRelation::Same)
+        | (Some(Expect::DifferentNetwork), _, NetworkRelation::Different) => true,
+        _ => false,
+    };
+    let interface_kind = l.interface.as_ref().map(|i| i.kind);
+    let interface_ok = match change.expect_interface() {
+        Some(want) => interface_kind == Some(want),
+        None => true,
+    };
+    Check {
+        relation,
+        expect: change.expect(),
+        interface: l.interface.as_ref().map(|i| i.name.clone()),
+        interface_kind,
+        gateway,
+        network_ok,
+        interface_ok,
+    }
+}
+
 /// Builds the matrix and its conclusions. Runs are in the order they were made.
 pub fn compare(runs: &[RunInput]) -> Comparison {
     // The home network: the first run with a gateway; later runs on it fill in what it lacked

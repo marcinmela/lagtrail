@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-demo"
+description = "Enables the comparisons_demo command without any pre-configured scope."
+commands.allow = ["comparisons_demo"]
+
+[[permission]]
+identifier = "deny-comparisons-demo"
+description = "Denies the comparisons_demo command without any pre-configured scope."
+commands.deny = ["comparisons_demo"]

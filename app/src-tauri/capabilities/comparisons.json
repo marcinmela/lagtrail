@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "comparisons",
+  "description": "Commands of src/commands/comparisons.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-comparisons-begin",
+    "allow-comparisons-cancel",
+    "allow-comparisons-check",
+    "allow-comparisons-create",
+    "allow-comparisons-delete",
+    "allow-comparisons-demo",
+    "allow-comparisons-list",
+    "allow-comparisons-remove-run",
+    "allow-comparisons-rename",
+    "allow-comparisons-run",
+    "allow-comparisons-step",
+    "allow-comparisons-view"
+  ]
+}

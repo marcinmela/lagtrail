@@ -39,6 +39,8 @@ pub enum AppEvent {
     Navigate { tab: &'static str },
     /// A run of the Tools tab changed (`tools_run` reads it); `finished` once it ended.
     ToolUpdated { run_id: u64, finished: bool },
+    /// An experiment's step changed (`comparisons_step` reads it).
+    ExperimentUpdated { experiment_id: i64 },
 }
 
 /// Delivers one event; returns `false` once the receiver is gone.

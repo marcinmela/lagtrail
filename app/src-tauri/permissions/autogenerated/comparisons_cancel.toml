@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-cancel"
+description = "Enables the comparisons_cancel command without any pre-configured scope."
+commands.allow = ["comparisons_cancel"]
+
+[[permission]]
+identifier = "deny-comparisons-cancel"
+description = "Denies the comparisons_cancel command without any pre-configured scope."
+commands.deny = ["comparisons_cancel"]

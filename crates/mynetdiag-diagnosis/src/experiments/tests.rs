@@ -385,3 +385,36 @@ fn letters() {
     assert_eq!(letter(26), "AA");
     assert_eq!(letter(27), "AB");
 }
+
+#[test]
+fn the_check_before_a_run() {
+    let experiment = fixture::original_experiment();
+    let fp = |i: usize| experiment.runs[i].report.fingerprint.clone().unwrap();
+    let home = fp(0);
+    // Wi-Fi on the same router: as expected for "to Wi-Fi".
+    let c = check(Change::ToWifi, Some(&home), &fp(1));
+    assert!(c.as_expected());
+    assert_eq!(c.relation, Same);
+    // The same, for "to cable": the network is right, the connection is not.
+    let c = check(Change::ToCable, Some(&home), &fp(1));
+    assert!(c.network_ok && !c.interface_ok);
+    // Run C: expected the same network, found another one.
+    let c = check(Change::Repeat, Some(&home), &fp(2));
+    assert_eq!(c.relation, Different);
+    assert!(!c.network_ok);
+    assert_eq!(c.gateway, Some(ip("10.44.0.1")));
+    // "Another network" wants exactly that.
+    assert!(check(Change::OtherNetwork, Some(&home), &fp(2)).as_expected());
+    assert!(!check(Change::OtherNetwork, Some(&home), &fp(3)).network_ok);
+    // The first run takes any network with a gateway, none without.
+    assert!(check(Change::Baseline, None, &fp(2)).as_expected());
+    let offline = without_gateway(fp(1));
+    assert!(!check(Change::Baseline, None, &offline).network_ok);
+    assert!(!check(Change::Repeat, Some(&home), &offline).network_ok);
+}
+
+/// `f` without a gateway (offline).
+fn without_gateway(mut f: Fingerprint) -> Fingerprint {
+    f.local.gateways.clear();
+    f
+}
