@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-diagnostics-demo"
+description = "Enables the diagnostics_demo command without any pre-configured scope."
+commands.allow = ["diagnostics_demo"]
+
+[[permission]]
+identifier = "deny-diagnostics-demo"
+description = "Denies the diagnostics_demo command without any pre-configured scope."
+commands.deny = ["diagnostics_demo"]

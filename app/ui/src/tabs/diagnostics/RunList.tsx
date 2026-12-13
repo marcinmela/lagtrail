@@ -1,5 +1,5 @@
-import { Alert, Badge, Loader, Paper, Table, Text, Title } from '@mantine/core';
-import { errorText, type RunListItem } from '../../api';
+import { Alert, Badge, Button, Loader, Paper, Table, Text, Title } from '@mantine/core';
+import { errorText, type RunId, type RunListItem } from '../../api';
 import { useFormatDateTime, useT } from '../../i18n';
 import { useRuns } from '../../state/queries';
 import { formatDuration, outcomeText } from './format';
@@ -22,7 +22,14 @@ function MainFindingCell({ run }: { run: RunListItem }) {
 }
 
 /** Stored runs, newest first: read from the database, so they survive a restart. */
-export function RunList() {
+export function RunList({
+  shownId = null,
+  onShow,
+}: {
+  /** The run the tab shows above. */
+  shownId?: RunId | null;
+  onShow?: (id: RunId) => void;
+}) {
   const t = useT();
   const formatDateTime = useFormatDateTime();
   const runs = useRuns();
@@ -43,11 +50,16 @@ export function RunList() {
               <Table.Th>{t('diagnostics-runs-duration')}</Table.Th>
               <Table.Th>{t('diagnostics-runs-outcome')}</Table.Th>
               <Table.Th>{t('diagnostics-runs-main-finding')}</Table.Th>
+              {onShow && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
             {runs.data.map((run) => (
-              <Table.Tr key={run.id}>
+              <Table.Tr
+                key={run.id}
+                aria-current={run.id === shownId ? 'true' : undefined}
+                bg={run.id === shownId ? 'var(--mantine-primary-color-light)' : undefined}
+              >
                 <Table.Td>{formatDateTime(run.started)}</Table.Td>
                 <Table.Td>
                   {run.durationMs === null ? '—' : formatDuration(t, run.durationMs)}
@@ -56,6 +68,22 @@ export function RunList() {
                 <Table.Td>
                   <MainFindingCell run={run} />
                 </Table.Td>
+                {onShow && (
+                  <Table.Td>
+                    {run.id !== shownId && (
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        aria-label={t('diagnostics-runs-show-label', {
+                          started: formatDateTime(run.started),
+                        })}
+                        onClick={() => onShow(run.id)}
+                      >
+                        {t('diagnostics-runs-show')}
+                      </Button>
+                    )}
+                  </Table.Td>
+                )}
               </Table.Tr>
             ))}
           </Table.Tbody>

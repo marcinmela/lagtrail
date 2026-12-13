@@ -1,0 +1,648 @@
+{
+  "runId": null,
+  "demo": true,
+  "started": 1796115600000,
+  "durationMs": 97000,
+  "outcome": "completed",
+  "interface": {
+    "name": "en0",
+    "kind": "wifi"
+  },
+  "probesSent": 490,
+  "fingerprint": "match",
+  "wizard": [
+    {
+      "id": "quick_scan",
+      "state": "done"
+    },
+    {
+      "id": "path_segments",
+      "state": "done"
+    },
+    {
+      "id": "flow_test",
+      "state": "done"
+    },
+    {
+      "id": "loss_direction",
+      "state": "done"
+    },
+    {
+      "id": "experiments",
+      "state": "current"
+    },
+    {
+      "id": "isp_report",
+      "state": "pending"
+    }
+  ],
+  "segments": [
+    {
+      "segment": "computer",
+      "status": "not_implicated",
+      "level": null,
+      "levelId": null,
+      "findingTitleId": null
+    },
+    {
+      "segment": "local_link",
+      "status": "not_implicated",
+      "level": null,
+      "levelId": null,
+      "findingTitleId": null
+    },
+    {
+      "segment": "router_lan",
+      "status": "not_implicated",
+      "level": null,
+      "levelId": null,
+      "findingTitleId": null
+    },
+    {
+      "segment": "router_wan_nat",
+      "status": "suspect",
+      "level": "certain",
+      "levelId": "diag-level-certain",
+      "findingTitleId": "diag-flow-dependent-loss"
+    },
+    {
+      "segment": "isp",
+      "status": "suspect",
+      "level": "certain",
+      "levelId": "diag-level-certain",
+      "findingTitleId": "diag-flow-dependent-loss"
+    },
+    {
+      "segment": "internet",
+      "status": "not_implicated",
+      "level": null,
+      "levelId": null,
+      "findingTitleId": null
+    },
+    {
+      "segment": "services",
+      "status": "cleared",
+      "level": "certain",
+      "levelId": "diag-level-certain",
+      "findingTitleId": "diag-flow-dependent-loss"
+    }
+  ],
+  "flowTest": {
+    "groups": [
+      {
+        "protocol": "dns",
+        "port": 53,
+        "targets": ["192.0.2.53"],
+        "repetitions": 6,
+        "stats": {
+          "flows": 10,
+          "alive": 5,
+          "dead": 5,
+          "mixed": 0,
+          "insufficient": 0,
+          "attempts": 60,
+          "failed": 30,
+          "pValue": "2·10⁻¹⁵",
+          "verdict": "flow_dependent"
+        },
+        "flows": [
+          {
+            "sourcePort": 49152,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49153,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49154,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49155,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49156,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49157,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49158,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49159,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49160,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49161,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          }
+        ]
+      },
+      {
+        "protocol": "tcp",
+        "port": 443,
+        "targets": ["192.0.2.53"],
+        "repetitions": 6,
+        "stats": {
+          "flows": 10,
+          "alive": 6,
+          "dead": 4,
+          "mixed": 0,
+          "insufficient": 0,
+          "attempts": 60,
+          "failed": 24,
+          "pValue": "6·10⁻¹⁵",
+          "verdict": "flow_dependent"
+        },
+        "flows": [
+          {
+            "sourcePort": 49252,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49253,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49254,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49255,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49256,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49257,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49258,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49259,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49260,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49261,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          }
+        ]
+      },
+      {
+        "protocol": "icmp",
+        "port": null,
+        "targets": ["192.0.2.53", "192.0.2.54", "192.0.2.55"],
+        "repetitions": 6,
+        "stats": {
+          "flows": 10,
+          "alive": 5,
+          "dead": 5,
+          "mixed": 0,
+          "insufficient": 0,
+          "attempts": 60,
+          "failed": 30,
+          "pValue": "2·10⁻¹⁵",
+          "verdict": "flow_dependent"
+        },
+        "flows": [
+          {
+            "sourcePort": 49352,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49353,
+            "target": "192.0.2.54",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49354,
+            "target": "192.0.2.55",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49355,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49356,
+            "target": "192.0.2.54",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49357,
+            "target": "192.0.2.55",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49358,
+            "target": "192.0.2.53",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49359,
+            "target": "192.0.2.54",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          },
+          {
+            "sourcePort": 49360,
+            "target": "192.0.2.55",
+            "attempts": ["answered", "answered", "answered", "answered", "answered", "answered"],
+            "verdict": "alive"
+          },
+          {
+            "sourcePort": 49361,
+            "target": "192.0.2.53",
+            "attempts": ["lost", "lost", "lost", "lost", "lost", "lost"],
+            "verdict": "dead"
+          }
+        ]
+      }
+    ],
+    "overall": {
+      "flows": 30,
+      "alive": 16,
+      "dead": 14,
+      "mixed": 0,
+      "insufficient": 0,
+      "attempts": 180,
+      "failed": 84,
+      "pValue": "3·10⁻⁴⁴",
+      "verdict": "flow_dependent"
+    },
+    "flowDependentGroups": 3,
+    "cancelled": false,
+    "initial": 0
+  },
+  "main": {
+    "id": "flow_dependent_loss",
+    "kind": "problem",
+    "level": "certain",
+    "titleId": "diag-flow-dependent-loss",
+    "detailId": "diag-flow-dependent-loss-detail",
+    "levelId": "diag-level-certain",
+    "suspects": ["router_wan_nat", "isp"],
+    "suspectIds": ["diag-segment-router-wan-nat", "diag-segment-isp"],
+    "cleared": ["services"],
+    "clearedIds": ["diag-segment-services"],
+    "next": [
+      {
+        "next": "bypass_router",
+        "textId": "diag-next-bypass-router",
+        "experiment": true
+      },
+      {
+        "next": "restart_router",
+        "textId": "diag-next-restart-router",
+        "experiment": true
+      },
+      {
+        "next": "contact_isp",
+        "textId": "diag-next-contact-isp",
+        "experiment": false
+      }
+    ],
+    "evidence": [
+      {
+        "factId": "diag-fact-flow-dependent",
+        "value": "true",
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-flow-dead",
+        "value": 14,
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-flow-dead-share",
+        "value": "47%",
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-flow-consistency",
+        "value": "100%",
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-flow-protocols",
+        "value": 3,
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-flow-p-value",
+        "value": "3·10⁻⁴⁴",
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-flow-flows",
+        "value": 30,
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-flow-loss",
+        "value": "47%",
+        "step": 8
+      },
+      {
+        "factId": "diag-fact-system-dns-loss",
+        "value": "50%",
+        "step": 1
+      }
+    ]
+  },
+  "problems": [],
+  "locations": [
+    {
+      "id": "path_ends_after_hop",
+      "kind": "location",
+      "level": "circumstantial",
+      "titleId": "diag-path-ends-after-hop",
+      "detailId": "diag-path-ends-after-hop-detail",
+      "levelId": "diag-level-circumstantial",
+      "suspects": [],
+      "suspectIds": [],
+      "cleared": [],
+      "clearedIds": [],
+      "next": [],
+      "evidence": [
+        {
+          "factId": "diag-fact-direction-path-ends-after",
+          "value": 1,
+          "step": 12
+        },
+        {
+          "factId": "diag-fact-rx-ratio",
+          "value": "-0.04",
+          "step": 12
+        },
+        {
+          "factId": "diag-fact-dead-flow-reach",
+          "value": 1,
+          "step": 11
+        }
+      ]
+    },
+    {
+      "id": "router_or_isp",
+      "kind": "location",
+      "level": "cannot_determine",
+      "titleId": "diag-router-or-isp",
+      "detailId": "diag-router-or-isp-detail",
+      "levelId": "diag-level-cannot-determine",
+      "suspects": ["router_wan_nat", "isp"],
+      "suspectIds": ["diag-segment-router-wan-nat", "diag-segment-isp"],
+      "cleared": [],
+      "clearedIds": [],
+      "next": [
+        {
+          "next": "bypass_router",
+          "textId": "diag-next-bypass-router",
+          "experiment": true
+        },
+        {
+          "next": "restart_router",
+          "textId": "diag-next-restart-router",
+          "experiment": true
+        }
+      ],
+      "evidence": [
+        {
+          "factId": "diag-fact-dead-flow-reach",
+          "value": 1,
+          "step": 11
+        },
+        {
+          "factId": "diag-fact-flow-protocols",
+          "value": 3,
+          "step": 8
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "id": "local_network_blocked",
+      "kind": "warning",
+      "level": "certain",
+      "titleId": "diag-local-network-blocked",
+      "detailId": "diag-local-network-blocked-detail",
+      "levelId": "diag-level-certain",
+      "suspects": [],
+      "suspectIds": [],
+      "cleared": [],
+      "clearedIds": [],
+      "next": [
+        {
+          "next": "grant_local_network",
+          "textId": "diag-next-grant-local-network",
+          "experiment": false
+        }
+      ],
+      "evidence": [
+        {
+          "factId": "diag-fact-local-network-denied",
+          "value": "true",
+          "step": null
+        },
+        {
+          "factId": "diag-fact-gateway-skipped-for-permission",
+          "value": "true",
+          "step": 0
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "id": "icmp_split_into_flows",
+      "kind": "note",
+      "level": "strong",
+      "titleId": "diag-icmp-split-into-flows",
+      "detailId": "diag-icmp-split-into-flows-detail",
+      "levelId": "diag-level-strong",
+      "suspects": [],
+      "suspectIds": [],
+      "cleared": [],
+      "clearedIds": [],
+      "next": [],
+      "evidence": [
+        {
+          "factId": "diag-fact-icmp-silent-targets",
+          "value": 1,
+          "step": 2
+        },
+        {
+          "factId": "diag-fact-internet-targets",
+          "value": 3,
+          "step": 2
+        }
+      ]
+    },
+    {
+      "id": "hop_rate_limited",
+      "kind": "note",
+      "level": "strong",
+      "titleId": "diag-hop-rate-limited",
+      "detailId": "diag-hop-rate-limited-detail",
+      "levelId": "diag-level-strong",
+      "suspects": [],
+      "suspectIds": [],
+      "cleared": [],
+      "clearedIds": [],
+      "next": [],
+      "evidence": [
+        {
+          "factId": "diag-fact-rate-limited-hops",
+          "value": 1,
+          "step": 10
+        }
+      ]
+    },
+    {
+      "id": "silent_hops",
+      "kind": "note",
+      "level": "strong",
+      "titleId": "diag-silent-hops",
+      "detailId": "diag-silent-hops-detail",
+      "levelId": "diag-level-strong",
+      "suspects": [],
+      "suspectIds": [],
+      "cleared": [],
+      "clearedIds": [],
+      "next": [],
+      "evidence": [
+        {
+          "factId": "diag-fact-silent-hops",
+          "value": 1,
+          "step": 10
+        }
+      ]
+    }
+  ],
+  "nextSteps": [
+    {
+      "next": "restart_router",
+      "textId": "diag-next-restart-router",
+      "experiment": true
+    },
+    {
+      "next": "bypass_router",
+      "textId": "diag-next-bypass-router",
+      "experiment": true
+    },
+    {
+      "next": "contact_isp",
+      "textId": "diag-next-contact-isp",
+      "experiment": false
+    }
+  ],
+  "args": {
+    "dead_flow_reach": 1,
+    "destination_loss": "0%",
+    "direction_path_ends_after": 1,
+    "flow_all_dead_groups": 0,
+    "flow_consistency": "100%",
+    "flow_dead": 14,
+    "flow_dead_share": "47%",
+    "flow_dependent": "true",
+    "flow_flows": 30,
+    "flow_loss": "47%",
+    "flow_p_value": "3·10⁻⁴⁴",
+    "flow_protocols": 3,
+    "flow_random": "false",
+    "gateway_skipped_for_permission": "true",
+    "has_gateway": "true",
+    "has_interface": "true",
+    "icmp_filtered_targets": 0,
+    "icmp_silent_targets": 1,
+    "internet_loss": "17%",
+    "internet_sent": 35,
+    "internet_targets": 3,
+    "internet_targets_reached": 2,
+    "local_network_denied": "true",
+    "path_beyond_gateway": "true",
+    "probes_blocked": 0,
+    "public_dns_answered": 6,
+    "public_dns_loss": "40%",
+    "rate_limited_hops": 1,
+    "run_incomplete": "false",
+    "rx_ratio": "-0.04",
+    "silent_hops": 1,
+    "system_dns_all_failing": "false",
+    "system_dns_failing": 0,
+    "system_dns_loss": "50%",
+    "system_dns_servers": 2,
+    "tcp_answered": 3,
+    "tcp_refused": 0,
+    "vpn_full_tunnel": "false",
+    "watchdog_overruns": 0
+  }
+}
