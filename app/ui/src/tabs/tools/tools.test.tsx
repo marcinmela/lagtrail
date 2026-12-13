@@ -417,6 +417,48 @@ describe('the other tools', () => {
     expect(screen.getByText('[2001:db8::80]:443')).toBeTruthy();
   });
 
+  it('HTTP stopped by the user is shown as stopped, not as a failure', async () => {
+    const request: ToolRequest = { ...DEFAULT_FORMS.http, url: 'http://192.0.2.1/' };
+    const { backend, update } = toolBackend();
+    render(<Root source={source()} backend={backend} />);
+    await openTools('HTTP timing');
+    act(() => useToolsStore.getState().show('http', 1));
+    update(
+      run(
+        request,
+        { state: 'stopped' },
+        {
+          tool: 'http',
+          url: 'http://192.0.2.1/',
+          error: { phase: 'connect', kind: 'cancelled', detail: null },
+          address: '192.0.2.1',
+          port: 80,
+          dnsMs: null,
+          connectMs: null,
+          tlsMs: null,
+          firstByteMs: null,
+          bodyMs: null,
+          totalMs: 2700,
+          tlsVersion: null,
+          tlsCipher: null,
+          status: null,
+          version: null,
+          location: null,
+          server: null,
+          contentType: null,
+          contentLength: null,
+          bodyBytes: 0,
+          bodyTruncated: false,
+        },
+      ),
+    );
+    expect(await screen.findByText('Stopped')).toBeTruthy();
+    expect(screen.queryByText(/Failed during/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy results' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(writeText.mock.calls[0]![0]).not.toContain('Failed during');
+  });
+
   it('"Who is answering me" shows the public address and its network', async () => {
     const { backend, update } = toolBackend();
     render(<Root source={source()} backend={backend} />);

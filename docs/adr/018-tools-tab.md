@@ -185,6 +185,12 @@ the name.
     "who is answering me";
   - Polish texts;
   - the in-flight refetch case above. The test fails without the fix.
-- **Not verified live.** The bundle builds, but the shared screen was taken by other sessions'
-  instances and the access request timed out. Still to check by hand in the app: copying in the
-  real web view, Stop on MTR and HTTP, and ping at a 200 ms interval with overlapping probes.
+- **Live check** of the ad-hoc signed bundle on macOS, after the merge:
+  - ping at a 200 ms interval: 20 of 20 answered, so overlapping echo requests do not take each
+    other's replies;
+  - Stop ends ping, MTR (after round 3 of 60) and HTTP (in the connect phase, to an unroutable
+    documentation address) at once;
+  - Copy puts the run's text, in Polish, on the clipboard from the real web view;
+  - the HTTP breakdown and TLS details of a real request are shown.
+- The live check found two display faults, fixed afterwards: long hop verdicts were cut off in
+  their badges, and an HTTP request stopped by the user was shown as a failure.

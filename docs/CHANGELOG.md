@@ -120,7 +120,10 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - Found while testing: a `toolUpdated` event that arrives while a run's first read is still in
   flight was folded into that read. The tab now cancels the read first, so a quick DNS or HTTP run
   cannot stay "running".
-- Not verified live in the app: the shared screen was busy. Covered by Rust and Vitest tests.
+- Checked live in the app after the merge: ping at a 200 ms interval, Stop on ping, MTR and HTTP,
+  Copy, and a real HTTPS request. Two display faults found and fixed: MTR verdicts are plain text
+  that wraps (badges cut them off), and an HTTP request stopped by the user shows as stopped, not
+  as a failure (also in the copied text).
 - EN and PL texts in `tools.ftl`. DoT, DoH, DoQ, a speed test, a Wi-Fi scan and a subnet
   calculator are left to later stages (S20–S22).
 
