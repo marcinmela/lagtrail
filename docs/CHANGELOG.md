@@ -4,6 +4,32 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S12: Overview and Connection tabs (2026-12-13)
+
+- **Overview** after mockup 01 (ADR 016), fed from the newest stored scan until monitors exist:
+  - the connection path (computer, connection, router, ISP, internet, DNS), coloured by the
+    scan's stored findings and their evidence levels; a click opens Connection or Diagnostics;
+  - key figures: internet latency (median, p95), packet loss, jitter, DNS (median, timeouts);
+    availability shows "—" until monitoring exists;
+  - a latency and loss chart of the scan (ECharts, ADR 006 limits: gaps for lost rounds, no
+    sampling, no animation, typed arrays); the longer ranges are shown disabled;
+  - events: the recent scans with their main finding; "Run diagnostics" starts a Quick scan;
+  - a header with the network's name, connection and provider, and the main finding as status;
+    a scan from another network is marked.
+- **Connection**: everything of S06 (interfaces, default route, DNS, VPN, proxy, routes,
+  counters, UDP/TCP statistics, permissions) and the network fingerprint, read without sending
+  anything (no Local Network check; the public part comes from the newest scan of the same
+  network).
+- **Network names:** `mynetdiag_core::network` recognizes a network by its gateway, with the
+  gateway MAC, DHCP server and AS agreeing where both sides know them, so cable and Wi-Fi to one
+  router are one network. Names live in the existing `network` table (`mynetdiag-store::networks`,
+  no migration). `run.network_id` is still S15's.
+- Commands `overview_summary`, `connection_read`, `connection_networks`,
+  `connection_name_network`, `connection_rename_network`, with their capability files.
+- EN and PL texts in `overview.ftl` and `connection.ftl`.
+- Where the tabs differ from the mockup (no monitor data, export or CPU load yet) is listed in
+  ADR 016 §5.
+
 ### S14: Tools tab (2026-12-13)
 
 - The Tools tab has six tools (ADR 018): ping, traceroute/MTR, DNS query, TCP port, HTTP timing
