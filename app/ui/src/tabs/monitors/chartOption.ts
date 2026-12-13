@@ -1,5 +1,6 @@
 // The Monitors tab's two charts as ECharts options (mockup 03; ADR 006, ADR 020): the
-// SmokePing-style latency chart (p10–p90 band + median per monitor, bucket maximum, stalled
+// SmokePing-style latency chart (p10–p90 band + median of the selected monitor, medians of the
+// compared ones, bucket maximum, stalled
 // ticks) and the failures chart (timeouts and errors per bucket), both on the same time axis
 // with the same zoom, so `echarts.connect` keeps them in step. Gaps (sleep, network change, …)
 // are their own grey band: no measurement is not loss.
@@ -186,7 +187,8 @@ function lowerBound(t: Float64Array, value: number): number {
 }
 
 /**
- * The latency chart: per monitor a p10–p90 band and the median; the gaps behind them. The
+ * The latency chart: the selected monitor's p10–p90 band and median, the compared monitors'
+ * medians, the gaps behind them. The
  * selected monitor's bucket maximum only with `showMax`: it widens the axis to every spike, and a
  * series hidden through the legend still cost 16 ms a pan step in WKWebView (ADR 020).
  */
@@ -201,40 +203,44 @@ export function latencyOption(
   let hasStalled = false;
   for (const s of series) {
     const stack = `band:${s.id}`;
-    out.push(
-      {
-        ...LINE,
-        id: `${s.id}:p10`,
-        name: s.name,
-        data: interleave(s.rows.t, s.rows.p10),
-        stack,
-        color: s.color,
-        lineStyle: { opacity: 0 },
-        silent: true,
-        tooltip: { show: false },
-      },
-      {
-        ...LINE,
-        id: `${s.id}:band`,
-        name: s.name,
-        data: interleave(s.rows.t, width(s.rows)),
-        stack,
-        color: s.color,
-        lineStyle: { opacity: 0 },
-        areaStyle: { color: s.color, opacity: 0.18 },
-        silent: true,
-        tooltip: { show: false },
-      },
-      {
-        ...LINE,
-        id: `${s.id}:p50`,
-        name: s.name,
-        data: interleave(s.rows.t, s.rows.p50),
-        color: s.color,
-        lineStyle: { width: s.primary ? 1.8 : 1.4 },
-        z: s.primary ? 4 : 3,
-      },
-    );
+    // Only the selected monitor gets its p10–p90 band; compared ones are median lines. Three
+    // bands doubled the pan cost on slow machines (ADR 020, decision 4).
+    if (s.primary) {
+      out.push(
+        {
+          ...LINE,
+          id: `${s.id}:p10`,
+          name: s.name,
+          data: interleave(s.rows.t, s.rows.p10),
+          stack,
+          color: s.color,
+          lineStyle: { opacity: 0 },
+          silent: true,
+          tooltip: { show: false },
+        },
+        {
+          ...LINE,
+          id: `${s.id}:band`,
+          name: s.name,
+          data: interleave(s.rows.t, width(s.rows)),
+          stack,
+          color: s.color,
+          lineStyle: { opacity: 0 },
+          areaStyle: { color: s.color, opacity: 0.18 },
+          silent: true,
+          tooltip: { show: false },
+        },
+      );
+    }
+    out.push({
+      ...LINE,
+      id: `${s.id}:p50`,
+      name: s.name,
+      data: interleave(s.rows.t, s.rows.p50),
+      color: s.color,
+      lineStyle: { width: s.primary ? 1.8 : 1.4 },
+      z: s.primary ? 4 : 3,
+    });
     if (s.primary && showMax) {
       out.push({
         type: 'scatter',

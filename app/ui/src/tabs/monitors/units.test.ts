@@ -171,16 +171,9 @@ describe('chart options', () => {
         .filter((x) => x.type === 'line' && x.id !== 'gaps')
         .every((x) => x.data instanceof Float64Array),
     ).toBe(true);
-    // Per monitor: p10 and width stacked as the band, then the median.
-    expect(list.map((x) => x.id)).toEqual([
-      'gaps',
-      '4:p10',
-      '4:band',
-      '4:p50',
-      '5:p10',
-      '5:band',
-      '5:p50',
-    ]);
+    // The selected monitor: p10 and width stacked as the band, then the median; a compared
+    // monitor: its median only.
+    expect(list.map((x) => x.id)).toEqual(['gaps', '4:p10', '4:band', '4:p50', '5:p50']);
     const gapArea = (list[0]!.markArea as { data: unknown[] }).data;
     expect(gapArea).toEqual([
       [{ xAxis: 60_000, name: 'The computer was asleep' }, { xAxis: 90_000 }],

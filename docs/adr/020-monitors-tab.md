@@ -31,8 +31,8 @@ Mockup 03's layout:
   budget in use and the database size below.
 - **Right: two charts and the editor.**
   - **The latency chart** shows the selected monitor together with the enabled monitors of the
-    same type, up to four in all. This is the mockup's three DNS servers in one chart. The legend
-    hides a monitor.
+    same type, up to four in all. This is the mockup's three DNS servers in one chart. The selected
+    monitor gets the band; the others are median lines. The legend hides a monitor.
   - **The failures chart** below it shows timeouts and errors as a share of each bucket's probes,
     per monitor.
   - **The editor** of the selected monitor.
@@ -103,8 +103,11 @@ While zoomed, the range stops following "now"; "Zoomed · show all" resets it.
 
 ### 4. What the charts draw (ADR 006)
 
-- **Band and median.** p10 and the p10–p90 width as a stacked area, plus the median line, from
-  interleaved `Float64Array`s. There is no animation and never `lttb`.
+- **Band and median.** For the selected monitor: p10 and the p10–p90 width as a stacked area, plus
+  the median line. Compared monitors are median lines only: a band for each doubled the cost of a
+  pan step on slow machines (see Verification), and three overlapping bands are hard to read anyway.
+  The tooltip still gives every monitor's p10–p90. All series are interleaved `Float64Array`s, with
+  no animation and never `lttb`.
 - **Breaks.** A missing bucket, or a silence longer than 1.5 intervals in raw samples, is a NaN row,
   so a sleep never reads as a straight line. A lost raw probe is NaN, never zero.
 - **Gaps** (`monitors_gaps`: sleep, network change, metered, offline, paused, not running) are a
@@ -244,21 +247,38 @@ per settled zoom, never per frame.
 **Scrolling** was measured with ADR 006's method: the S04 benchmark in the app's own WKWebView,
 1280×768 at DPR 2, production CSP, window visible, idle 61 fps. It renders the tab's own
 `latencyOption` and `failuresOption` on three 10 s monitors over one week in 5-minute buckets
-(3 × 2016) with two gaps. The table gives work in ms on an M4 Pro, two runs; `band-week-agg5m` is
-ADR 006's single band for comparison:
+(2016 each) with two gaps: the selected monitor's band and median, two compared medians. Work in ms
+on an M4 Pro, two runs; `band-week-agg5m` is ADR 006's single band for comparison:
 
 | Scenario                                    | Render median | Zoom out | Pan mean | Pan p95 |
 | ------------------------------------------- | ------------: | -------: | -------: | ------: |
-| `band-week-agg5m` (ADR 006)                 |           6.5 |  4.0–5.0 |      4.0 |     5.0 |
-| `monitors-week`                             |           7.5 |      6.0 |      4.7 |     5.0 |
-| `monitors-week-max` (maximum on)            |            20 |    19–20 |  5.7–5.9 |     7.0 |
-| `monitors-week-zoomed` (6 h raw spliced in) |       8.5–9.0 |  7.0–8.0 |  5.5–5.6 | 7.0–8.0 |
-| `monitors-week-failures`                    |       7.0–7.5 |  6.0–7.0 |  2.6–2.9 | 3.0–4.0 |
+| `band-week-agg5m` (ADR 006)                 |       7.0–7.5 |  4.0–5.0 |      3.9 | 4.0–5.0 |
+| `monitors-week`                             |           6.0 |  4.0–5.0 |  3.4–3.5 |     4.0 |
+| `monitors-week-max` (maximum on)            |            19 |       18 |  4.4–4.5 |     5.0 |
+| `monitors-week-zoomed` (6 h raw spliced in) |           6.0 |      5.0 |  3.5–3.8 | 4.0–5.0 |
+| `monitors-week-failures`                    |       7.0–7.5 |  6.0–7.0 |      2.9 |     4.0 |
 
-Every pan step stays well within the 16 ms frame. Before decision 4, the maximum was a hidden legend
-entry, and `monitors-week` took 26 ms per pan step (p95 35 ms). `filterMode: 'filter'` instead of
-`'none'` changed nothing measurable; it stays, so the value axis follows the zoomed window. The CI runs of the Spikes workflow (WKWebView, WebView2,
-WebKitGTK on shared VMs) add the other engines; their numbers are in the PR's job summaries.
+**On slower machines.** The Spikes workflow runs the same benchmark on GitHub's shared runners
+(4 vCPUs, no GPU, DPR 1; WebKitGTK under Xvfb with software rendering). ADR 006 takes these as
+stand-ins for slow hardware: they are 2–5× slower than the M4 Pro. The first version drew a band for
+every compared monitor (three bands, 3 × 3 series). There the default week sat at the frame
+budget: run 49175371744, work in ms:
+
+| Engine (CI) | Baseline pan mean / p95 | `monitors-week` pan mean / p95 | `monitors-week` render | `monitors-week-max` pan p95 / render |
+| ----------- | ----------------------: | -----------------------------: | ---------------------: | -----------------------------------: |
+| WebView2    |               5.5 / 6.1 |                      8.5 / 9.3 |                     18 |                              12 / 33 |
+| WebKitGTK   |                9.6 / 12 |                        16 / 20 |                     30 |                              29 / 89 |
+| WKWebView   |                 11 / 17 |                        18 / 23 |                     36 |                             32 / 110 |
+
+Hence decision 4's "band for the selected monitor only". It halves the area series and brings the
+week below the single band's cost on the M4 Pro (3.4 ms against 3.9 ms; 4.7 ms with three bands).
+The Spikes runs of the PR's last commit hold the CI numbers after the change (job summaries and
+the `spike-results-*` artifacts).
+
+Every pan step on the M4 Pro stays well within the 16 ms frame. An earlier version kept the maximum
+as a series hidden through the legend; then `monitors-week` took 26 ms per pan step (p95 35 ms).
+`filterMode: 'filter'` instead of `'none'` changed nothing measurable; it stays, so the value axis
+follows the zoomed window.
 
 **Live** (macOS 27, ad-hoc signed debug bundle, its own data folder with the seeded week, about two
 minutes):

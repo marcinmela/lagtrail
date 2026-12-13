@@ -397,8 +397,8 @@ export function scenarios(d: BenchData): Scenario[] {
     {
       id: 'monitors-week',
       description:
-        'S16 Monitors tab latency chart: 3 monitors × one week in 5-minute buckets (band, median), gaps',
-      points: 3 * 2016 * 3 + 2016,
+        'S16 Monitors tab latency chart: 3 monitors × one week in 5-minute buckets (band and median of the selected one, medians of two compared), gaps',
+      points: 2016 * 5,
       option: () => monitorCharts(d, 'latency'),
       zoom: true,
       exports: ['png'],
@@ -407,7 +407,7 @@ export function scenarios(d: BenchData): Scenario[] {
     {
       id: 'monitors-week-max',
       description: 'as `monitors-week` with the selected monitor’s bucket maximum shown',
-      points: 3 * 2016 * 3 + 2016,
+      points: 2016 * 5 + 2016,
       option: () => monitorCharts(d, 'latency', false, true),
       zoom: true,
       exports: [],
@@ -416,7 +416,7 @@ export function scenarios(d: BenchData): Scenario[] {
     {
       id: 'monitors-week-zoomed',
       description: 'as `monitors-week` after a zoom: six hours of raw samples spliced in',
-      points: 3 * (2016 + 2160) * 3,
+      points: (2016 + 2160) * 5,
       option: () => monitorCharts(d, 'latency', true),
       zoom: true,
       exports: [],

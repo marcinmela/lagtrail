@@ -10,7 +10,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   - the list of monitors with type, interval, a state (OK, Warn, Down, Off, Waiting; not an alert)
     and a sparkline of the last hour, the packet budget in use and the database size;
   - the SmokePing chart of the selected monitor, compared with the enabled monitors of its type:
-    the p10–p90 band and the median from aggregates, the bucket maximum (off by default), stalled
+    its p10–p90 band and median from aggregates (the compared monitors as median lines), the
+    bucket maximum (off by default), stalled
     ticks marked, gaps (sleep, network change, …) as a grey band, never as loss;
   - the timeouts-and-errors chart below it on the same time axis, zoomed and hovered together
     (`echarts.connect`);
