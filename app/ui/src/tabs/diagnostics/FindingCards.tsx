@@ -9,13 +9,14 @@ import {
   Stack,
   Text,
   Title,
-  Tooltip,
 } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useId, useState } from 'react';
 import { useT } from '../../i18n';
+import { useStartFromRun } from '../comparisons/queries';
+import type { Change } from '../comparisons/types';
 import { levelColor } from './labels';
-import type { DiagnosticsView, FindingView } from './types';
+import type { DiagnosticsView, FindingView, NextStep } from './types';
 
 type Args = DiagnosticsView['args'];
 
@@ -149,10 +150,29 @@ export function MainFindingCard({ view }: { view: DiagnosticsView }) {
   );
 }
 
+/** The guided experiment (S18) behind a next step. "Try a cable" over a cable is Wi-Fi. */
+function experimentChange(next: NextStep, view: DiagnosticsView): Change | null {
+  switch (next.next) {
+    case 'try_cable':
+      return view.interface?.kind === 'ethernet' ? 'to_wifi' : 'to_cable';
+    case 'restart_router':
+      return 'router_restart';
+    case 'bypass_router':
+      return 'bypass_router';
+    case 'try_other_network':
+      return 'other_network';
+    default:
+      return null;
+  }
+}
+
 /** Mockup 02 "Suggested experiments": the next steps, most information for least effort. */
 export function NextStepsCard({ view }: { view: DiagnosticsView }) {
   const t = useT();
+  const start = useStartFromRun();
   if (view.nextSteps.length === 0) return null;
+  // An experiment starts from this run; the demo opens the Comparisons demo.
+  const name = view.main ? t(view.main.titleId) : t('diagnostics-tab');
   return (
     <Paper withBorder p="md" radius="md" id="diagnostics-section-next">
       <Stack gap="sm">
@@ -189,19 +209,18 @@ export function NextStepsCard({ view }: { view: DiagnosticsView }) {
                   </Text>
                 )}
               </Box>
-              {n.experiment && (
-                // Guided experiments arrive with S18; the button shows where they will start.
-                <Tooltip label={t('diagnostics-later-version')}>
-                  <Button
-                    size="xs"
-                    variant="default"
-                    data-disabled
-                    aria-disabled
-                    onClick={(e) => e.preventDefault()}
-                  >
-                    {t('diagnostics-next-start')}
-                  </Button>
-                </Tooltip>
+              {n.experiment && experimentChange(n, view) && (
+                <Button
+                  size="xs"
+                  variant="default"
+                  loading={start.isPending && start.variables.change === experimentChange(n, view)}
+                  onClick={() => {
+                    const change = experimentChange(n, view);
+                    if (change) start.mutate({ runId: view.runId, change, name });
+                  }}
+                >
+                  {t('diagnostics-next-start')}
+                </Button>
               )}
             </Box>
           ))}
