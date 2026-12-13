@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-create"
+description = "Enables the monitors_create command without any pre-configured scope."
+commands.allow = ["monitors_create"]
+
+[[permission]]
+identifier = "deny-monitors-create"
+description = "Denies the monitors_create command without any pre-configured scope."
+commands.deny = ["monitors_create"]

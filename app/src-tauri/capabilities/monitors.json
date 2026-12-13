@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "monitors",
+  "description": "Commands of src/commands/monitors.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-monitors-list",
+    "allow-monitors-create",
+    "allow-monitors-update",
+    "allow-monitors-set-enabled",
+    "allow-monitors-delete",
+    "allow-monitors-pause",
+    "allow-monitors-run-now",
+    "allow-monitors-status",
+    "allow-monitors-gaps",
+    "allow-monitors-series"
+  ]
+}

@@ -1,0 +1,211 @@
+//! The monitors service without a scheduler (S15). Synthetic data only.
+
+use std::sync::Arc;
+
+use mynetdiag_store::{SampleRow, SampleStatus};
+use serde_json::json;
+
+use super::*;
+
+fn service() -> (Monitors, UnboundedReceiver<Control>) {
+    Monitors::detached(Arc::new(Db::in_memory()))
+}
+
+fn input(config: serde_json::Value) -> MonitorInput {
+    MonitorInput {
+        name: String::new(),
+        interval_ms: None,
+        config,
+        enabled: true,
+    }
+}
+
+#[test]
+fn a_monitor_is_created_with_defaults_and_the_scheduler_is_told() {
+    let (m, mut rx) = service();
+    let view = m
+        .create(&input(json!({"kind": "icmp", "target": "gateway"})))
+        .unwrap();
+    assert_eq!(
+        (view.name.as_str(), view.kind.as_str(), view.interval_ms),
+        ("icmp", "icmp", 5_000)
+    );
+    assert_eq!(
+        view.config,
+        json!({"kind": "icmp", "target": "gateway", "count": 1})
+    );
+    assert!((view.packets_per_second - 0.2).abs() < 1e-9);
+    match rx.try_recv().unwrap() {
+        Control::Upsert(monitor) => {
+            assert_eq!(monitor.id, view.id);
+            assert_eq!(monitor.interval, Duration::from_secs(5));
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn bad_monitors_are_refused_with_a_code() {
+    let (m, _rx) = service();
+    let e = m
+        .create(&input(
+            json!({"kind": "tcp", "target": "gateway", "port": 0}),
+        ))
+        .unwrap_err();
+    assert_eq!(
+        (e.code, e.detail.as_deref()),
+        ("monitor-invalid", Some("port"))
+    );
+    let e = m.create(&input(json!({"kind": "nope"}))).unwrap_err();
+    assert_eq!(e.detail.as_deref(), Some("format"));
+    let mut fast = input(json!({"kind": "flowTest", "target": "192.0.2.1"}));
+    fast.interval_ms = Some(1_000);
+    assert_eq!(
+        m.create(&fast).unwrap_err().detail.as_deref(),
+        Some("interval")
+    );
+}
+
+#[test]
+fn the_budget_counts_enabled_monitors_only() {
+    let (m, _rx) = service();
+    let mut busy = input(json!({"kind": "icmp", "target": "192.0.2.1", "count": 10}));
+    busy.interval_ms = Some(4_000); // 2.5 packets/s
+    for _ in 0..8 {
+        m.create(&busy).unwrap(); // 20 packets/s in all
+    }
+    let e = m.create(&busy).unwrap_err();
+    assert_eq!(e.code, "monitor-over-budget");
+    // Disabled, it fits; enabling it does not.
+    busy.enabled = false;
+    let off = m.create(&busy).unwrap();
+    assert_eq!(
+        m.set_enabled(off.id, true).unwrap_err().code,
+        "monitor-over-budget"
+    );
+    let first = m.list().unwrap()[0].id;
+    m.set_enabled(first, false).unwrap();
+    assert!(m.set_enabled(off.id, true).unwrap().enabled);
+    let status = m.status().unwrap();
+    assert!((status.packets_per_second - 20.0).abs() < 1e-9);
+    assert_eq!(status.budget_packets_per_second, 20.0);
+}
+
+#[test]
+fn updates_disables_and_deletes_reach_the_scheduler() {
+    let (m, mut rx) = service();
+    let v = m
+        .create(&input(
+            json!({"kind": "dns", "server": "system", "name": "example.com"}),
+        ))
+        .unwrap();
+    let _ = rx.try_recv();
+    let mut changed = input(json!({"kind": "dns", "server": "192.0.2.53", "name": "example.com"}));
+    changed.name = "  Resolver  ".into();
+    changed.interval_ms = Some(30_000);
+    let u = m.update(v.id, &changed).unwrap();
+    assert_eq!((u.name.as_str(), u.interval_ms), ("Resolver", 30_000));
+    assert!(matches!(rx.try_recv().unwrap(), Control::Upsert(_)));
+    m.set_enabled(v.id, false).unwrap();
+    assert_eq!(rx.try_recv().unwrap(), Control::Remove(v.id));
+    assert!(m.delete(v.id).unwrap());
+    assert_eq!(rx.try_recv().unwrap(), Control::Remove(v.id));
+    assert!(!m.delete(v.id).unwrap());
+    assert_eq!(
+        m.update(v.id, &changed).unwrap_err().code,
+        "monitor-not-found"
+    );
+}
+
+#[test]
+fn the_list_carries_the_newest_sample_and_series_are_binary() {
+    let (m, _rx) = service();
+    let v = m
+        .create(&input(json!({"kind": "icmp", "target": "192.0.2.1"})))
+        .unwrap();
+    let t0 = 1_765_000_000_000;
+    let rows: Vec<SampleRow> = (0..10)
+        .map(|i| SampleRow {
+            monitor_id: v.id,
+            t: t0 + i * 5_000,
+            seq: 0,
+            value_ms: (i != 3).then_some(10.0 + i as f64),
+            status: if i == 3 {
+                SampleStatus::Timeout
+            } else {
+                SampleStatus::Ok
+            },
+            late_ms: 2,
+            meta: None,
+            network_id: None,
+        })
+        .collect();
+    m.db.lock().insert_samples(&rows).unwrap();
+    let list = m.list().unwrap();
+    let last = list[0].last.as_ref().unwrap();
+    assert_eq!(
+        (last.t, last.value_ms, last.status),
+        (t0 + 45_000, Some(19.0), "ok")
+    );
+
+    let bytes = m.series(v.id, t0, t0 + 60_000, None).unwrap();
+    assert_eq!(&bytes[..2], &[series::VERSION, 0]);
+    assert_eq!(
+        u16::from_le_bytes([bytes[2], bytes[3]]),
+        series::RAW_COLUMNS
+    );
+    assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()), 10);
+    assert_eq!(bytes.len(), 8 + 5 * 10 * 8);
+    let f = |i: usize| f64::from_le_bytes(bytes[8 + i * 8..16 + i * 8].try_into().unwrap());
+    assert_eq!(f(0), t0 as f64);
+    assert_eq!(f(10), 10.0);
+    assert!(f(13).is_nan(), "the lost probe has no value");
+    assert_eq!(f(23), 1.0, "status timeout");
+
+    let bytes = m.series(v.id, t0, t0 + 60_000, Some("1m")).unwrap();
+    assert_eq!(
+        (bytes[1], u16::from_le_bytes([bytes[2], bytes[3]])),
+        (1, series::AGG_COLUMNS)
+    );
+    assert_eq!(
+        m.series(v.id, t0, t0 + 1, Some("2m")).unwrap_err().code,
+        "monitor-invalid"
+    );
+    assert_eq!(
+        m.series(999, t0, t0 + 1, None).unwrap_err().code,
+        "monitor-not-found"
+    );
+}
+
+#[test]
+fn the_soak_set_fits_the_budget_and_is_created_once() {
+    let (m, mut rx) = service();
+    m.create_soak_set().unwrap();
+    m.create_soak_set().unwrap();
+    let list = m.list().unwrap();
+    assert_eq!(list.len(), 10);
+    let pps: f64 = list.iter().map(|v| v.packets_per_second).sum();
+    assert!(pps < 5.0, "{pps}");
+    assert!(m.db.lock().kv_get(SOAK_KEY).unwrap().is_some());
+    let mut told = 0;
+    while rx.try_recv().is_ok() {
+        told += 1;
+    }
+    assert_eq!(told, 10);
+}
+
+#[test]
+fn gaps_are_listed_with_their_reason() {
+    let (m, _rx) = service();
+    m.db.lock()
+        .insert_gap(1_000, 2_000, mynetdiag_store::GapReason::Sleep)
+        .unwrap();
+    assert_eq!(
+        m.gaps(0, 10_000).unwrap(),
+        [GapView {
+            start: 1_000,
+            end: Some(2_000),
+            reason: "sleep"
+        }]
+    );
+}

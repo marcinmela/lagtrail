@@ -39,6 +39,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
 /// module that needs it.
 pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
     tools::setup(app);
+    monitors::setup(app);
     Ok(())
 }
 

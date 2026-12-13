@@ -38,4 +38,7 @@ shell-error-engine-stopped = The measurement engine has stopped. Restart { -app-
 shell-error-not-supported = This is not available on this system.
 shell-error-open-failed = The system settings could not be opened.
 shell-error-check-failed = The check could not be run.
+shell-error-monitor-invalid = The monitor's settings are not valid.
+shell-error-monitor-over-budget = The monitors would send more than 20 packets per second. Lengthen an interval or turn a monitor off.
+shell-error-monitor-not-found = This monitor no longer exists.
 shell-error-unknown = Something went wrong.

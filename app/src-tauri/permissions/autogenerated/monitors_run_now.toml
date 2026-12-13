@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-run-now"
+description = "Enables the monitors_run_now command without any pre-configured scope."
+commands.allow = ["monitors_run_now"]
+
+[[permission]]
+identifier = "deny-monitors-run-now"
+description = "Denies the monitors_run_now command without any pre-configured scope."
+commands.deny = ["monitors_run_now"]

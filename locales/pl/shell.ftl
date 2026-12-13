@@ -38,4 +38,7 @@ shell-error-engine-stopped = Silnik pomiarów się zatrzymał. Uruchom ponownie 
 shell-error-not-supported = Ta funkcja nie jest dostępna w tym systemie.
 shell-error-open-failed = Nie udało się otworzyć ustawień systemowych.
 shell-error-check-failed = Nie udało się przeprowadzić sprawdzenia.
+shell-error-monitor-invalid = Ustawienia monitora są nieprawidłowe.
+shell-error-monitor-over-budget = Monitory wysyłałyby więcej niż 20 pakietów na sekundę. Wydłuż odstęp albo wyłącz któryś monitor.
+shell-error-monitor-not-found = Ten monitor już nie istnieje.
 shell-error-unknown = Coś poszło nie tak.

@@ -21,6 +21,36 @@ pub mod scheduler;
 #[cfg(test)]
 mod tests;
 
+/// The ten monitors of the 24-hour soak run (ADR 019, "Verification"): name and configuration.
+/// The app's `--monitors-soak` mode creates them; the simulated-day test runs the same set.
+/// Targets are the gateway, the system resolver, public resolvers and `example.com`.
+pub fn soak_set() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("Gateway (ICMP)", r#"{"kind":"icmp","target":"gateway"}"#),
+        ("Cloudflare (ICMP)", r#"{"kind":"icmp","target":"1.1.1.1"}"#),
+        ("Quad9 (ICMP)", r#"{"kind":"icmp","target":"9.9.9.9"}"#),
+        (
+            "Cloudflare (TCP 443)",
+            r#"{"kind":"tcp","target":"1.1.1.1","port":443}"#,
+        ),
+        (
+            "System DNS",
+            r#"{"kind":"dns","server":"system","name":"example.com"}"#,
+        ),
+        (
+            "HTTPS example.com",
+            r#"{"kind":"http","url":"https://example.com/"}"#,
+        ),
+        ("MTR to Cloudflare", r#"{"kind":"mtr","target":"1.1.1.1"}"#),
+        ("Flow test", r#"{"kind":"flowTest","target":"1.1.1.1"}"#),
+        ("Public IP", r#"{"kind":"publicIp"}"#),
+        (
+            "Clock (NTP)",
+            r#"{"kind":"ntp","server":"time.cloudflare.com"}"#,
+        ),
+    ]
+}
+
 pub use config::{BUDGET_PACKETS_PER_SECOND, ConfigError, MonitorConfig, Target};
 pub use schedule::{Budget, Monitor, Schedule};
 pub use scheduler::{

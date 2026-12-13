@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-series"
+description = "Enables the monitors_series command without any pre-configured scope."
+commands.allow = ["monitors_series"]
+
+[[permission]]
+identifier = "deny-monitors-series"
+description = "Denies the monitors_series command without any pre-configured scope."
+commands.deny = ["monitors_series"]

@@ -2,7 +2,8 @@
 //!
 //! ADR 015: commands (`commands/`, one module per tab), the live event stream (`events`), the
 //! measurement engine (`engine`), scans (`scan`), the database (`db`), the Permission status
-//! screen (`permissions`) and the tray (`tray`). Closing the main window hides it; the app runs
+//! screen (`permissions`) and the tray (`tray`). S15 (ADR 019): monitors (`monitors`) and the
+//! one-app-per-database lock (`instance`). Closing the main window hides it; the app runs
 //! until "Quit" in the tray or the app menu (DESIGN §5.4).
 
 // No console window next to the app on Windows in release builds.
@@ -12,6 +13,8 @@ mod commands;
 mod db;
 mod engine;
 mod events;
+mod instance;
+mod monitors;
 mod permissions;
 mod scan;
 #[cfg(feature = "wifi-spike")]
@@ -22,6 +25,11 @@ mod state;
 mod tray;
 
 use tauri::Manager;
+
+/// The S04 spikes start several instances at once on purpose (ADR 006); they run no monitors.
+fn instance_exempt() -> bool {
+    std::env::args().any(|a| a.starts_with("--spike"))
+}
 
 fn main() {
     #[cfg(feature = "spikes")]
@@ -40,7 +48,21 @@ fn main() {
     let builder = tauri::Builder::default()
         .setup(move |app| {
             commands::i18n::prepare_translations_dir(app.handle());
-            app.manage(state::AppState::new(db::data_dir(app.handle()).as_deref())?);
+            let data_dir = db::data_dir(app.handle());
+            // One app per database (ADR 019): taken before the database is opened.
+            if let Some(dir) = data_dir.as_deref().filter(|_| !instance_exempt()) {
+                match instance::acquire(dir) {
+                    Ok(lock) => {
+                        app.manage(lock);
+                    }
+                    Err(instance::LockError::Held) => {
+                        eprintln!("MyNetDiag is already running with this database; exiting.");
+                        std::process::exit(0);
+                    }
+                    Err(instance::LockError::Io(e)) => eprintln!("instance lock: {e}"),
+                }
+            }
+            app.manage(state::AppState::new(data_dir.as_deref())?);
             commands::setup(app)?;
             // Without a tray (some Linux desktops), closing the window quits instead.
             if let Err(e) = tray::create(app.handle()) {

@@ -21,6 +21,7 @@ use super::scheduler::{
     self, CHANGE_SETTLE, Control, Environment, Executor, HEARTBEAT, Measurement, NetworkContext,
     Record, SchedulerStatus, SharedStatus, Sink, StoreWriter, WAKE_SETTLE,
 };
+use super::soak_set;
 
 const START_WALL: i64 = 1_765_000_000_000 - 1_765_000_000_000 % 3_600_000;
 const HOUR: Duration = Duration::from_secs(3600);
@@ -181,35 +182,6 @@ impl Sink for DbSink {
             .apply(&mut self.store.borrow_mut(), record)
             .unwrap();
     }
-}
-
-/// The ten monitors of the soak run (ADR 019): the same set the app's `--monitors-soak` mode
-/// creates, with documentation and public-resolver targets only.
-pub fn soak_set() -> Vec<(&'static str, &'static str)> {
-    vec![
-        ("Gateway (ICMP)", r#"{"kind":"icmp","target":"gateway"}"#),
-        ("Cloudflare (ICMP)", r#"{"kind":"icmp","target":"1.1.1.1"}"#),
-        ("Quad9 (ICMP)", r#"{"kind":"icmp","target":"9.9.9.9"}"#),
-        (
-            "Cloudflare (TCP 443)",
-            r#"{"kind":"tcp","target":"1.1.1.1","port":443}"#,
-        ),
-        (
-            "System DNS",
-            r#"{"kind":"dns","server":"system","name":"example.com"}"#,
-        ),
-        (
-            "HTTPS example.com",
-            r#"{"kind":"http","url":"https://example.com/"}"#,
-        ),
-        ("MTR to Cloudflare", r#"{"kind":"mtr","target":"1.1.1.1"}"#),
-        ("Flow test", r#"{"kind":"flowTest","target":"1.1.1.1"}"#),
-        ("Public IP", r#"{"kind":"publicIp"}"#),
-        (
-            "Clock (NTP)",
-            r#"{"kind":"ntp","server":"time.cloudflare.com"}"#,
-        ),
-    ]
 }
 
 struct Harness {
