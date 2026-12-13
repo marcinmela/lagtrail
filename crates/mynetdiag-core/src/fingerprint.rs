@@ -318,7 +318,9 @@ pub fn parse_whoami(records: &[String]) -> Option<IpAddr> {
     records.iter().find_map(|r| r.trim().parse().ok())
 }
 
-/// One TXT query: up to one try per server in `servers`, in order, until one answers.
+/// One TXT query: up to one try per server in `servers`, in order, until one answers with
+/// NOERROR or NXDOMAIN. A server failure (SERVFAIL, REFUSED) moves on to the next server; if
+/// every server answered that way, the result is an empty answer (not found).
 async fn txt<R: ProbeRunner>(
     runner: &R,
     servers: &[IpAddr],
@@ -327,6 +329,7 @@ async fn txt<R: ProbeRunner>(
     cancel: &CancellationToken,
 ) -> Result<Vec<String>, ProbeStatus> {
     let mut last = ProbeStatus::Timeout;
+    let mut answered = false;
     for server in servers {
         if cancel.is_cancelled() {
             last = ProbeStatus::Skipped(SkipReason::Cancelled);
@@ -337,11 +340,15 @@ async fn txt<R: ProbeRunner>(
             .with_timeout(LOOKUP_TIMEOUT);
         let result = runner.run(&spec, cancel).await;
         match (&result.status, &result.reply) {
-            (ProbeStatus::Ok, Some(Reply::Dns(answer))) => return Ok(answer.txt.clone()),
+            // NOERROR or NXDOMAIN: the name's answer.
+            (ProbeStatus::Ok, Some(Reply::Dns(answer))) if matches!(answer.rcode, 0 | 3) => {
+                return Ok(answer.txt.clone());
+            }
+            (ProbeStatus::Ok, _) => answered = true,
             (status, _) => last = *status,
         }
     }
-    Err(last)
+    if answered { Ok(Vec::new()) } else { Err(last) }
 }
 
 fn lookup<T>(

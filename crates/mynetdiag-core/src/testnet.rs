@@ -41,6 +41,10 @@ pub struct Model {
     pub half_of_flows_dead: bool,
     /// Targets that never answer anything.
     pub silent_targets: HashSet<IpAddr>,
+    /// DNS servers that answer Team Cymru names with SERVFAIL.
+    pub cymru_servfail_at: HashSet<IpAddr>,
+    /// The local fingerprint cannot be read (the read panics, as a stuck tool would time out).
+    pub local_unreadable: bool,
     /// Every probe takes this long before it answers (the clock is paused, so it is free).
     pub extra_delay: Duration,
 }
@@ -145,7 +149,16 @@ impl FakeNet {
             },
             ProbeKind::TcpConnect { .. } => Reply::TcpConnected,
             ProbeKind::Udp { .. } => Reply::Udp { bytes: 8 },
-            ProbeKind::Dns { name, .. } => Reply::Dns(dns_answer(name)),
+            ProbeKind::Dns { name, .. } => {
+                let mut answer = dns_answer(name);
+                if name.ends_with("cymru.com")
+                    && self.model.cymru_servfail_at.contains(&spec.target)
+                {
+                    answer.rcode = 2;
+                    answer.txt.clear();
+                }
+                Reply::Dns(answer)
+            }
         };
         (ProbeStatus::Ok, Some(reply), None, Some(rtt))
     }
@@ -265,6 +278,7 @@ pub fn local(local_network: PermissionState) -> LocalFingerprint {
 #[derive(Clone)]
 pub struct FakeEnv {
     fingerprints: Arc<Mutex<Vec<LocalFingerprint>>>,
+    unreadable: bool,
     pub reads: Arc<AtomicU64>,
     received: Arc<AtomicU64>,
 }
@@ -273,6 +287,7 @@ impl FakeEnv {
     pub fn new(net: &FakeNet, fingerprints: Vec<LocalFingerprint>) -> Self {
         FakeEnv {
             fingerprints: Arc::new(Mutex::new(fingerprints)),
+            unreadable: net.model.local_unreadable,
             reads: Arc::default(),
             received: net.received.clone(),
         }
@@ -293,6 +308,7 @@ impl RxCounter for FakeCounter {
 impl ScanEnv for FakeEnv {
     fn local_fingerprint(&self, _local_network_check: bool) -> LocalFingerprint {
         self.reads.fetch_add(1, Ordering::Relaxed);
+        assert!(!self.unreadable, "the local state cannot be read (test)");
         let mut list = self.fingerprints.lock().unwrap();
         if list.len() > 1 {
             list.remove(0)

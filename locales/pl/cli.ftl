@@ -18,6 +18,7 @@ cli-usage =
 
     Skan pyta Cloudflare (1.1.1.1) o adres publiczny, a Team Cymru (przez DNS) o jego operatora sieci.
     Jeśli sieć zmieni się w trakcie skanu, wyniki są odrzucane (kod wyjścia 3).
+    Kod wyjścia: 0 gotowe, 1 przekroczony limit czasu, 3 zmiana sieci, 4 nie udało się odczytać sieci, 130 przerwano.
 cli-error-unknown-command = Nieznane polecenie: { $command }
 cli-error-unknown-option = Nieznana opcja: { $option }
 
@@ -188,6 +189,9 @@ cli-error-os = błąd systemu { $code }
 cli-scan-step-time-limit = zatrzymano po upływie limitu czasu
 cli-scan-step-cancelled = zatrzymano razem ze skanem
 cli-scan-step-skipped = pominięto: { $reason }
+cli-scan-step-failed = nie udało się uruchomić: { $reason }
+cli-scan-fail-no-ports = brak wolnych portów źródłowych
+cli-scan-fail-invalid = ustawienia zostały odrzucone
 cli-scan-skip-no-gateway = nie ma bramy
 cli-scan-skip-local-network = macOS nie pozwala tej aplikacji łączyć się z siecią lokalną
 cli-scan-skip-no-dns = nie ma serwera DNS, którego można zapytać

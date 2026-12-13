@@ -1,6 +1,6 @@
 [package]
 name = "mynetdiag-diagnosis"
-description = "MyNetDiag diagnosis engine: rules, evidence levels, network fingerprint"
+description = "MyNetDiag diagnosis engine: rules and evidence levels"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

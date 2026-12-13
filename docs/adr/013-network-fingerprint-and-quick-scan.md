@@ -25,7 +25,7 @@ The scan reports measurements and statuses only. Findings and evidence levels be
 The fingerprint, the suites and the runner are in `mynetdiag-core`, in the modules `fingerprint`,
 `suite` and `scan`. The CLI only renders.
 
-PLAN.md §3 lists the fingerprint under `mynetdiag-diagnosis`. That is not where it went: the
+PLAN.md §3 listed the fingerprint under `mynetdiag-diagnosis` (now updated). It did not go there: the
 fingerprint is measured, so it needs `mynetdiag-platform` (the snapshot, DHCP) and
 `mynetdiag-probe` (the lookups, the traceroute). The diagnosis is better kept as pure rules over
 results. S10 depends on `mynetdiag-core` and reads its types.
@@ -45,7 +45,7 @@ crate's simulator is private to that crate, and the scan needs DNS answers it do
 | VPN, proxy                       | The snapshot (active, full tunnel; any proxy, PAC or WPAD).                                                                                                                                                                                                       |
 | Local Network permission         | The snapshot's check (ADR 005, 010).                                                                                                                                                                                                                              |
 | Public IPv4 address              | `whoami.cloudflare`, TXT in class **CH**, asked at 1.1.1.1. Two tries.                                                                                                                                                                                            |
-| AS, prefix, country, registry    | Team Cymru: TXT `<reversed address>.origin.asn.cymru.com` (or `origin6` for IPv6), then TXT `AS<n>.asn.cymru.com` for the name. Asked at 1.1.1.1, then at 9.9.9.9 if that fails.                                                                                  |
+| AS, prefix, country, registry    | Team Cymru: TXT `<reversed address>.origin.asn.cymru.com` (or `origin6` for IPv6), then TXT `AS<n>.asn.cymru.com` for the name. Asked at 1.1.1.1, then at 9.9.9.9 if that gives no answer or a server failure.                                                    |
 | First public hop                 | The first router of the Quick scan's ICMP traceroute whose address is not private, shared (100.64/10), link-local, loopback, unique-local or multicast. Documentation ranges count as public, so synthetic paths can contain one. The destination does not count. |
 
 **Public address: options considered.** Team Cymru gives the AS of an address, but cannot tell
@@ -177,6 +177,8 @@ message id would be printed.
   - 0: completed;
   - 1: stopped by the overall time limit;
   - 3: invalidated by a network change;
+  - 4: the local network state could not be read in time (`no_fingerprint`), so nothing was
+    measured;
   - 130: Ctrl+C, which cancels the run, prints what it has and marks it incomplete.
 - **Engine.** One `Prober` (ADR 009 defaults: 100 packets per second, bursts of 10) on a
   current-thread runtime. The watchdog's overrun count is part of the report.

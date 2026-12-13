@@ -346,6 +346,28 @@ async fn public_lookup_on_the_fake_network() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_server_failure_moves_on_to_the_next_resolver() {
+    let net = FakeNet::new(Model {
+        cymru_servfail_at: [CLOUDFLARE_DNS].into(),
+        ..Model::default()
+    });
+    let public = lookup_public(&net, &CancellationToken::new()).await;
+    let origin = public.origin.value().unwrap();
+    assert_eq!(origin.asn, 64496);
+    assert!(origin.name.is_some());
+    // whoami, origin at both resolvers, AS name at both resolvers.
+    assert_eq!(net.sent.load(std::sync::atomic::Ordering::Relaxed), 5);
+
+    // Both resolvers fail: the service gave no usable answer.
+    let net = FakeNet::new(Model {
+        cymru_servfail_at: [CLOUDFLARE_DNS, QUAD9_DNS].into(),
+        ..Model::default()
+    });
+    let public = lookup_public(&net, &CancellationToken::new()).await;
+    assert_eq!(public.origin, Lookup::NotFound);
+}
+
+#[tokio::test(start_paused = true)]
 async fn public_lookup_without_an_answer() {
     let net = FakeNet::new(Model {
         silent_targets: [CLOUDFLARE_DNS].into(),

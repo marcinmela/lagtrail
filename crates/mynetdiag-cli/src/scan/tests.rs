@@ -362,6 +362,13 @@ fn exit_statuses() {
     assert_eq!(exit_status(&ScanOutcome::Completed), 0);
     assert_eq!(exit_status(&ScanOutcome::TimeLimit), 1);
     assert_eq!(exit_status(&ScanOutcome::Cancelled), 130);
+    assert_eq!(exit_status(&ScanOutcome::NoFingerprint), 4);
+    let mut r = report();
+    r.outcome = ScanOutcome::NoFingerprint;
+    r.fingerprint = None;
+    r.steps.clear();
+    let en = render(&l10n("en"), &r).join("\n");
+    assert!(en.contains("The network could not be read"), "{en}");
 }
 
 #[test]
@@ -454,6 +461,8 @@ fn every_status_verdict_and_reason_has_text() {
                 StepStatus::TimeLimit,
                 StepStatus::Cancelled,
                 StepStatus::Skipped(SkipReason::NoGateway),
+                StepStatus::Failed(StepFailure::NoFreeSourcePorts),
+                StepStatus::Failed(StepFailure::InvalidFlowTest),
             ]
             .map(|st| step_note(&l, st).unwrap()),
         );

@@ -126,6 +126,8 @@ pub enum ScanOutcome {
     TimeLimit,
     /// The caller cancelled the run (Ctrl+C); the results so far are kept.
     Cancelled,
+    /// The local network state could not be read in time, so nothing was measured.
+    NoFingerprint,
     /// The network changed: the results are discarded.
     Invalidated { reason: Invalidation },
 }
@@ -168,6 +170,18 @@ pub enum StepStatus {
     /// The run was stopped while the step ran.
     Cancelled,
     Skipped(SkipReason),
+    /// The step could not start.
+    Failed(StepFailure),
+}
+
+/// Why a step could not start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepFailure {
+    /// No free source ports for the flow test.
+    NoFreeSourcePorts,
+    /// The flow test's settings were rejected (ADR 011 limits).
+    InvalidFlowTest,
 }
 
 /// Counts of a probe series.
@@ -385,11 +399,13 @@ pub async fn run<R: ProbeRunner, E: ScanEnv>(
     report.outcome = match invalidation {
         Some(reason) => ScanOutcome::Invalidated { reason },
         None if cancel.is_cancelled() => ScanOutcome::Cancelled,
+        None if report.fingerprint.is_none() => ScanOutcome::NoFingerprint,
         None if run_cancel.is_cancelled() => ScanOutcome::TimeLimit,
         None => ScanOutcome::Completed,
     };
 
-    if !report.invalidated()
+    if report.outcome != ScanOutcome::NoFingerprint
+        && !report.invalidated()
         && let Some(reason) = final_check(env, &report, &mut changes, &mut progress).await
     {
         report.outcome = ScanOutcome::Invalidated { reason };
@@ -573,6 +589,10 @@ fn skipped(reason: SkipReason) -> StepOutput {
     (StepStatus::Skipped(reason), None, Side::None)
 }
 
+fn failed(reason: StepFailure) -> StepOutput {
+    (StepStatus::Failed(reason), None, Side::None)
+}
+
 /// The addresses of a symbolic target, or why there are none.
 fn resolve(target: &Target, local: &LocalFingerprint) -> Result<Vec<IpAddr>, SkipReason> {
     match target {
@@ -683,7 +703,7 @@ async fn step_work<R: ProbeRunner, E: ScanEnv>(
                 })
                 .collect();
             let Ok(mut planned) = FlowGroup::plan(templates, usize::from(*flows)) else {
-                return (StepStatus::Done, None, Side::None);
+                return failed(StepFailure::NoFreeSourcePorts);
             };
             for (plan, decl) in planned.iter_mut().zip(groups) {
                 if decl.targets.len() > 1 {
@@ -702,7 +722,7 @@ async fn step_work<R: ProbeRunner, E: ScanEnv>(
                     }),
                     Side::FlowTest(planned, Box::new(report)),
                 ),
-                Err(_) => (StepStatus::Done, None, Side::None),
+                Err(_) => failed(StepFailure::InvalidFlowTest),
             }
         }
         StepKind::Trace {

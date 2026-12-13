@@ -439,6 +439,38 @@ async fn the_time_limits_keep_what_was_measured() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_unreadable_network_state_is_not_a_completed_scan() {
+    let net = FakeNet::new(Model {
+        local_unreadable: true,
+        ..Model::default()
+    });
+    let env = FakeEnv::new(&net, vec![testnet::local(PermissionState::Granted)]);
+    let report = scan(&net, &env, &quick_scan()).await;
+    assert_eq!(report.outcome, ScanOutcome::NoFingerprint);
+    assert!(report.fingerprint.is_none() && report.steps.is_empty());
+    assert_eq!(net.sent.load(std::sync::atomic::Ordering::Relaxed), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_flow_test_that_cannot_start_is_a_failed_step() {
+    let (net, env) = healthy();
+    let mut suite = quick_scan();
+    for step in &mut suite.stages[0].steps {
+        if let StepKind::FlowTest { flows, .. } = &mut step.kind {
+            *flows = 0;
+        }
+    }
+    let report = scan(&net, &env, &suite).await;
+    let flow = kinds(&report, |k| matches!(k, StepKind::FlowTest { .. }));
+    assert_eq!(
+        flow[0].status,
+        StepStatus::Failed(StepFailure::InvalidFlowTest)
+    );
+    assert!(flow[0].result.is_none());
+    assert_eq!(report.outcome, ScanOutcome::Completed);
+}
+
+#[tokio::test(start_paused = true)]
 async fn cancelling_returns_what_was_measured() {
     let (net, env) = healthy();
     let cancel = CancellationToken::new();

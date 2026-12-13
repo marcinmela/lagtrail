@@ -57,8 +57,8 @@ mynetdiag/
 │  ├─ mynetdiag-probe/          # probes: ICMP, UDP, TCP, DNS, HTTP, TTL (§5.2)
 │  ├─ mynetdiag-platform/       # macOS / Windows / Linux adapters (§6)
 │  ├─ mynetdiag-store/          # SQLite: schema, aggregation, retention (§5.5)
-│  ├─ mynetdiag-diagnosis/      # rules, evidence levels, network fingerprint (§8, §9.1)
-│  ├─ mynetdiag-core/           # test suites, scheduler, API for the UI and CLI
+│  ├─ mynetdiag-diagnosis/      # rules, evidence levels (§8)
+│  ├─ mynetdiag-core/           # network fingerprint, test suites, scheduler, API for the UI and CLI (§9.1; ADR 013)
 │  ├─ mynetdiag-report/         # reports, anonymization, evidence bundles (§13)
 │  └─ mynetdiag-cli/            # command-line version
 ├─ app/

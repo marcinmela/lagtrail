@@ -7,7 +7,7 @@
 //! levels come from the diagnosis (S10).
 //!
 //! Exit status: 0 completed, 1 stopped by the time limit, 3 invalidated by a network change,
-//! 130 interrupted (Ctrl+C).
+//! 4 the local network state could not be read, 130 interrupted (Ctrl+C).
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -20,7 +20,7 @@ use fluent_bundle::{FluentArgs, FluentValue};
 use mynetdiag_core::fingerprint::{Dhcp, Fingerprint, FingerprintField, Lookup};
 use mynetdiag_core::scan::{
     self, Invalidation, Progress, ScanOptions, ScanOutcome, ScanReport, Series, SkipReason,
-    StepReport, StepResult, StepStatus, SystemEnv,
+    StepFailure, StepReport, StepResult, StepStatus, SystemEnv,
 };
 use mynetdiag_core::suite::{self, Probe, StepKind, Target};
 use mynetdiag_i18n::Localizer;
@@ -58,6 +58,7 @@ pub fn exit_status(outcome: &ScanOutcome) -> u8 {
         ScanOutcome::Completed => 0,
         ScanOutcome::TimeLimit => 1,
         ScanOutcome::Invalidated { .. } => 3,
+        ScanOutcome::NoFingerprint => 4,
         ScanOutcome::Cancelled => 130,
     }
 }
@@ -331,6 +332,13 @@ fn step_note(l10n: &Localizer, status: StepStatus) -> Option<String> {
             "cli-scan-step-skipped",
             &[("reason", skip_reason(l10n, reason))],
         )),
+        StepStatus::Failed(reason) => {
+            let reason = match reason {
+                StepFailure::NoFreeSourcePorts => msg(l10n, "cli-scan-fail-no-ports", &[]),
+                StepFailure::InvalidFlowTest => msg(l10n, "cli-scan-fail-invalid", &[]),
+            };
+            Some(msg(l10n, "cli-scan-step-failed", &[("reason", reason)]))
+        }
     }
 }
 
@@ -915,7 +923,9 @@ pub fn render(l10n: &Localizer, r: &ScanReport) -> Vec<String> {
         ScanOutcome::Completed => "cli-scan-finished",
         ScanOutcome::TimeLimit => "cli-scan-time-limit",
         ScanOutcome::Cancelled => "cli-scan-cancelled",
-        ScanOutcome::Invalidated { .. } => unreachable!("handled above"),
+        ScanOutcome::Invalidated { .. } | ScanOutcome::NoFingerprint => {
+            unreachable!("handled above")
+        }
     };
     out.push(m(l10n, id, vec![("seconds", n(seconds))]));
     if let Some(overruns) = r.watchdog_overruns.filter(|o| *o > 0) {
