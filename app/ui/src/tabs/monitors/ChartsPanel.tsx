@@ -1,4 +1,4 @@
-import { Badge, Group, Loader, Paper, Switch, Text, Title } from '@mantine/core';
+import { Badge, Button, Group, Loader, Paper, Switch, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { useFormatDateTime, useT } from '../../i18n';
 import {
@@ -209,12 +209,12 @@ export function ChartsPanel({
         </Paper>
       )}
       <Paper withBorder radius="md" p="md" style={hidden}>
-        <Group justify="space-between" mb={4} wrap="nowrap">
+        <Group justify="space-between" mb={4} gap="xs">
           <Group gap="xs" wrap="nowrap">
             <Title order={4}>{primary ? chartTitle(t, primary.kind) : ''}</Title>
             {loading && <Loader size="xs" />}
           </Group>
-          <Group gap="xs" wrap="nowrap">
+          <Group gap="xs">
             {primary && hasValue(primary.kind) && (
               <Switch
                 size="xs"
@@ -223,20 +223,20 @@ export function ChartsPanel({
                 onChange={(e) => setShowMax(e.currentTarget.checked)}
               />
             )}
-            <Badge variant="light" color="gray" title={t('monitors-resolution-hint')}>
+            <Badge variant="light" color="gray" tt="none" title={t('monitors-resolution-hint')}>
               {resolutionText(t, shownResolution)}
             </Badge>
             {view && (
-              <Badge
+              <Button
+                size="compact-xs"
                 variant="light"
-                style={{ cursor: 'pointer' }}
                 onClick={() => {
                   setZoom(null);
                   setResets((n) => n + 1);
                 }}
               >
                 {t('monitors-chart-zoomed')}
-              </Badge>
+              </Button>
             )}
           </Group>
         </Group>

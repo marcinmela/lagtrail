@@ -114,7 +114,7 @@ export function MonitorsPage() {
         </Alert>
       )}
       <Grid gap="md">
-        <Grid.Col span={{ base: 12, md: 5 }}>
+        <Grid.Col span={{ base: 12, md: 6, xl: 5 }}>
           <MonitorList
             monitors={list}
             status={status.data}
@@ -122,7 +122,7 @@ export function MonitorsPage() {
             onTemplate={setTemplate}
           />
         </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 7 }}>
+        <Grid.Col span={{ base: 12, md: 6, xl: 7 }}>
           <Stack gap="md">
             <ChartsPanel monitors={list} anchor={anchor} />
             <MonitorEditor monitors={list} />

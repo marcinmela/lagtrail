@@ -102,12 +102,19 @@ export function MonitorList({
                     bg={isSelected ? 'var(--mantine-primary-color-light)' : undefined}
                   >
                     <Table.Td fw={isSelected ? 600 : undefined}>{name}</Table.Td>
-                    <Table.Td c="dimmed">{kindLabel(t, m.config)}</Table.Td>
+                    <Table.Td c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                      {kindLabel(t, m.config)}
+                    </Table.Td>
                     <Table.Td c="dimmed" style={{ whiteSpace: 'nowrap' }}>
                       {intervalText(t, m.intervalMs)}
                     </Table.Td>
                     <Table.Td>
-                      <Badge color={STATE_COLORS[state]} variant="light" size="sm">
+                      <Badge
+                        color={STATE_COLORS[state]}
+                        variant="light"
+                        size="sm"
+                        style={{ overflow: 'visible' }}
+                      >
                         {stateText(t, state)}
                       </Badge>
                     </Table.Td>
@@ -119,6 +126,7 @@ export function MonitorList({
                           to={anchor}
                           tone={state === 'warn' ? 'warn' : state === 'down' ? 'down' : 'ok'}
                           label={t('monitors-sparkline', { name })}
+                          width={96}
                         />
                       )}
                     </Table.Td>
