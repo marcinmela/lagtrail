@@ -9,3 +9,18 @@
 
 # Default-route notation (any address, prefix 0); not a real network
 0.0.0.0/0
+
+# Synthetic boundary values for the is_public tests (ADR 013): just inside and just outside
+# 172.16.0.0/12, 100.64.0.0/10, 169.254.0.0/16 and fc00::/7. Checked: no overlap with the real network.
+172.16.0.1
+172.31.255.254
+172.15.255.254
+172.32.0.1
+100.64.0.1
+100.127.255.254
+100.63.255.254
+100.128.0.1
+169.254.1.1
+169.255.0.1
+fc00::1
+fdff::1

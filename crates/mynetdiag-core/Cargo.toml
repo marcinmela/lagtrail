@@ -8,6 +8,14 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+mynetdiag-platform = { path = "../mynetdiag-platform" }
+mynetdiag-probe = { path = "../mynetdiag-probe" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1.54", features = ["macros", "rt", "sync", "time"] }
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1.54", features = ["macros", "rt", "sync", "test-util", "time"] }
 
 [lints]
 workspace = true

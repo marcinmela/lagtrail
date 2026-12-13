@@ -156,6 +156,10 @@ pub struct DnsAnswer {
     pub answer_count: u16,
     /// A and AAAA addresses in the answer section.
     pub addresses: Vec<IpAddr>,
+    /// TXT records in the answer section, each record's strings joined (S08: Team Cymru and
+    /// `whoami.cloudflare`).
+    #[serde(default)]
+    pub txt: Vec<String>,
     /// Size of the response in bytes.
     pub bytes: usize,
 }

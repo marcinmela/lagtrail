@@ -56,7 +56,7 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
 }
 
 /// Formats message `id` with string arguments.
-fn msg(l10n: &Localizer, id: &str, args: &[(&str, String)]) -> String {
+pub(crate) fn msg(l10n: &Localizer, id: &str, args: &[(&str, String)]) -> String {
     if args.is_empty() {
         return l10n.format(id, None);
     }
@@ -82,7 +82,7 @@ fn kind(l10n: &Localizer, kind: InterfaceKind) -> String {
     l10n.format(id, None)
 }
 
-fn interface(l10n: &Localizer, name: &str, k: InterfaceKind) -> String {
+pub(crate) fn interface(l10n: &Localizer, name: &str, k: InterfaceKind) -> String {
     msg(
         l10n,
         "cli-interface",
@@ -90,7 +90,7 @@ fn interface(l10n: &Localizer, name: &str, k: InterfaceKind) -> String {
     )
 }
 
-fn state(l10n: &Localizer, state: PermissionState) -> String {
+pub(crate) fn state(l10n: &Localizer, state: PermissionState) -> String {
     let id = match state {
         PermissionState::Granted => "cli-permission-granted",
         PermissionState::Denied => "cli-permission-denied",
@@ -120,7 +120,7 @@ fn shown(i: &Interface) -> bool {
     i.is_relevant()
 }
 
-fn join<T: ToString>(items: impl IntoIterator<Item = T>) -> String {
+pub(crate) fn join<T: ToString>(items: impl IntoIterator<Item = T>) -> String {
     items
         .into_iter()
         .map(|i| i.to_string())
@@ -491,7 +491,12 @@ fn interface_ref(l10n: &Localizer, r: &InterfaceRef) -> String {
 
 /// One line per event. Only the kind of change and the interfaces are shown, no addresses.
 pub fn render_event(l10n: &Localizer, event: &NetworkEvent) -> String {
-    match &event.change {
+    render_change(l10n, &event.change)
+}
+
+/// One change, without addresses (also used by `mynetdiag scan` when a change stops a run).
+pub(crate) fn render_change(l10n: &Localizer, change: &Change) -> String {
+    match change {
         Change::PrimaryInterface {
             from: Some(from),
             to: Some(to),

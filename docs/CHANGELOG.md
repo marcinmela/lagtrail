@@ -4,6 +4,37 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S08: network fingerprint, Quick scan, `mynetdiag scan` (2026-12-13)
+
+- `mynetdiag-core` gets its first code (ADR 013):
+  - `fingerprint`: the network fingerprint (DESIGN §9.1). It holds the interface, the gateway
+    and its MAC, the DHCP server, the DNS servers, VPN, proxy and the Local Network permission
+    from `local::snapshot()`. The public address comes from `whoami.cloudflare` at 1.1.1.1, its
+    origin AS and name from Team Cymru's DNS service, and the first public hop from the
+    traceroute. `compare` counts only values known on both sides.
+  - `suite`: declarative suites (stages of steps with symbolic targets and per-step time
+    limits; serde). `quick_scan()` has a worst case of 175 s, and its flow test sends 180 packets.
+  - `scan`: runs a suite. A path change from S06's watcher stops the run at once. A different
+    local fingerprint at the end invalidates it too. An invalidated run keeps no measurements.
+    The dead-flow path and the loss direction run only when the flow test found dead flows. D6
+    comes from the sweeps already run.
+- `mynetdiag scan [--json] [--no-lan-check] [--no-public-lookup]` replaces the "unknown command"
+  placeholder. `--no-public-lookup` sends nothing to Cloudflare's `whoami` or to Team Cymru.
+  - Readable text in English and Polish: every probe status, verdict and reason has a message
+    in `cli.ftl`.
+  - Exit status 0, 1 (time limit), 3 (network changed) or 130 (Ctrl+C).
+- `mynetdiag-probe`: DNS probes take a query class (`DnsClass`, for `whoami.cloudflare` in CH),
+  and `DnsAnswer` keeps TXT strings.
+- `mynetdiag-platform`: `local::dhcp::server` (macOS `ipconfig getoption`) and
+  `process::output`. `Change`, `InterfaceRef`, `InterfaceKind` and `PermissionState` now
+  deserialize, so scan reports can be read back.
+- Found in the real run: a gateway that is also the DNS server answers even when macOS blocks
+  the Local Network permission (the DNS exemption of ADR 005 covers ICMP), so it is probed.
+- Acceptance on the maintainer's Mac: unplugging the cable during a scan stopped it with the
+  "network changed" message and exit status 3.
+- Unit tests run whole Quick scans on a fake network on paused time. They cover invalidation by
+  a change and by the final check, time limits, Ctrl+C, a blocked LAN and dead flows.
+
 ### S07: traceroute, flow test, loss direction (2026-12-13)
 
 - `mynetdiag-probe` gets three modules on top of the S05 engine (ADR 011). They are generic over

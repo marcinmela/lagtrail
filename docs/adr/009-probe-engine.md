@@ -120,7 +120,7 @@ tests; the spike imports it from the library, so there is one copy.
 ## Consequences
 
 - S07 (traceroute, flow test) builds sweeps and statistics on `Prober::run` with `ttl`,
-  `source_port` and `late_window`; S08 maps the statuses to `.ftl` messages.
+  `source_port` and `late_window`; S08 maps the statuses to `.ftl` messages (done, ADR 013).
 - The acceptance tests run without a network: probes against loopback servers and against
   TEST-NET-1 (`192.0.2.1`), which nobody answers. The 1000-probe budget test checks the limiter's
   grant times over every one-second window.

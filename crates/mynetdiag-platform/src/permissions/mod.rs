@@ -4,14 +4,14 @@
 //! macOS Local Network permission makes the router look dead, and a missing location
 //! permission hides the Wi-Fi name.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub mod local_network;
 #[cfg(target_os = "macos")]
 pub mod location;
 
 /// State of one permission, normalized across OSes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PermissionState {
     Granted,

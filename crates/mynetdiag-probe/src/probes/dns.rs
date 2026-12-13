@@ -8,21 +8,22 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use hickory_proto::op::{Message, MessageType, Query};
-use hickory_proto::rr::{Name, RData, RecordType};
+use hickory_proto::rr::{DNSClass, Name, RData, RecordType};
 
 use super::udp::{Match, exchange};
 use super::{Ctx, Outcome};
 use crate::result::{DnsAnswer, ErrorCode, ProbeStatus, Reply};
-use crate::spec::DnsRecordType;
+use crate::spec::{DnsClass, DnsRecordType};
 
 pub(crate) async fn probe(
     ctx: &Ctx<'_>,
     port: u16,
     name: &str,
     record_type: DnsRecordType,
+    class: DnsClass,
 ) -> Outcome {
     let id = next_id();
-    let Ok((query, wire)) = query_message(id, name, record_type) else {
+    let Ok((query, wire)) = query_message(id, name, record_type, class) else {
         return Outcome::failed(ProbeStatus::Error(ErrorCode::InvalidSpec(
             crate::spec::SpecError::DnsName,
         )));
@@ -43,16 +44,22 @@ fn record_type(record_type: DnsRecordType) -> RecordType {
     }
 }
 
-/// A recursive query for `name`/`record_type` with id `id`: the question and the wire bytes.
+/// A recursive query for `name`/`record_type` in `class` with id `id`: the question and the
+/// wire bytes.
 pub(crate) fn query_message(
     id: u16,
     name: &str,
     record: DnsRecordType,
+    class: DnsClass,
 ) -> Result<(Query, Vec<u8>), hickory_proto::ProtoError> {
     // Names in a decoded response are fully qualified; ask with the same form.
     let mut fqdn = Name::from_ascii(name)?;
     fqdn.set_fqdn(true);
-    let query = Query::query(fqdn, record_type(record));
+    let mut query = Query::query(fqdn, record_type(record));
+    query.set_query_class(match class {
+        DnsClass::In => DNSClass::IN,
+        DnsClass::Ch => DNSClass::CH,
+    });
     let mut message = Message::query();
     message.metadata.id = id;
     message.metadata.recursion_desired = true;
@@ -89,6 +96,20 @@ pub(crate) fn answer_from_message(message: &Message, bytes: usize) -> DnsAnswer 
             _ => None,
         })
         .collect();
+    // Each TXT record's character-strings joined, as `dig +short` shows them without quotes.
+    let txt = message
+        .answers
+        .iter()
+        .filter_map(|record| match &record.data {
+            RData::TXT(txt) => Some(
+                txt.txt_data
+                    .iter()
+                    .map(|part| String::from_utf8_lossy(part))
+                    .collect::<String>(),
+            ),
+            _ => None,
+        })
+        .collect();
     DnsAnswer {
         rcode: u16::from(message.metadata.response_code),
         authoritative: message.metadata.authoritative,
@@ -96,6 +117,7 @@ pub(crate) fn answer_from_message(message: &Message, bytes: usize) -> DnsAnswer 
         recursion_available: message.metadata.recursion_available,
         answer_count: u16::try_from(message.answers.len()).unwrap_or(u16::MAX),
         addresses,
+        txt,
         bytes,
     }
 }
@@ -138,7 +160,8 @@ mod tests {
 
     #[test]
     fn query_is_recursive_with_one_question() {
-        let (query, wire) = query_message(0x1234, "example.com", DnsRecordType::A).unwrap();
+        let (query, wire) =
+            query_message(0x1234, "example.com", DnsRecordType::A, DnsClass::In).unwrap();
         let parsed = Message::from_vec(&wire).unwrap();
         assert_eq!(parsed.metadata.id, 0x1234);
         assert!(parsed.metadata.recursion_desired);
@@ -148,7 +171,7 @@ mod tests {
 
     #[test]
     fn answer_is_matched_by_id_and_question() {
-        let (query, _) = query_message(7, "example.com", DnsRecordType::A).unwrap();
+        let (query, _) = query_message(7, "example.com", DnsRecordType::A, DnsClass::In).unwrap();
         let ok = response(7, &query, ResponseCode::NoError);
         let Match::Answer(Reply::Dns(answer)) = classify(7, &query, &ok) else {
             panic!("expected an answer");
@@ -162,7 +185,8 @@ mod tests {
 
     #[test]
     fn nxdomain_is_an_answer_with_its_rcode() {
-        let (query, _) = query_message(9, "nonexistent.example", DnsRecordType::Aaaa).unwrap();
+        let (query, _) =
+            query_message(9, "nonexistent.example", DnsRecordType::Aaaa, DnsClass::In).unwrap();
         let nx = response(9, &query, ResponseCode::NXDomain);
         let Match::Answer(Reply::Dns(answer)) = classify(9, &query, &nx) else {
             panic!("expected an answer");
@@ -173,8 +197,8 @@ mod tests {
 
     #[test]
     fn answers_to_earlier_queries_are_stale() {
-        let (query, _) = query_message(8, "example.com", DnsRecordType::A).unwrap();
-        let (other, _) = query_message(8, "example.org", DnsRecordType::A).unwrap();
+        let (query, _) = query_message(8, "example.com", DnsRecordType::A, DnsClass::In).unwrap();
+        let (other, _) = query_message(8, "example.org", DnsRecordType::A, DnsClass::In).unwrap();
         // Another id: a late reply to the previous probe on the same source port.
         let earlier = response(7, &query, ResponseCode::NoError);
         assert!(matches!(classify(8, &query, &earlier), Match::Stale));
@@ -186,8 +210,41 @@ mod tests {
     }
 
     #[test]
+    fn txt_answers_are_kept_and_the_class_is_part_of_the_question() {
+        use hickory_proto::rr::rdata::TXT;
+        let (query, wire) =
+            query_message(11, "whoami.example", DnsRecordType::Txt, DnsClass::Ch).unwrap();
+        assert_eq!(
+            Message::from_vec(&wire).unwrap().queries[0].query_class(),
+            DNSClass::CH
+        );
+        let mut message = Message::response(11, OpCode::Query);
+        message.add_query(query.clone());
+        let txt = TXT::try_new(
+            ["64496 | 203.0.113.0/24 ", "| ZZ"]
+                .iter()
+                .map(|s| s.as_bytes()),
+        )
+        .unwrap();
+        message
+            .answers
+            .push(Record::from_rdata(query.name.clone(), 60, RData::TXT(txt)));
+        let data = message.to_vec().unwrap();
+        let Match::Answer(Reply::Dns(answer)) = classify(11, &query, &data) else {
+            panic!("expected an answer");
+        };
+        assert_eq!(answer.txt, ["64496 | 203.0.113.0/24 | ZZ"]);
+        assert!(answer.addresses.is_empty());
+        // The same question in class IN is another question.
+        let (internet, _) =
+            query_message(11, "whoami.example", DnsRecordType::Txt, DnsClass::In).unwrap();
+        assert!(matches!(classify(11, &internet, &data), Match::Stale));
+    }
+
+    #[test]
     fn garbage_with_our_id_is_malformed() {
-        let (query, _) = query_message(0xbeef, "example.com", DnsRecordType::A).unwrap();
+        let (query, _) =
+            query_message(0xbeef, "example.com", DnsRecordType::A, DnsClass::In).unwrap();
         assert!(matches!(
             classify(0xbeef, &query, &[0xbe, 0xef, 0x81]),
             Match::Malformed

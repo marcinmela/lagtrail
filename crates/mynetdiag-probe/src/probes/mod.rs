@@ -222,7 +222,8 @@ pub(crate) async fn run(ctx: &Ctx<'_>) -> Outcome {
             port,
             name,
             record_type,
-        } => dns::probe(ctx, *port, name, *record_type).await,
+            class,
+        } => dns::probe(ctx, *port, name, *record_type, *class).await,
     }
 }
 

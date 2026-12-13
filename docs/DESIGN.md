@@ -731,7 +731,7 @@ The report makes no accusations. It states observations and requests, e.g. "plea
 ## 15. Privacy, security and network etiquette
 
 - **Zero telemetry.** Data stays on the computer. It is sent only through a deliberate export or report.
-- **External services are disclosed**: a list in Settings (DNS to Team Cymru/RIPEstat for ASN, speed test servers, monitor targets), each of which can be disabled.
+- **External services are disclosed**: a list in Settings (DNS to Team Cymru/RIPEstat for ASN, Cloudflare's resolver for the public address (`whoami.cloudflare`, ADR 013), speed test servers, monitor targets), each of which can be disabled.
 - **M-Lab (ndt7)**: M-Lab test results, including the IP address, are **published as open data**. According to their policies, the client must obtain informed consent and link to the privacy policy. So before the first test we show a consent screen with an explanation, and offer our own HTTP server as an alternative.
 - **Reasonable traffic**: a global packet budget, the flow test sends about 100–200 packets per run, no scanning of other people's addresses, and a rate limit on queries to public resolvers.
 - **App security**: a strict CSP in the WebView, Tauri commands with an allowlist (capabilities), and the privileged helper performs only a narrow, defined set of operations (no arbitrary commands).

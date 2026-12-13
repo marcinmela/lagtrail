@@ -1,11 +1,12 @@
 //! Command-line version of MyNetDiag.
 //!
 //! - `mynetdiag local [--json] [--watch] [--no-lan-check]` (S06): the local connection.
-//! - `mynetdiag scan` arrives in S08.
+//! - `mynetdiag scan [--json] [--no-lan-check]` (S08): the "Quick scan" suite.
 //!
 //! All text comes from the same Fluent files as the UI (`locales/<code>/cli.ftl`).
 
 mod local;
+mod scan;
 
 use std::process::ExitCode;
 
@@ -17,6 +18,7 @@ use mynetdiag_i18n::{Catalog, Localizer, negotiate};
 enum Command {
     Help,
     Local(local::Args),
+    Scan(scan::Args),
 }
 
 /// A command-line error, reported with its Fluent message.
@@ -43,6 +45,18 @@ fn parse(args: &[String]) -> Result<Command, UsageError> {
                 }
             }
             Ok(Command::Local(parsed))
+        }
+        "scan" => {
+            let mut parsed = scan::Args::default();
+            for arg in rest {
+                match arg.as_str() {
+                    "--json" => parsed.json = true,
+                    "--no-lan-check" => parsed.lan_check = false,
+                    "--no-public-lookup" => parsed.public_lookup = false,
+                    other => return Err(UsageError::UnknownOption(other.to_owned())),
+                }
+            }
+            Ok(Command::Scan(parsed))
         }
         other => Err(UsageError::UnknownCommand(other.to_owned())),
     }
@@ -77,6 +91,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Ok(Command::Local(args)) => local::run(&l10n, args),
+        Ok(Command::Scan(args)) => scan::run(&l10n, args),
         Err(error) => {
             let mut fargs = FluentArgs::new();
             let id = match &error {
@@ -122,7 +137,28 @@ mod tests {
         );
         assert_eq!(
             parse(&args(&["scan"])),
-            Err(UsageError::UnknownCommand("scan".into()))
+            Ok(Command::Scan(scan::Args::default()))
+        );
+        assert_eq!(
+            parse(&args(&[
+                "scan",
+                "--json",
+                "--no-lan-check",
+                "--no-public-lookup"
+            ])),
+            Ok(Command::Scan(scan::Args {
+                json: true,
+                lan_check: false,
+                public_lookup: false
+            }))
+        );
+        assert_eq!(
+            parse(&args(&["scan", "--watch"])),
+            Err(UsageError::UnknownOption("--watch".into()))
+        );
+        assert_eq!(
+            parse(&args(&["sacn"])),
+            Err(UsageError::UnknownCommand("sacn".into()))
         );
         assert_eq!(
             parse(&args(&["local", "--jsn"])),
@@ -137,6 +173,8 @@ mod tests {
             let l10n = Localizer::new(&catalog, code);
             let usage = l10n.format("cli-usage", None);
             assert!(usage.contains("local"), "{code}: {usage}");
+            assert!(usage.contains("scan"), "{code}: {usage}");
+            assert!(usage.contains("--no-public-lookup"), "{code}: {usage}");
             assert!(usage.contains("--json"), "{code}");
         }
     }

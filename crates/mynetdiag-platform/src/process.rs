@@ -8,14 +8,28 @@ use std::time::{Duration, Instant};
 /// Time limit for the read-only system tools used by [`crate::local`] (`scutil`).
 pub const TOOL_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Runs `program` with `args` and returns its standard output.
+/// Runs `program` with `args` and returns its standard output. A non-zero exit status is an
+/// error; [`output`] returns it instead.
+pub fn run(program: &str, args: &[&str], timeout: Duration) -> io::Result<String> {
+    let (status, out) = output(program, args, timeout)?;
+    if !status.success() {
+        return Err(io::Error::other(format!("{program} exited with {status}")));
+    }
+    Ok(out)
+}
+
+/// Runs `program` with `args` and returns its exit status and standard output.
 ///
 /// Standard output is read on a separate thread, so a large output cannot fill the pipe and
 /// block the child. After `timeout` the child is killed and the result is `TimedOut`. The reader
 /// is never joined: a descendant that inherited the pipe could keep it open past the deadline, so
 /// its result arrives through a channel with the remaining time, and on a timeout the thread is
-/// left to finish on its own when the pipe closes. A non-zero exit status is an error too.
-pub fn run(program: &str, args: &[&str], timeout: Duration) -> io::Result<String> {
+/// left to finish on its own when the pipe closes.
+pub fn output(
+    program: &str,
+    args: &[&str],
+    timeout: Duration,
+) -> io::Result<(std::process::ExitStatus, String)> {
     let started = Instant::now();
     let mut child = Command::new(program)
         .args(args)
@@ -54,10 +68,7 @@ pub fn run(program: &str, args: &[&str], timeout: Duration) -> io::Result<String
             return Err(io::Error::other("output reader failed"));
         }
     };
-    if !status.success() {
-        return Err(io::Error::other(format!("{program} exited with {status}")));
-    }
-    Ok(String::from_utf8_lossy(&out).into_owned())
+    Ok((status, String::from_utf8_lossy(&out).into_owned()))
 }
 
 #[cfg(all(test, unix))]
@@ -125,6 +136,8 @@ mod tests {
     #[test]
     fn failure_is_an_error() {
         assert!(run("/bin/sh", &["-c", "exit 3"], TOOL_TIMEOUT).is_err());
+        let (status, out) = output("/bin/sh", &["-c", "echo x; exit 3"], TOOL_TIMEOUT).unwrap();
+        assert_eq!((status.code(), out.as_str()), (Some(3), "x\n"));
         assert!(run("/nonexistent/tool", &[], TOOL_TIMEOUT).is_err());
     }
 }

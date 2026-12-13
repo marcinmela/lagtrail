@@ -1,0 +1,426 @@
+//! Declarative test suites (DESIGN §5.2 `suite`; ADR 013).
+//!
+//! A [`Suite`] is data: stages of steps, each step a probe series, a flow test, a path sweep,
+//! or one of the steps that only run when the flow test found dead flows. Targets are symbolic
+//! ([`Target::Gateway`], [`Target::SystemDns`]) and are resolved against the network
+//! fingerprint when the suite runs, so the same suite fits every network. The steps of a stage
+//! run at the same time; stages run one after another. Every step has its own time limit, and
+//! [`Suite::worst_case_duration`] bounds a whole run.
+//!
+//! [`quick_scan`] is the "Quick scan" suite (≤ 3 min). The diagnosis (S10) reads the results;
+//! a suite only measures.
+
+use std::net::{IpAddr, Ipv4Addr};
+use std::time::Duration;
+
+use mynetdiag_probe::direction::DirectionConfig;
+use mynetdiag_probe::trace::TraceConfig;
+use mynetdiag_probe::{DnsRecordType, ProbeSpec};
+use serde::{Deserialize, Serialize};
+
+/// Public targets of the built-in suites (DESIGN §15: no scanning of other people's addresses;
+/// these are anycast resolvers meant for the public).
+pub const CLOUDFLARE: IpAddr = IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1));
+pub const GOOGLE: IpAddr = IpAddr::V4(Ipv4Addr::new(8, 8, 8, 8));
+pub const QUAD9: IpAddr = IpAddr::V4(Ipv4Addr::new(9, 9, 9, 9));
+/// The name the DNS probes ask for (IANA's reserved example domain).
+pub const DNS_NAME: &str = "example.com";
+
+/// Time allowed for the fingerprint at the start (local snapshot with the Local Network check,
+/// at most 4 s, plus at most six lookup queries).
+pub const FINGERPRINT_LIMIT: Duration = Duration::from_secs(15);
+/// Time allowed for the local re-read at the end.
+pub const FINAL_CHECK_LIMIT: Duration = Duration::from_secs(5);
+
+/// Which suite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SuiteId {
+    QuickScan,
+}
+
+/// Where a step sends its probes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "target", rename_all = "snake_case")]
+pub enum Target {
+    /// The default route's gateway (IPv4 first).
+    Gateway,
+    /// The default resolver's servers, at most [`MAX_SYSTEM_DNS`].
+    SystemDns,
+    /// A fixed address.
+    Address { address: IpAddr },
+}
+
+/// Most system DNS servers a step probes.
+pub const MAX_SYSTEM_DNS: usize = 2;
+
+/// What to send, without the target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "probe", rename_all = "snake_case")]
+pub enum Probe {
+    IcmpEcho,
+    TcpConnect {
+        port: u16,
+    },
+    Dns {
+        name: String,
+        record_type: DnsRecordType,
+    },
+}
+
+impl Probe {
+    pub fn dns() -> Self {
+        Probe::Dns {
+            name: DNS_NAME.into(),
+            record_type: DnsRecordType::A,
+        }
+    }
+
+    /// The probe to `target` with `timeout` and `late_window`.
+    pub fn spec(&self, target: IpAddr, timeout: Duration, late_window: Duration) -> ProbeSpec {
+        let spec = match self {
+            Probe::IcmpEcho => ProbeSpec::icmp_echo(target),
+            Probe::TcpConnect { port } => ProbeSpec::tcp_connect(target, *port),
+            Probe::Dns { name, record_type } => ProbeSpec::dns(target, name.clone(), *record_type),
+        };
+        spec.with_timeout(timeout).with_late_window(late_window)
+    }
+}
+
+/// One flow-test group: a probe to one or more targets (flows take the targets in turn).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlowGroupDecl {
+    pub probe: Probe,
+    pub targets: Vec<IpAddr>,
+}
+
+/// What a step does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
+pub enum StepKind {
+    /// `count` probes to each resolved target, one every `interval` (each from a new source
+    /// port: latency, jitter and loss, DESIGN §7 C1, C2, E1, F1).
+    Series {
+        target: Target,
+        probe: Probe,
+        count: u16,
+        interval: Duration,
+        timeout: Duration,
+    },
+    /// The flow test (D3, ADR 011).
+    FlowTest {
+        groups: Vec<FlowGroupDecl>,
+        flows: u16,
+        repetitions: u16,
+        timeout: Duration,
+        late_window: Duration,
+    },
+    /// Traceroute (D1, up to 3 rounds) or MTR (D2, more rounds) over one fixed flow.
+    Trace {
+        target: Target,
+        probe: Probe,
+        rounds: u16,
+        max_hops: u8,
+    },
+    /// The path of a dead flow next to a live one (D4). Runs only when a flow-test group has
+    /// both dead and live flows to one target.
+    DeadFlowPath { max_hops: u8 },
+    /// Loss direction from receive counters (D5). Same condition as [`StepKind::DeadFlowPath`].
+    LossDirection,
+}
+
+/// A step and its time limit. When the limit passes, the step is cancelled and keeps what it
+/// measured so far (status `time_limit`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    #[serde(flatten)]
+    pub kind: StepKind,
+    pub time_limit: Duration,
+}
+
+/// Steps that run at the same time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stage {
+    pub steps: Vec<Step>,
+}
+
+/// A test suite.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Suite {
+    pub id: SuiteId,
+    pub stages: Vec<Stage>,
+    /// Hard limit of the whole run; a run that reaches it ends with what it has.
+    pub time_limit: Duration,
+}
+
+/// Rounds per window × windows with probes × flows of the loss-direction step (ADR 011).
+fn direction_packets() -> u64 {
+    let c = DirectionConfig::default();
+    u64::from(c.cycles) * 2 * u64::from(c.rounds) * c.max_flows as u64
+}
+
+impl Step {
+    /// The most packets the step can send. Targets resolved at run time count at their most
+    /// ([`MAX_SYSTEM_DNS`]); a sweep counts every TTL up to `max_hops` in every round.
+    pub fn max_packets(&self) -> u64 {
+        match &self.kind {
+            StepKind::Series { target, count, .. } => {
+                let targets = if *target == Target::SystemDns {
+                    MAX_SYSTEM_DNS as u64
+                } else {
+                    1
+                };
+                targets * u64::from(*count)
+            }
+            StepKind::FlowTest {
+                groups,
+                flows,
+                repetitions,
+                ..
+            } => groups.len() as u64 * u64::from(*flows) * u64::from(*repetitions),
+            StepKind::Trace {
+                rounds, max_hops, ..
+            } => u64::from(*rounds) * u64::from(*max_hops),
+            StepKind::DeadFlowPath { max_hops } => {
+                2 * u64::from(TraceConfig::default().rounds) * u64::from(*max_hops)
+            }
+            StepKind::LossDirection => direction_packets(),
+        }
+    }
+}
+
+impl Suite {
+    /// The longest a run can take: the fingerprint, the longest step of each stage, and the
+    /// final check, capped by [`Suite::time_limit`].
+    pub fn worst_case_duration(&self) -> Duration {
+        let stages: Duration = self
+            .stages
+            .iter()
+            .map(|s| {
+                s.steps
+                    .iter()
+                    .map(|st| st.time_limit)
+                    .max()
+                    .unwrap_or_default()
+            })
+            .sum();
+        (FINGERPRINT_LIMIT + stages + FINAL_CHECK_LIMIT).min(self.time_limit)
+    }
+
+    /// The most packets a run can send, the fingerprint's six lookups included.
+    pub fn max_packets(&self) -> u64 {
+        6 + self
+            .stages
+            .iter()
+            .flat_map(|s| &s.steps)
+            .map(Step::max_packets)
+            .sum::<u64>()
+    }
+
+    /// The flow-test packets of a run (DESIGN §15: about 100–200).
+    pub fn flow_test_packets(&self) -> u64 {
+        self.stages
+            .iter()
+            .flat_map(|s| &s.steps)
+            .filter(|s| matches!(s.kind, StepKind::FlowTest { .. }))
+            .map(Step::max_packets)
+            .sum()
+    }
+}
+
+fn series(target: Target, probe: Probe, count: u16, interval_ms: u64) -> Step {
+    Step {
+        kind: StepKind::Series {
+            target,
+            probe,
+            count,
+            interval: Duration::from_millis(interval_ms),
+            timeout: Duration::from_secs(1),
+        },
+        time_limit: Duration::from_secs(10),
+    }
+}
+
+/// The "Quick scan" suite (PLAN S08): about 1–2 minutes, at most 3.
+///
+/// 1. At the same time:
+///    - the gateway: 10 pings (C1, C2);
+///    - the system DNS servers: 5 queries each (E1);
+///    - 1.1.1.1, 8.8.8.8, 9.9.9.9: 10 pings each (F1); 1.1.1.1: 5 TCP connects to port 443
+///      and 5 DNS queries; 9.9.9.9: 5 DNS queries;
+///    - the flow test (D3): DNS over UDP and TCP 443 to 1.1.1.1, ICMP spread over the three
+///      resolvers; 10 flows × 6 attempts per group, 180 packets (120 on Windows, which leaves
+///      the ICMP group out until S23, ADR 011);
+///    - a traceroute (D1, ICMP to 1.1.1.1, 3 rounds; it gives the first public hop);
+///    - an MTR (D2, a DNS flow to 1.1.1.1, 10 rounds).
+/// 2. The path of a dead flow (D4), if the flow test found one.
+/// 3. The loss direction (D5), on its own because it reads the interface counter.
+///
+/// Multipath hops (D6) are computed from the sweeps above that share a destination; the suite
+/// sends nothing extra for them (ADR 013).
+pub fn quick_scan() -> Suite {
+    let icmp_targets = vec![CLOUDFLARE, GOOGLE, QUAD9];
+    let mut groups = vec![
+        FlowGroupDecl {
+            probe: Probe::dns(),
+            targets: vec![CLOUDFLARE],
+        },
+        FlowGroupDecl {
+            probe: Probe::TcpConnect { port: 443 },
+            targets: vec![CLOUDFLARE],
+        },
+    ];
+    // Windows cannot set the ICMP echo identifier (ADR 009), so ICMP "flows" there are not
+    // distinct flows (ADR 011).
+    if !cfg!(windows) {
+        groups.push(FlowGroupDecl {
+            probe: Probe::IcmpEcho,
+            targets: icmp_targets,
+        });
+    }
+    let address = |address| Target::Address { address };
+    Suite {
+        id: SuiteId::QuickScan,
+        stages: vec![
+            Stage {
+                steps: vec![
+                    series(Target::Gateway, Probe::IcmpEcho, 10, 200),
+                    series(Target::SystemDns, Probe::dns(), 5, 500),
+                    series(address(CLOUDFLARE), Probe::IcmpEcho, 10, 200),
+                    series(address(GOOGLE), Probe::IcmpEcho, 10, 200),
+                    series(address(QUAD9), Probe::IcmpEcho, 10, 200),
+                    series(address(CLOUDFLARE), Probe::TcpConnect { port: 443 }, 5, 500),
+                    series(address(CLOUDFLARE), Probe::dns(), 5, 500),
+                    series(address(QUAD9), Probe::dns(), 5, 500),
+                    Step {
+                        kind: StepKind::FlowTest {
+                            groups,
+                            flows: 10,
+                            repetitions: 6,
+                            timeout: Duration::from_secs(2),
+                            late_window: Duration::from_secs(1),
+                        },
+                        time_limit: Duration::from_secs(45),
+                    },
+                    Step {
+                        kind: StepKind::Trace {
+                            target: address(CLOUDFLARE),
+                            probe: Probe::IcmpEcho,
+                            rounds: 3,
+                            max_hops: 30,
+                        },
+                        time_limit: Duration::from_secs(45),
+                    },
+                    Step {
+                        kind: StepKind::Trace {
+                            target: address(CLOUDFLARE),
+                            probe: Probe::dns(),
+                            rounds: 10,
+                            max_hops: 30,
+                        },
+                        time_limit: Duration::from_secs(60),
+                    },
+                ],
+            },
+            Stage {
+                steps: vec![Step {
+                    kind: StepKind::DeadFlowPath { max_hops: 30 },
+                    time_limit: Duration::from_secs(40),
+                }],
+            },
+            Stage {
+                steps: vec![Step {
+                    kind: StepKind::LossDirection,
+                    time_limit: Duration::from_secs(55),
+                }],
+            },
+        ],
+        time_limit: Duration::from_secs(180),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quick_scan_fits_three_minutes() {
+        let suite = quick_scan();
+        let stages: Duration = suite
+            .stages
+            .iter()
+            .map(|s| s.steps.iter().map(|st| st.time_limit).max().unwrap())
+            .sum();
+        // The uncapped sum already fits: the overall limit is a backstop, not the plan.
+        assert!(FINGERPRINT_LIMIT + stages + FINAL_CHECK_LIMIT <= Duration::from_secs(180));
+        assert!(suite.worst_case_duration() <= Duration::from_secs(180));
+        assert_eq!(suite.time_limit, Duration::from_secs(180));
+    }
+
+    #[test]
+    fn quick_scan_packets() {
+        let suite = quick_scan();
+        // DESIGN §15: the flow test sends about 100–200 packets per run.
+        let flow = suite.flow_test_packets();
+        assert!((100..=200).contains(&flow), "{flow}");
+        // Upper bound with every sweep at 30 hops; a typical path of 10 hops sends about half.
+        assert!(suite.max_packets() <= 1200, "{}", suite.max_packets());
+    }
+
+    #[test]
+    fn step_time_limits_cover_their_worst_case() {
+        for step in quick_scan().stages.iter().flat_map(|s| &s.steps) {
+            if let StepKind::Series {
+                count,
+                interval,
+                timeout,
+                ..
+            } = &step.kind
+            {
+                // The last probe starts after (count − 1) intervals and ends within its timeout
+                // plus the engine's watchdog grace.
+                let worst =
+                    *interval * u32::from(*count - 1) + *timeout + Duration::from_millis(500);
+                assert!(worst <= step.time_limit, "{step:?}");
+            }
+            if let StepKind::FlowTest {
+                repetitions,
+                timeout,
+                late_window,
+                ..
+            } = &step.kind
+            {
+                // A dead flow: every attempt waits timeout + late window + grace, 1 s apart.
+                let reps = u32::from(*repetitions);
+                let worst = (*timeout + *late_window + Duration::from_millis(500)) * reps
+                    + Duration::from_secs(1) * (reps - 1);
+                assert!(worst <= step.time_limit, "{worst:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn suites_are_data() {
+        let suite = quick_scan();
+        let json = serde_json::to_string(&suite).unwrap();
+        assert!(json.contains(r#""step":"flow_test""#), "{json}");
+        assert!(json.contains(r#""target":"gateway""#), "{json}");
+        assert_eq!(serde_json::from_str::<Suite>(&json).unwrap(), suite);
+    }
+
+    #[test]
+    fn windows_leaves_icmp_out_of_the_flow_test() {
+        let suite = quick_scan();
+        let groups = suite
+            .stages
+            .iter()
+            .flat_map(|s| &s.steps)
+            .find_map(|s| match &s.kind {
+                StepKind::FlowTest { groups, .. } => Some(groups.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let icmp = groups.iter().any(|g| g.probe == Probe::IcmpEcho);
+        assert_eq!(icmp, !cfg!(windows));
+    }
+}
