@@ -1,4 +1,4 @@
-import { Badge, Group, Loader, Paper, Text, Title } from '@mantine/core';
+import { Badge, Group, Loader, Paper, Switch, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { useFormatDateTime, useT } from '../../i18n';
 import {
@@ -99,6 +99,7 @@ export function ChartsPanel({
   const key = `${selected}:${rangeId}`;
   const [zoom, setZoom] = useState<{ key: string; end: number; view: Range } | null>(null);
   const [resets, setResets] = useState(0);
+  const [showMax, setShowMax] = useState(false);
   const active = zoom?.key === key ? zoom : null;
   const view = active?.view ?? null;
   const end = active?.end ?? anchor;
@@ -176,8 +177,8 @@ export function ChartsPanel({
     [t, formatTime],
   );
   const latency = useMemo(
-    () => latencyOption(series, chartGaps, range, labels),
-    [series, chartGaps, range, labels],
+    () => latencyOption(series, chartGaps, range, labels, showMax),
+    [series, chartGaps, range, labels, showMax],
   );
   const failures = useMemo(
     () => failuresOption(series, chartGaps, range, labels),
@@ -214,6 +215,14 @@ export function ChartsPanel({
             {loading && <Loader size="xs" />}
           </Group>
           <Group gap="xs" wrap="nowrap">
+            {primary && hasValue(primary.kind) && (
+              <Switch
+                size="xs"
+                label={t('monitors-chart-max')}
+                checked={showMax}
+                onChange={(e) => setShowMax(e.currentTarget.checked)}
+              />
+            )}
             <Badge variant="light" color="gray" title={t('monitors-resolution-hint')}>
               {resolutionText(t, shownResolution)}
             </Badge>

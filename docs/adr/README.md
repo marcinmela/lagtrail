@@ -24,4 +24,5 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [017](017-diagnostics-tab.md)                    | Diagnostics tab                                            | S13     |
 | [018](018-tools-tab.md)                          | Tools tab                                                  | S14     |
 | [019](019-scheduler-monitors-and-storage.md)     | Scheduler, monitors and storage                            | S15     |
+| [020](020-monitors-tab.md)                       | Monitors tab                                               | S16     |
 | [021](021-experiments-and-comparisons.md)        | Guided experiments and the comparison matrix               | S18     |

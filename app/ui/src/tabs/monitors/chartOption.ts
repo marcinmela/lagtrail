@@ -21,7 +21,7 @@ export interface ChartSeries {
   name: string;
   color: string;
   rows: ChartRows;
-  /** The selected monitor: its bucket maximum and stalled ticks are drawn. */
+  /** The selected monitor: its stalled ticks (and, if asked for, bucket maximum) are drawn. */
   primary: boolean;
 }
 
@@ -58,12 +58,12 @@ const GRID = { left: 52, right: 20 };
  */
 export function zoomComponents(slider: boolean) {
   return [
-    { type: 'inside', id: 'zoom-inside', xAxisIndex: 0, filterMode: 'none' },
+    { type: 'inside', id: 'zoom-inside', xAxisIndex: 0, filterMode: 'filter' },
     {
       type: 'slider',
       id: 'zoom-slider',
       xAxisIndex: 0,
-      filterMode: 'none',
+      filterMode: 'filter',
       show: slider,
       height: 18,
       bottom: 4,
@@ -185,12 +185,17 @@ function lowerBound(t: Float64Array, value: number): number {
   return lo;
 }
 
-/** The latency chart: per monitor a p10–p90 band and the median; the gaps behind them. */
+/**
+ * The latency chart: per monitor a p10–p90 band and the median; the gaps behind them. The
+ * selected monitor's bucket maximum only with `showMax`: it widens the axis to every spike, and a
+ * series hidden through the legend still cost 16 ms a pan step in WKWebView (ADR 020).
+ */
 export function latencyOption(
   series: readonly ChartSeries[],
   gaps: readonly ChartGap[],
   range: Range,
   labels: ChartLabels,
+  showMax = false,
 ): EChartsCoreOption {
   const out: object[] = [gapSeries(gaps, labels.gaps)];
   let hasStalled = false;
@@ -230,7 +235,7 @@ export function latencyOption(
         z: s.primary ? 4 : 3,
       },
     );
-    if (s.primary) {
+    if (s.primary && showMax) {
       out.push({
         type: 'scatter',
         id: `${s.id}:max`,
@@ -242,6 +247,8 @@ export function latencyOption(
         itemStyle: { opacity: 0.55 },
         tooltip: { show: false },
       });
+    }
+    if (s.primary) {
       if (s.rows.stalledT.length > 0) {
         hasStalled = true;
         out.push({
@@ -258,12 +265,15 @@ export function latencyOption(
       }
     }
   }
-  const extra = [labels.max, ...(hasStalled ? [labels.stalled] : []), labels.gaps];
+  const extra = [
+    ...(showMax ? [labels.max] : []),
+    ...(hasStalled ? [labels.stalled] : []),
+    labels.gaps,
+  ];
   return {
     animation: false,
     grid: { ...GRID, top: 28, bottom: 52 },
-    // The maximum widens the axis to every spike: off until asked for (the band is the view).
-    legend: { ...legend(series, extra), selected: { [labels.max]: false } },
+    legend: legend(series, extra),
     tooltip: tooltip(series, labels, false),
     xAxis: timeAxis(range, true),
     yAxis: { type: 'value', min: 0, name: labels.ms, nameGap: 10, splitNumber: 4 },

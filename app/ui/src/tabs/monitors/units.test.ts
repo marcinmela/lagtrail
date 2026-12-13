@@ -170,7 +170,6 @@ describe('chart options', () => {
       '4:p10',
       '4:band',
       '4:p50',
-      '4:max',
       '5:p10',
       '5:band',
       '5:p50',
@@ -179,9 +178,12 @@ describe('chart options', () => {
     expect(gapArea).toEqual([
       [{ xAxis: 60_000, name: 'The computer was asleep' }, { xAxis: 90_000 }],
     ]);
-    expect((option.legend as { selected: Record<string, boolean> }).selected).toEqual({
-      Maximum: false,
-    });
+    // The maximum only when asked for, for the selected monitor.
+    const withMax = latencyOption(series, gaps, range, labels, true) as {
+      series: { id: string }[];
+    };
+    expect(withMax.series.map((x) => x.id)).toContain('4:max');
+    expect(withMax.series.map((x) => x.id)).not.toContain('5:max');
     expect(option.xAxis).toMatchObject({ type: 'time', min: 0, max: 180_000 });
   });
 
