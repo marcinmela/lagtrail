@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use mynetdiag_core::fingerprint;
 use mynetdiag_probe::dig::{self, DigQuery};
-use mynetdiag_probe::http::{self, HttpSpec};
+use mynetdiag_probe::http_timing::{self as http, HttpSpec};
 use mynetdiag_probe::trace::{self, HopPacer, TraceConfig};
 use mynetdiag_probe::{
     CancellationToken, DnsRecordType, ProbeRunner, ProbeSpec, ProbeStatus, Prober, SkipReason,

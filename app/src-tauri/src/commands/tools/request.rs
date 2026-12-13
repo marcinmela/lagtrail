@@ -1,13 +1,10 @@
-//! What the UI asks a tool to do, its limits, and how it becomes a monitor (ADR 018).
-//!
-//! A request is also the `config` of the monitor it turns into: `kind` and the default interval
-//! follow DESIGN §10.1.
+//! What the UI asks a tool to do, and its limits (ADR 018).
 
 use std::time::Duration;
 
 use mynetdiag_probe::DnsRecordType;
 use mynetdiag_probe::dig::Transport;
-use mynetdiag_probe::http::HttpMethod;
+use mynetdiag_probe::http_timing::HttpMethod;
 use serde::{Deserialize, Serialize};
 
 /// The protocol of a traceroute's flow.
@@ -165,7 +162,7 @@ impl ToolRequest {
             ToolRequest::Http {
                 url, timeout_ms, ..
             } => {
-                if mynetdiag_probe::http::parse_url(&normalize_url(url)).is_none() {
+                if mynetdiag_probe::http_timing::parse_url(&normalize_url(url)).is_none() {
                     return Err(Invalid("url"));
                 }
                 within(*timeout_ms, HTTP_TIMEOUT_MS, "timeout")
@@ -205,20 +202,6 @@ impl ToolRequest {
             ToolRequest::Whoami => Duration::from_secs(20),
         };
         limit.min(MAX_RUN)
-    }
-
-    /// The monitor this request becomes: its `kind` and default interval (DESIGN §10.1).
-    pub fn monitor_kind(&self) -> (&'static str, Duration) {
-        let s = Duration::from_secs;
-        match self {
-            ToolRequest::Ping { .. } => ("icmp", s(5)),
-            ToolRequest::Trace { .. } => ("mtr", s(30)),
-            ToolRequest::Dns { .. } => ("dns", s(10)),
-            ToolRequest::Tcp { .. } => ("tcp", s(10)),
-            ToolRequest::Http { .. } => ("http", s(60)),
-            // "On network change + 1 h".
-            ToolRequest::Whoami => ("public_ip", s(3600)),
-        }
     }
 
     /// The request with surrounding spaces removed and a scheme added to a bare URL.
@@ -349,11 +332,5 @@ mod tests {
         };
         assert_eq!(mtr.time_limit(), MAX_RUN);
         assert!(ToolRequest::Whoami.time_limit() <= Duration::from_secs(20));
-    }
-
-    #[test]
-    fn monitors_get_the_design_kinds_and_intervals() {
-        assert_eq!(ping().monitor_kind(), ("icmp", Duration::from_secs(5)));
-        assert_eq!(ToolRequest::Whoami.monitor_kind().0, "public_ip");
     }
 }

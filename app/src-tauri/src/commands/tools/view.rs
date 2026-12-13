@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use mynetdiag_core::fingerprint::{Lookup, PublicFingerprint};
 use mynetdiag_probe::dig::{DigFlags, DigRecord, DigResult, Transport};
-use mynetdiag_probe::http::{HttpError, HttpResult};
+use mynetdiag_probe::http_timing::{HttpError, HttpResult};
 use mynetdiag_probe::trace::{HopVerdict, PathTrace};
 use mynetdiag_probe::{ProbeResult, ProbeStatus};
 use serde::Serialize;

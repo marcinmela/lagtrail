@@ -151,7 +151,7 @@ describe('ping', () => {
     expect(text).toContain('Sent: 3, Answered: 2, Lost: 1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Turn into a monitor' }));
-    expect(await screen.findByText(/Saved as monitor 7\./)).toBeTruthy();
+    expect(await screen.findByText(/Saved as monitor 7, paused\./)).toBeTruthy();
     expect(called(backend, 'tools_save_monitor')[0]!.args.request).toEqual(pingRequest);
   });
 
@@ -349,6 +349,27 @@ describe('the other tools', () => {
     expect(screen.getByText('No Error')).toBeTruthy();
     expect(screen.getByText('18.3 ms')).toBeTruthy();
     expect(screen.getByText('recursion available')).toBeTruthy();
+  });
+
+  it('says why a request cannot become a monitor', async () => {
+    const { backend, update } = toolBackend({
+      tools_save_monitor: () => {
+        throw { code: 'tools-monitor-unsupported', detail: 'dns-protocol' };
+      },
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openTools('DNS query');
+    act(() => useToolsStore.getState().show('dns', 1));
+    update(
+      run(
+        { ...DEFAULT_FORMS.dns, name: 'example.com', server: '192.0.2.53', protocol: 'tcp' },
+        { state: 'failed', failure: { code: 'interrupted' } },
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn into a monitor' }));
+    expect(
+      await screen.findByText(/DNS monitors ask over UDP: switch the protocol to UDP/),
+    ).toBeTruthy();
   });
 
   it('HTTP splits the time into phases and says where a request failed', async () => {

@@ -25,6 +25,18 @@ function toolErrorText(t: ReturnType<typeof useT>, error: unknown): string {
       return t('tools-error-invalid', { field: error.detail ?? '' });
     }
     if (error.code === 'tools-busy') return t('tools-error-busy');
+    if (error.code === 'tools-monitor-unsupported') {
+      switch (error.detail) {
+        case 'dns-protocol':
+          return t('tools-monitor-dns-protocol');
+        case 'dns-server':
+          return t('tools-monitor-dns-server');
+        case 'http-method':
+          return t('tools-monitor-http-method');
+        case 'trace-protocol':
+          return t('tools-monitor-trace-protocol');
+      }
+    }
   }
   return errorText(t, error);
 }

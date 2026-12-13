@@ -24,13 +24,14 @@
 //!
 //! For the manual tools of the Tools tab (S14, ADR 018), on the same packet budget:
 //! - [`dig`]: a DNS query over UDP or TCP that keeps every record;
-//! - [`http`]: an HTTP(S) request with a DNS → TCP → TLS → first byte breakdown (F5).
+//! - [`http_timing`]: an HTTP(S) request with a DNS → TCP → TLS → first byte → body breakdown
+//!   (F5), with the system's certificate verifier.
 
 pub mod dig;
 pub mod direction;
 mod engine;
 pub mod flow;
-pub mod http;
+pub mod http_timing;
 mod limiter;
 mod net;
 pub mod packet;

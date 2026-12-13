@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use mynetdiag_probe::dig::Transport;
-use mynetdiag_probe::http::HttpMethod;
+use mynetdiag_probe::http_timing::HttpMethod;
 use mynetdiag_probe::trace::HopVerdict;
 use mynetdiag_probe::{
     Attribution, CancellationToken, DnsAnswer, ErrorCode, IcmpReport, ProbeKind, ProbeResult,

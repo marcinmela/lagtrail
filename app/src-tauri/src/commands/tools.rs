@@ -112,8 +112,9 @@ pub async fn tools_dns_servers() -> CommandResult<Vec<String>> {
     .map_err(|e| CommandError::with_detail("check-failed", e))
 }
 
-/// Saves `request` as a monitor (S15 schedules it). `intervalMs` defaults to the kind's
-/// (DESIGN §10.1). Returns the monitor's id.
+/// Saves `request` as a paused monitor (S15 schedules it once it is turned on). `intervalMs`
+/// defaults to the kind's (DESIGN §10.1). Returns the monitor's id. Fails with
+/// `tools-monitor-unsupported` (detail: why) for a request a monitor cannot repeat.
 #[tauri::command]
 pub fn tools_save_monitor(
     state: State<'_, AppState>,
@@ -128,11 +129,10 @@ pub fn tools_save_monitor(
         return Err(invalid(request::Invalid("interval")));
     }
     let store = state.db.lock();
-    monitor::save(
-        &store,
-        &request,
-        interval_ms.map(Duration::from_millis),
-        true,
-    )
-    .map_err(|e| CommandError::with_detail("storage-failed", e))
+    monitor::save(&store, &request, interval_ms.map(Duration::from_millis)).map_err(|e| match e {
+        monitor::SaveError::Unsupported(why) => {
+            CommandError::with_detail("tools-monitor-unsupported", why.0)
+        }
+        monitor::SaveError::Storage(e) => CommandError::with_detail("storage-failed", e),
+    })
 }
