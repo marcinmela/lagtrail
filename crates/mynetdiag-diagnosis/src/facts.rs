@@ -1,0 +1,745 @@
+//! Facts: the numbers and flags the rules look at, read from a [`ScanReport`].
+//!
+//! Extraction is the only place that knows the report's layout. The rules see a flat map of
+//! [`Fact`] → [`Value`], so a rule test needs only a few facts, and a new suite needs only a
+//! new extractor. A fact that could not be measured is **absent**, never zero: "no
+//! measurement ≠ loss" (DESIGN §5.3), and every numeric condition is false on a missing fact.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::net::IpAddr;
+
+use mynetdiag_core::fingerprint::Fingerprint;
+use mynetdiag_core::scan::{
+    ScanOutcome, ScanReport, Series, SkipReason, StepReport, StepResult, StepStatus,
+};
+use mynetdiag_core::suite::{Probe, StepKind, Target};
+use mynetdiag_platform::permissions::PermissionState;
+use mynetdiag_probe::direction::LossDirection;
+use mynetdiag_probe::flow::{FlowTestReport, FlowVerdict, GroupVerdict};
+use mynetdiag_probe::trace::{HopVerdict, PathAnalysis, PathTrace};
+use mynetdiag_probe::{ErrorCode, ProbeStatus};
+use serde::{Deserialize, Serialize};
+
+/// A value of a fact.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum Value {
+    Flag(bool),
+    Count(u64),
+    /// A share between 0 and 1 (shown as a percentage).
+    Share(f64),
+    /// A p-value (shown in scientific notation).
+    PValue(f64),
+    /// A hop number (TTL).
+    Hop(u8),
+    /// A plain ratio.
+    Ratio(f64),
+}
+
+impl Value {
+    /// The value as a number, for comparisons (`true` is 1).
+    pub fn number(self) -> f64 {
+        match self {
+            Value::Flag(b) => f64::from(u8::from(b)),
+            Value::Count(n) => n as f64,
+            Value::Share(x) | Value::PValue(x) | Value::Ratio(x) => x,
+            Value::Hop(h) => f64::from(h),
+        }
+    }
+
+    /// Locale-neutral text: `40%`, `2·10⁻²⁴`, `0.62`, `3`, `yes`/`no` are left to the caller
+    /// for flags (they need a translation).
+    pub fn display(self) -> String {
+        match self {
+            Value::Flag(b) => b.to_string(),
+            Value::Count(n) => n.to_string(),
+            Value::Hop(h) => h.to_string(),
+            Value::Share(x) => format!("{:.0}%", x * 100.0),
+            Value::Ratio(x) => format!("{x:.2}"),
+            Value::PValue(p) => scientific(p),
+        }
+    }
+}
+
+/// `2·10⁻²⁴` for small p-values; `0.04` and `1` for large ones.
+fn scientific(p: f64) -> String {
+    if p >= 0.001 || p <= 0.0 {
+        return format!("{}", (p * 1000.0).round() / 1000.0);
+    }
+    let exp = p.log10().floor() as i32;
+    let mantissa = (p / 10f64.powi(exp)).round() as i32;
+    // A mantissa rounded up to 10 moves to the next power.
+    let (mantissa, exp) = if mantissa >= 10 {
+        (1, exp + 1)
+    } else {
+        (mantissa, exp)
+    };
+    let sup: String = exp
+        .to_string()
+        .chars()
+        .map(|c| match c {
+            '-' => '⁻',
+            '0' => '⁰',
+            '1' => '¹',
+            '2' => '²',
+            '3' => '³',
+            '4' => '⁴',
+            '5' => '⁵',
+            '6' => '⁶',
+            '7' => '⁷',
+            '8' => '⁸',
+            _ => '⁹',
+        })
+        .collect();
+    if mantissa == 1 {
+        format!("10{sup}")
+    } else {
+        format!("{mantissa}·10{sup}")
+    }
+}
+
+/// Everything a rule can look at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Fact {
+    // The run.
+    /// The network changed during the run, so its measurements were discarded.
+    RunInvalidated,
+    /// The local network state could not be read, so nothing was measured.
+    NoFingerprint,
+    /// The run was stopped by its time limit or cancelled.
+    RunIncomplete,
+    /// Probes the engine's watchdog had to stop.
+    WatchdogOverruns,
+    // Permissions and the local connection.
+    /// macOS denies this app the Local Network.
+    LocalNetworkDenied,
+    /// The gateway was not probed because of the Local Network permission.
+    GatewaySkippedForPermission,
+    /// Probes the OS refused for lack of a permission (e.g. ICMP sockets on Linux).
+    ProbesBlocked,
+    HasInterface,
+    HasGateway,
+    /// A VPN carries all traffic.
+    VpnFullTunnel,
+    // The gateway (C1, C2).
+    GatewaySent,
+    GatewayAnswered,
+    GatewayLoss,
+    // The internet (F1): series to fixed addresses.
+    /// Addresses probed.
+    InternetTargets,
+    /// Addresses that answered at least one probe of any protocol.
+    InternetTargetsReached,
+    /// Probes sent to the internet in series that got at least one answer.
+    InternetSent,
+    /// Lost share of those probes. Series that got no answer at all are left out: a target
+    /// that ignores one protocol filters it, which is not loss (§8.4).
+    InternetLoss,
+    /// Addresses that never answered a ping.
+    IcmpSilentTargets,
+    /// Of those, the addresses that answered TCP or DNS: ICMP is filtered (§8.4).
+    IcmpFilteredTargets,
+    /// TCP connects to the internet that completed.
+    TcpAnswered,
+    /// TCP connects to the internet refused with a reset.
+    TcpRefused,
+    /// A traceroute got an answer from beyond the gateway (TTL 2 or more).
+    PathBeyondGateway,
+    // DNS (E1).
+    SystemDnsServers,
+    /// System DNS servers that answered none of their queries.
+    SystemDnsFailing,
+    /// Every system DNS server that was probed answered nothing.
+    SystemDnsAllFailing,
+    SystemDnsLoss,
+    /// DNS queries to the public resolvers that were answered.
+    PublicDnsAnswered,
+    PublicDnsLoss,
+    // The flow test (D3).
+    FlowFlows,
+    FlowDead,
+    FlowDeadShare,
+    FlowConsistency,
+    FlowPValue,
+    /// Groups (protocols) judged flow-dependent (§8.1 `protocols_affected`).
+    FlowProtocols,
+    FlowLoss,
+    /// The overall verdict is flow-dependent (p < 10⁻³).
+    FlowDependent,
+    /// The overall verdict is random loss.
+    FlowRandom,
+    /// Groups in which every flow was dead (a target ignoring the protocol, §8.4).
+    FlowAllDeadGroups,
+    // Paths (D1, D2).
+    /// Lost share of the destination's answers on the sweeps that reached it.
+    DestinationLoss,
+    /// Where the destination's loss starts (`PathAnalysis::loss_from_ttl`).
+    LossFromHop,
+    /// Hops that only limit their ICMP answers (§8.4): not loss.
+    RateLimitedHops,
+    /// Hops that never answer while later ones do (§8.4): neutral.
+    SilentHops,
+    /// The DNS sweep reached its destination this many hops sooner than the ICMP sweep to
+    /// the same address: something on the way answers DNS in its place (E5).
+    DnsHopsShorter,
+    /// The hop at which the DNS sweep reached "its destination".
+    DnsAnsweredAtHop,
+    // The dead flow (D4) and the loss direction (D5).
+    /// The highest hop the dead flow got an answer from.
+    DeadFlowReach,
+    /// The receive counter's dead/expected growth.
+    RxRatio,
+    DirectionOnThisComputer,
+    DirectionRepliesLost,
+    /// The dead flow stops after this hop.
+    DirectionPathEndsAfter,
+    DirectionBeforeThisComputer,
+    DirectionUndetermined,
+}
+
+impl Fact {
+    pub const ALL: [Fact; 51] = [
+        Fact::RunInvalidated,
+        Fact::NoFingerprint,
+        Fact::RunIncomplete,
+        Fact::WatchdogOverruns,
+        Fact::LocalNetworkDenied,
+        Fact::GatewaySkippedForPermission,
+        Fact::ProbesBlocked,
+        Fact::HasInterface,
+        Fact::HasGateway,
+        Fact::VpnFullTunnel,
+        Fact::GatewaySent,
+        Fact::GatewayAnswered,
+        Fact::GatewayLoss,
+        Fact::InternetTargets,
+        Fact::InternetTargetsReached,
+        Fact::InternetSent,
+        Fact::InternetLoss,
+        Fact::IcmpSilentTargets,
+        Fact::IcmpFilteredTargets,
+        Fact::TcpAnswered,
+        Fact::TcpRefused,
+        Fact::PathBeyondGateway,
+        Fact::SystemDnsServers,
+        Fact::SystemDnsFailing,
+        Fact::SystemDnsAllFailing,
+        Fact::SystemDnsLoss,
+        Fact::PublicDnsAnswered,
+        Fact::PublicDnsLoss,
+        Fact::FlowFlows,
+        Fact::FlowDead,
+        Fact::FlowDeadShare,
+        Fact::FlowConsistency,
+        Fact::FlowPValue,
+        Fact::FlowProtocols,
+        Fact::FlowLoss,
+        Fact::FlowDependent,
+        Fact::FlowRandom,
+        Fact::FlowAllDeadGroups,
+        Fact::DestinationLoss,
+        Fact::LossFromHop,
+        Fact::RateLimitedHops,
+        Fact::SilentHops,
+        Fact::DnsHopsShorter,
+        Fact::DnsAnsweredAtHop,
+        Fact::DeadFlowReach,
+        Fact::RxRatio,
+        Fact::DirectionOnThisComputer,
+        Fact::DirectionRepliesLost,
+        Fact::DirectionPathEndsAfter,
+        Fact::DirectionBeforeThisComputer,
+        Fact::DirectionUndetermined,
+    ];
+}
+
+/// A fact's value and the report step it comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct FactValue {
+    pub value: Value,
+    pub step: Option<usize>,
+}
+
+/// The facts of one report.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Facts(BTreeMap<Fact, FactValue>);
+
+impl Facts {
+    pub fn get(&self, fact: Fact) -> Option<FactValue> {
+        self.0.get(&fact).copied()
+    }
+
+    pub fn value(&self, fact: Fact) -> Option<Value> {
+        self.get(fact).map(|f| f.value)
+    }
+
+    /// Sets a fact (for tests and extraction).
+    pub fn set(&mut self, fact: Fact, value: Value, step: Option<usize>) {
+        self.0.insert(fact, FactValue { value, step });
+    }
+
+    /// Builder for tests: `Facts::default().with(Fact::HasGateway, Value::Flag(true))`.
+    pub fn with(mut self, fact: Fact, value: Value) -> Self {
+        self.set(fact, value, None);
+        self
+    }
+
+    /// Removes a fact (for tests: "not measured").
+    pub fn without(mut self, fact: Fact) -> Self {
+        self.0.remove(&fact);
+        self
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (Fact, FactValue)> + '_ {
+        self.0.iter().map(|(f, v)| (*f, *v))
+    }
+}
+
+fn share(part: u64, whole: u64) -> Option<Value> {
+    (whole > 0).then(|| Value::Share(part as f64 / whole as f64))
+}
+
+/// Reads the facts of `report`.
+pub fn extract(report: &ScanReport) -> Facts {
+    let mut facts = Facts::default();
+    match &report.outcome {
+        ScanOutcome::Invalidated { .. } => {
+            facts.set(Fact::RunInvalidated, Value::Flag(true), None);
+            return facts;
+        }
+        ScanOutcome::NoFingerprint => {
+            facts.set(Fact::NoFingerprint, Value::Flag(true), None);
+            return facts;
+        }
+        ScanOutcome::TimeLimit | ScanOutcome::Cancelled => {
+            facts.set(Fact::RunIncomplete, Value::Flag(true), None);
+        }
+        ScanOutcome::Completed => facts.set(Fact::RunIncomplete, Value::Flag(false), None),
+    }
+    let Some(Fingerprint { local, .. }) = &report.fingerprint else {
+        facts.set(Fact::NoFingerprint, Value::Flag(true), None);
+        return facts;
+    };
+    if let Some(n) = report.watchdog_overruns {
+        facts.set(Fact::WatchdogOverruns, Value::Count(n), None);
+    }
+
+    facts.set(
+        Fact::HasInterface,
+        Value::Flag(local.interface.is_some()),
+        None,
+    );
+    facts.set(
+        Fact::HasGateway,
+        Value::Flag(!local.gateways.is_empty()),
+        None,
+    );
+    facts.set(
+        Fact::LocalNetworkDenied,
+        Value::Flag(local.local_network == PermissionState::Denied),
+        None,
+    );
+    if let Some(vpn) = local.vpn {
+        facts.set(Fact::VpnFullTunnel, Value::Flag(vpn.full_tunnel), None);
+    }
+
+    let mut blocked = 0u64;
+    for step in &report.steps {
+        if let Some(StepResult::Series { series }) = &step.result {
+            for s in series {
+                blocked += s
+                    .results
+                    .iter()
+                    .filter(|r| matches!(r.status, ProbeStatus::Blocked(_)))
+                    .count() as u64;
+            }
+        }
+    }
+    facts.set(Fact::ProbesBlocked, Value::Count(blocked), None);
+
+    gateway(report, &mut facts);
+    internet(report, &mut facts);
+    dns(report, &mut facts);
+    flow_test(report, &mut facts);
+    paths(report, &mut facts);
+    direction(report, &mut facts);
+    facts
+}
+
+/// The steps of the report with their index.
+fn steps(report: &ScanReport) -> impl Iterator<Item = (usize, &StepReport)> {
+    report.steps.iter().enumerate()
+}
+
+fn series_of(step: &StepReport) -> &[Series] {
+    match &step.result {
+        Some(StepResult::Series { series }) => series,
+        _ => &[],
+    }
+}
+
+fn gateway(report: &ScanReport, facts: &mut Facts) {
+    for (i, step) in steps(report) {
+        let StepKind::Series {
+            target: Target::Gateway,
+            ..
+        } = &step.step.kind
+        else {
+            continue;
+        };
+        if step.status == StepStatus::Skipped(SkipReason::LocalNetworkBlocked) {
+            facts.set(
+                Fact::GatewaySkippedForPermission,
+                Value::Flag(true),
+                Some(i),
+            );
+            continue;
+        }
+        let (sent, answered) = series_of(step).iter().fold((0u64, 0u64), |(s, a), x| {
+            (
+                s + u64::from(x.summary.sent),
+                a + u64::from(x.summary.answered + x.summary.late),
+            )
+        });
+        if sent == 0 {
+            continue;
+        }
+        facts.set(Fact::GatewaySent, Value::Count(sent), Some(i));
+        facts.set(Fact::GatewayAnswered, Value::Count(answered), Some(i));
+        if let Some(v) = share(sent - answered, sent) {
+            facts.set(Fact::GatewayLoss, v, Some(i));
+        }
+    }
+}
+
+/// Per internet address: (answered pings, sent pings, answered other probes).
+#[derive(Default)]
+struct TargetCounts {
+    icmp_sent: u64,
+    icmp_answered: u64,
+    other_answered: u64,
+}
+
+fn internet(report: &ScanReport, facts: &mut Facts) {
+    let mut targets: BTreeMap<IpAddr, TargetCounts> = BTreeMap::new();
+    let (mut sent, mut lost) = (0u64, 0u64);
+    let (mut tcp_answered, mut tcp_refused) = (0u64, 0u64);
+    let mut step_of_internet = None;
+    for (i, step) in steps(report) {
+        let StepKind::Series {
+            target: Target::Address { .. },
+            probe,
+            ..
+        } = &step.step.kind
+        else {
+            continue;
+        };
+        step_of_internet.get_or_insert(i);
+        for s in series_of(step) {
+            let m = &s.summary;
+            let answered = u64::from(m.answered + m.late);
+            let counts = targets.entry(s.target).or_default();
+            if matches!(probe, Probe::IcmpEcho) {
+                counts.icmp_sent += u64::from(m.sent);
+                counts.icmp_answered += answered;
+            } else {
+                counts.other_answered += answered;
+            }
+            if matches!(probe, Probe::TcpConnect { .. }) {
+                tcp_answered += answered;
+                tcp_refused += s
+                    .results
+                    .iter()
+                    .filter(|r| r.status == ProbeStatus::Error(ErrorCode::ConnectionRefused))
+                    .count() as u64;
+            }
+            // A series without a single answer is a target ignoring that protocol (or an
+            // outage, which `InternetTargetsReached` shows): not random loss.
+            if answered > 0 {
+                sent += u64::from(m.sent);
+                lost += u64::from(m.lost);
+            }
+        }
+    }
+    if targets.is_empty() {
+        return;
+    }
+    let reached = targets
+        .values()
+        .filter(|c| c.icmp_answered + c.other_answered > 0)
+        .count() as u64;
+    let silent: Vec<&TargetCounts> = targets
+        .values()
+        .filter(|c| c.icmp_sent > 0 && c.icmp_answered == 0)
+        .collect();
+    let filtered = silent.iter().filter(|c| c.other_answered > 0).count() as u64;
+    let step = step_of_internet;
+    facts.set(
+        Fact::InternetTargets,
+        Value::Count(targets.len() as u64),
+        step,
+    );
+    facts.set(Fact::InternetTargetsReached, Value::Count(reached), step);
+    facts.set(
+        Fact::IcmpSilentTargets,
+        Value::Count(silent.len() as u64),
+        step,
+    );
+    facts.set(Fact::IcmpFilteredTargets, Value::Count(filtered), step);
+    facts.set(Fact::TcpAnswered, Value::Count(tcp_answered), step);
+    facts.set(Fact::TcpRefused, Value::Count(tcp_refused), step);
+    if sent > 0 {
+        facts.set(Fact::InternetSent, Value::Count(sent), step);
+        facts.set(
+            Fact::InternetLoss,
+            Value::Share(lost as f64 / sent as f64),
+            step,
+        );
+    }
+}
+
+fn dns(report: &ScanReport, facts: &mut Facts) {
+    let (mut servers, mut failing, mut sent, mut lost) = (0u64, 0u64, 0u64, 0u64);
+    let (mut public_sent, mut public_answered) = (0u64, 0u64);
+    let (mut system_step, mut public_step) = (None, None);
+    for (i, step) in steps(report) {
+        let StepKind::Series { target, probe, .. } = &step.step.kind else {
+            continue;
+        };
+        if !matches!(probe, Probe::Dns { .. }) {
+            continue;
+        }
+        for s in series_of(step) {
+            let m = &s.summary;
+            let answered = u64::from(m.answered + m.late);
+            match target {
+                Target::SystemDns => {
+                    system_step.get_or_insert(i);
+                    // Fewer than 3 measured queries decide nothing (ADR 004).
+                    if m.sent < 3 {
+                        continue;
+                    }
+                    servers += 1;
+                    if answered == 0 {
+                        failing += 1;
+                    }
+                    sent += u64::from(m.sent);
+                    lost += u64::from(m.sent) - answered;
+                }
+                Target::Address { .. } => {
+                    public_step.get_or_insert(i);
+                    public_sent += u64::from(m.sent);
+                    public_answered += answered;
+                }
+                Target::Gateway => {}
+            }
+        }
+    }
+    if servers > 0 {
+        facts.set(Fact::SystemDnsServers, Value::Count(servers), system_step);
+        facts.set(Fact::SystemDnsFailing, Value::Count(failing), system_step);
+        facts.set(
+            Fact::SystemDnsAllFailing,
+            Value::Flag(failing == servers),
+            system_step,
+        );
+        if let Some(v) = share(lost, sent) {
+            facts.set(Fact::SystemDnsLoss, v, system_step);
+        }
+    }
+    if public_sent > 0 {
+        facts.set(
+            Fact::PublicDnsAnswered,
+            Value::Count(public_answered),
+            public_step,
+        );
+        if let Some(v) = share(public_sent - public_answered, public_sent) {
+            facts.set(Fact::PublicDnsLoss, v, public_step);
+        }
+    }
+}
+
+fn flow_report(report: &ScanReport) -> Option<(usize, &FlowTestReport)> {
+    steps(report).find_map(|(i, step)| match &step.result {
+        Some(StepResult::FlowTest { report }) => Some((i, report)),
+        _ => None,
+    })
+}
+
+fn flow_test(report: &ScanReport, facts: &mut Facts) {
+    let Some((i, flow)) = flow_report(report) else {
+        return;
+    };
+    let o = &flow.overall;
+    let step = Some(i);
+    facts.set(Fact::FlowFlows, Value::Count(u64::from(o.flows)), step);
+    facts.set(Fact::FlowDead, Value::Count(u64::from(o.dead)), step);
+    if let Some(x) = o.dead_share {
+        facts.set(Fact::FlowDeadShare, Value::Share(x), step);
+    }
+    if let Some(x) = o.consistency {
+        facts.set(Fact::FlowConsistency, Value::Share(x), step);
+    }
+    if let Some(x) = o.p_value {
+        facts.set(Fact::FlowPValue, Value::PValue(x), step);
+    }
+    if let Some(x) = o.loss {
+        facts.set(Fact::FlowLoss, Value::Share(x), step);
+    }
+    facts.set(
+        Fact::FlowProtocols,
+        Value::Count(u64::from(flow.flow_dependent_groups)),
+        step,
+    );
+    facts.set(
+        Fact::FlowAllDeadGroups,
+        Value::Count(u64::from(o.all_dead_groups)),
+        step,
+    );
+    facts.set(
+        Fact::FlowDependent,
+        Value::Flag(o.verdict == GroupVerdict::FlowDependent),
+        step,
+    );
+    facts.set(
+        Fact::FlowRandom,
+        Value::Flag(o.verdict == GroupVerdict::RandomLoss),
+        step,
+    );
+}
+
+/// The sweeps of the report: (step, probe, trace).
+fn traces(report: &ScanReport) -> Vec<(usize, &Probe, &PathTrace)> {
+    steps(report)
+        .filter_map(|(i, step)| match (&step.step.kind, &step.result) {
+            (StepKind::Trace { probe, .. }, Some(StepResult::Trace { trace })) => {
+                Some((i, probe, trace))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The flows the flow test found dead, as (target, source port).
+fn dead_flows(report: &ScanReport) -> BTreeSet<(IpAddr, u16)> {
+    let Some((_, flow)) = flow_report(report) else {
+        return BTreeSet::new();
+    };
+    flow.groups
+        .iter()
+        .flat_map(|g| &g.flows)
+        .filter(|f| f.verdict == FlowVerdict::Dead)
+        .map(|f| (f.target, f.source_port))
+        .collect()
+}
+
+fn paths(report: &ScanReport, facts: &mut Facts) {
+    let sweeps = traces(report);
+    let Some(&(first, ..)) = sweeps.first() else {
+        return;
+    };
+    let beyond = sweeps
+        .iter()
+        .any(|(_, _, t)| t.analysis.reach_ttl.is_some_and(|ttl| ttl >= 2));
+    facts.set(Fact::PathBeyondGateway, Value::Flag(beyond), Some(first));
+    let max_of = |f: fn(&PathAnalysis) -> u8| {
+        sweeps
+            .iter()
+            .map(|(i, _, t)| (f(&t.analysis), *i))
+            .max_by_key(|(n, _)| *n)
+    };
+    if let Some((n, i)) = max_of(|a| a.rate_limited_hops) {
+        facts.set(Fact::RateLimitedHops, Value::Count(u64::from(n)), Some(i));
+    }
+    if let Some((n, i)) = max_of(|a| a.silent_hops) {
+        facts.set(Fact::SilentHops, Value::Count(u64::from(n)), Some(i));
+    }
+    // The destination's loss: the sweep with the most probes at the destination (the MTR).
+    let at_destination = sweeps
+        .iter()
+        .filter_map(|(i, _, t)| {
+            let a = &t.analysis;
+            let loss = a.destination_loss?;
+            let sent = a
+                .hops
+                .iter()
+                .find(|h| h.verdict == HopVerdict::Destination)
+                .map_or(0, |h| h.sent);
+            Some((sent, *i, loss, a.loss_from_ttl))
+        })
+        .max_by_key(|(sent, ..)| *sent);
+    if let Some((_, i, loss, from)) = at_destination {
+        facts.set(Fact::DestinationLoss, Value::Share(loss), Some(i));
+        if let Some(hop) = from {
+            facts.set(Fact::LossFromHop, Value::Hop(hop), Some(i));
+        }
+    }
+    // DNS interception (E5): the DNS sweep reaches "the destination" sooner than the ICMP
+    // sweep to the same address. A sweep over a dead flow says nothing about that.
+    let dead = dead_flows(report);
+    for &(i, probe, trace) in &sweeps {
+        let target = trace.flow.target;
+        let on_dead_flow = trace
+            .flow
+            .source_port
+            .is_some_and(|p| dead.contains(&(target, p)));
+        if !matches!(probe, Probe::Dns { .. }) || on_dead_flow {
+            continue;
+        }
+        let Some(dns_ttl) = trace.analysis.destination_ttl else {
+            continue;
+        };
+        let icmp_ttl = sweeps
+            .iter()
+            .filter(|(_, p, t)| t.flow.target == target && matches!(p, Probe::IcmpEcho))
+            .find_map(|(_, _, t)| t.analysis.destination_ttl);
+        if let Some(icmp_ttl) = icmp_ttl
+            && icmp_ttl > dns_ttl
+        {
+            facts.set(
+                Fact::DnsHopsShorter,
+                Value::Count(u64::from(icmp_ttl - dns_ttl)),
+                Some(i),
+            );
+            facts.set(Fact::DnsAnsweredAtHop, Value::Hop(dns_ttl), Some(i));
+        }
+    }
+}
+
+fn direction(report: &ScanReport, facts: &mut Facts) {
+    for (i, step) in steps(report) {
+        match &step.result {
+            Some(StepResult::DeadFlowPath { path, .. }) => {
+                if let Some(hop) = path.comparison.dead_reach {
+                    facts.set(Fact::DeadFlowReach, Value::Hop(hop), Some(i));
+                }
+            }
+            Some(StepResult::LossDirection {
+                measurement,
+                direction,
+                ..
+            }) => {
+                if let Some(r) = measurement.analysis.ratio {
+                    facts.set(Fact::RxRatio, Value::Ratio(r), Some(i));
+                }
+                let (fact, value) = match direction {
+                    LossDirection::OnThisComputer => {
+                        (Fact::DirectionOnThisComputer, Value::Flag(true))
+                    }
+                    LossDirection::RepliesLost => (Fact::DirectionRepliesLost, Value::Flag(true)),
+                    LossDirection::PathEndsAfter { ttl } => {
+                        (Fact::DirectionPathEndsAfter, Value::Hop(*ttl))
+                    }
+                    LossDirection::BeforeThisComputer => {
+                        (Fact::DirectionBeforeThisComputer, Value::Flag(true))
+                    }
+                    LossDirection::Undetermined => (Fact::DirectionUndetermined, Value::Flag(true)),
+                };
+                facts.set(fact, value, Some(i));
+            }
+            _ => {}
+        }
+    }
+}

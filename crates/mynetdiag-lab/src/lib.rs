@@ -9,6 +9,8 @@
 //!   dropped, so tests may run in parallel threads.
 //! - [`Lab::probe`] runs `mynetdiag-probe` probes on the lab's computer, through the
 //!   `lab-probe` binary of this crate ([`ProbeBatch`]).
+//! - [`Lab::scan`] runs a scan suite (S08) on the lab's computer through the `lab-scan`
+//!   binary, for the diagnosis tests (S10); [`lab_targets`] points the Quick scan at the lab.
 //! - [`Lab::run_in_host`] runs any program on the computer as the calling user (an
 //!   unprivileged app, ADR 004); [`Lab::exec`] runs one as root in any node.
 //!
@@ -25,6 +27,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use mynetdiag_core::scan::ScanReport;
+use mynetdiag_core::suite::{QuickScanTargets, Suite};
 use mynetdiag_probe::{ProbeResult, ProbeSpec};
 use serde::{Deserialize, Serialize};
 
@@ -107,6 +111,9 @@ pub enum Scenario {
     IcmpBlock,
     /// The ISP rate-limits the ICMP it sends itself.
     IcmpRateLimit { per_second: u32, burst: u32 },
+    /// The same, per minute: slow enough to show in a traceroute paced at one probe per hop
+    /// and second (ADR 011), as the diagnosis tests need.
+    IcmpRateLimitPerMinute { per_minute: u32, burst: u32 },
     /// A smaller MTU on the router–ISP link; unless `allow_icmp`, "fragmentation needed" is
     /// dropped (a path MTU discovery black hole).
     MtuBlackhole { mtu: u16, allow_icmp: bool },
@@ -155,6 +162,15 @@ impl Scenario {
                 "icmp-ratelimit".into(),
                 "--rate".into(),
                 per_second.to_string(),
+                "--burst".into(),
+                burst.to_string(),
+            ],
+            Scenario::IcmpRateLimitPerMinute { per_minute, burst } => vec![
+                "icmp-ratelimit".into(),
+                "--rate".into(),
+                per_minute.to_string(),
+                "--per".into(),
+                "minute".into(),
                 "--burst".into(),
                 burst.to_string(),
             ],
@@ -369,6 +385,126 @@ impl Lab {
             ));
         }
         Ok(results)
+    }
+}
+
+impl Lab {
+    /// Runs `suite` on the computer with the `lab-scan` binary at `scan_bin` (in this crate's
+    /// tests: `env!("CARGO_BIN_EXE_lab-scan")`) and returns its report. The limit is the
+    /// suite's worst case plus 30 s for starting up and the final check.
+    pub fn scan(&self, scan_bin: impl AsRef<Path>, suite: &Suite) -> Result<ScanReport, LabError> {
+        let json = serde_json::to_string(suite).map_err(|e| LabError::new(e.to_string()))?;
+        let limit = suite.worst_case_duration() + Duration::from_secs(30);
+        let output = self.run_in_host(scan_bin.as_ref(), [json], limit)?;
+        if !output.status.success() {
+            return Err(LabError::new(format!(
+                "lab-scan failed ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            )));
+        }
+        serde_json::from_slice(&output.stdout)
+            .map_err(|e| LabError::new(format!("lab-scan output: {e}")))
+    }
+
+    /// The dead flows the `dead-flows` scenario has hashed out so far: every TCP or UDP flow
+    /// whose packets fell into a dead bucket on the ISP, seen in the direction towards the
+    /// internet. This is the lab's own reference for the flow test (ADR 011, ADR 014).
+    pub fn dead_flows(&self) -> Result<Vec<LabFlow>, LabError> {
+        let mut flows = Vec::new();
+        for set in ["dead4", "dead6"] {
+            let out = self.exec(
+                Node::Isp,
+                "nft",
+                ["-j", "list", "set", "inet", "mnd_scen", set],
+                CTL_TIMEOUT,
+            )?;
+            if !out.status.success() {
+                return Err(LabError::new(format!(
+                    "nft list set {set}: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                )));
+            }
+            flows.extend(parse_flow_set(&out.stdout)?);
+        }
+        flows.sort();
+        flows.dedup();
+        Ok(flows)
+    }
+}
+
+/// A TCP or UDP flow as the ISP sees it (after the router's NAT, which keeps the source port).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LabFlow {
+    pub destination: std::net::IpAddr,
+    /// IP protocol number: 6 TCP, 17 UDP.
+    pub protocol: u8,
+    pub source_port: u16,
+    pub destination_port: u16,
+}
+
+/// Parses `nft -j list set` output whose elements are `daddr . l4proto . sport . dport`.
+fn parse_flow_set(json: &[u8]) -> Result<Vec<LabFlow>, LabError> {
+    let bad = |what: &str| LabError::new(format!("nft set output: {what}"));
+    let value: serde_json::Value = serde_json::from_slice(json).map_err(|e| bad(&e.to_string()))?;
+    let mut flows = Vec::new();
+    let sets = value["nftables"]
+        .as_array()
+        .ok_or_else(|| bad("no nftables array"))?;
+    for item in sets {
+        let Some(elems) = item.get("set").and_then(|s| s.get("elem")) else {
+            continue;
+        };
+        for elem in elems
+            .as_array()
+            .ok_or_else(|| bad("elem is not an array"))?
+        {
+            // Plain elements are `{"concat": [...]}`; with counters or timeouts they are wrapped
+            // as `{"elem": {"val": {"concat": [...]}}}`.
+            let concat = elem
+                .get("concat")
+                .or_else(|| elem.pointer("/elem/val/concat"))
+                .and_then(|c| c.as_array())
+                .ok_or_else(|| bad("element is not a concatenation"))?;
+            let [addr, proto, sport, dport] = concat.as_slice() else {
+                return Err(bad("element has not four parts"));
+            };
+            let protocol = match proto {
+                serde_json::Value::String(s) if s == "tcp" => 6,
+                serde_json::Value::String(s) if s == "udp" => 17,
+                serde_json::Value::Number(n) => n
+                    .as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .ok_or_else(|| bad("protocol"))?,
+                _ => return Err(bad("protocol")),
+            };
+            let port = |v: &serde_json::Value| {
+                v.as_u64()
+                    .and_then(|n| u16::try_from(n).ok())
+                    .ok_or_else(|| bad("port"))
+            };
+            flows.push(LabFlow {
+                destination: addr
+                    .as_str()
+                    .and_then(|a| a.parse().ok())
+                    .ok_or_else(|| bad("address"))?,
+                protocol,
+                source_port: port(sport)?,
+                destination_port: port(dport)?,
+            });
+        }
+    }
+    Ok(flows)
+}
+
+/// The Quick scan's targets inside the lab: the resolver as the primary target (DNS and TCP
+/// 443), the internet node's link address and the web server as the other ping targets (the web
+/// server also answers DNS), and a name of the lab zone.
+pub fn lab_targets() -> QuickScanTargets {
+    QuickScanTargets {
+        primary: addr::RESOLVER4.into(),
+        others: [addr::INET4.into(), addr::WEB4.into()],
+        dns_name: addr::WWW_NAME.into(),
     }
 }
 

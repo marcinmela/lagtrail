@@ -3,8 +3,10 @@
 //! The run itself is `mynetdiag-core::scan::run`. This module starts the network change
 //! watcher (S06) and bridges its events into the run, so a change of the path stops the scan,
 //! and turns the report into text: every status, verdict and reason is an enum mapped to a
-//! message of `locales/*/cli.ftl`. The scan reports measurements only; findings with evidence
-//! levels come from the diagnosis (S10).
+//! message of `locales/*/cli.ftl`. After the measurements it prints the findings of the
+//! diagnosis (S10, ADR 014) with their evidence level, the segments they blame, the evidence
+//! ("Why do we think so?") and what to do next, from `locales/*/findings.ftl`. `--json` prints
+//! the report with the diagnosis under the key `diagnosis`.
 //!
 //! Exit status: 0 completed, 1 stopped by the time limit, 3 invalidated by a network change,
 //! 4 the local network state could not be read, 130 interrupted (Ctrl+C).
@@ -23,6 +25,7 @@ use mynetdiag_core::scan::{
     StepFailure, StepReport, StepResult, StepStatus, SystemEnv,
 };
 use mynetdiag_core::suite::{self, Probe, StepKind, Target};
+use mynetdiag_diagnosis::{Diagnosis, Finding, Kind, Value, messages as diag};
 use mynetdiag_i18n::Localizer;
 use mynetdiag_platform::local::events::{Change, Watcher};
 use mynetdiag_probe::direction::{LossDirection, RxInconclusive, RxVerdict};
@@ -31,6 +34,7 @@ use mynetdiag_probe::trace::{DeadFlowPath, HopVerdict, PathTrace};
 use mynetdiag_probe::{
     CancellationToken, ErrorCode, Feature, Permission, ProbeKind, ProbeSpec, ProbeStatus, Prober,
 };
+use serde::Serialize;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::local::{interface, join, msg, render_change, state};
@@ -171,7 +175,12 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
         report.steps.clear();
     }
     if args.json {
-        match serde_json::to_string_pretty(&report) {
+        let diagnosis = mynetdiag_diagnosis::diagnose(&report);
+        let output = JsonOutput {
+            report: &report,
+            diagnosis: &diagnosis,
+        };
+        match serde_json::to_string_pretty(&output) {
             Ok(json) => println!("{json}"),
             Err(e) => {
                 eprintln!("{e}");
@@ -184,6 +193,15 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
         }
     }
     ExitCode::from(exit_status(&report.outcome))
+}
+
+/// The JSON of `scan --json`: the report's fields (it still reads back as a `ScanReport`,
+/// ADR 013) and the diagnosis.
+#[derive(Serialize)]
+pub struct JsonOutput<'a> {
+    #[serde(flatten)]
+    pub report: &'a ScanReport,
+    pub diagnosis: &'a Diagnosis,
 }
 
 /// A Fluent argument.
@@ -936,7 +954,104 @@ pub fn render(l10n: &Localizer, r: &ScanReport) -> Vec<String> {
     if let Some(overruns) = r.watchdog_overruns.filter(|o| *o > 0) {
         out.push(m(l10n, "cli-scan-watchdog", vec![("count", n(overruns))]));
     }
-    out.push(msg(l10n, "cli-scan-measurements-only", &[]));
+    out.push(String::new());
+    out.extend(render_diagnosis(l10n, &mynetdiag_diagnosis::diagnose(r)));
+    out
+}
+
+/// A fact's value as a Fluent argument: counts and hops as numbers (for plural forms), flags
+/// as `true`/`false` (for selectors), the rest already formatted.
+fn fact_value(value: Value) -> FluentValue<'static> {
+    match value {
+        Value::Count(c) => n(c),
+        Value::Hop(h) => n(u64::from(h)),
+        other => s(other.display()),
+    }
+}
+
+/// The findings of a diagnosis: problems and where they sit first (the main finding leads),
+/// then warnings about the measurement, then notes that are not faults.
+pub fn render_diagnosis(l10n: &Localizer, d: &Diagnosis) -> Vec<String> {
+    let mut args = FluentArgs::new();
+    for (fact, v) in d.facts.iter() {
+        args.set(diag::fact_arg(fact), fact_value(v.value));
+    }
+    let mut out = vec![msg(l10n, "cli-diag-title", &[])];
+    if d.findings.is_empty() {
+        out.push(format!("  {}", msg(l10n, "cli-diag-none", &[])));
+        return out;
+    }
+    let order = |f: &Finding| match f.kind {
+        Kind::Problem | Kind::Location | Kind::Healthy => 0,
+        Kind::Warning => 1,
+        Kind::Note => 2,
+    };
+    let mut findings: Vec<(usize, &Finding)> = d.findings.iter().enumerate().collect();
+    findings.sort_by_key(|(i, f)| (Some(*i) != d.main, order(f), *i));
+    for (_, f) in findings {
+        let (title, detail) = diag::finding(f.id);
+        let heading = m(
+            l10n,
+            "cli-diag-finding",
+            vec![
+                ("title", s(l10n.format(title, Some(&args)))),
+                ("level", s(l10n.format(diag::level(f.level), None))),
+            ],
+        );
+        let marker = match f.kind {
+            Kind::Problem => "!",
+            Kind::Location => ">",
+            Kind::Warning => "?",
+            Kind::Note | Kind::Healthy => "-",
+        };
+        out.push(format!("  {marker} {heading}"));
+        out.push(format!("    {}", l10n.format(detail, Some(&args))));
+        let segments = |list: &[mynetdiag_diagnosis::Segment]| {
+            list.iter()
+                .map(|seg| l10n.format(diag::segment(*seg), None))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        if !f.suspects.is_empty() {
+            out.push(format!(
+                "    {}",
+                m(
+                    l10n,
+                    "cli-diag-suspects",
+                    vec![("segments", s(segments(&f.suspects)))]
+                )
+            ));
+        }
+        if !f.cleared.is_empty() {
+            out.push(format!(
+                "    {}",
+                m(
+                    l10n,
+                    "cli-diag-cleared",
+                    vec![("segments", s(segments(&f.cleared)))]
+                )
+            ));
+        }
+        if matches!(f.kind, Kind::Problem | Kind::Location) && !f.evidence.is_empty() {
+            out.push(format!("    {}", msg(l10n, "cli-diag-why", &[])));
+            for e in &f.evidence {
+                out.push(format!(
+                    "      - {}",
+                    m(
+                        l10n,
+                        diag::fact(e.fact),
+                        vec![("value", fact_value(e.value))]
+                    )
+                ));
+            }
+        }
+        if !f.next.is_empty() && f.kind != Kind::Note {
+            out.push(format!("    {}", msg(l10n, "cli-diag-next", &[])));
+            for next in &f.next {
+                out.push(format!("      - {}", l10n.format(diag::next(*next), None)));
+            }
+        }
+    }
     out
 }
 

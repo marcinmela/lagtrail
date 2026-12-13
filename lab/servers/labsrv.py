@@ -265,6 +265,11 @@ def main():
             servers.append(http_server(web, 80, WebHandler))
         servers.append(dns_server(RESOLVER4, RESOLVER4))
         servers.append(dns_server(RESOLVER6, RESOLVER4))
+        # For the diagnosis tests (S10): the resolver also accepts TCP 443, and the web server
+        # also answers DNS, like the public resolvers the Quick scan probes.
+        for resolver in (RESOLVER4, RESOLVER6):
+            servers.append(tcp_server(resolver, 443, CloseHandler))
+        servers.append(dns_server(WEB4, WEB4))
     elif args.role == "dns":
         servers.append(dns_server(args.listen, args.identity or args.listen))
     else:

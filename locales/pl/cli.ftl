@@ -307,4 +307,11 @@ cli-scan-watchdog =
         [few] { $count } sondy przekroczyły swoje limity czasu i zostały zatrzymane.
        *[many] { $count } sond przekroczyło swoje limity czasu i zostało zatrzymanych.
     }
-cli-scan-measurements-only = To są tylko pomiary. Wnioski i to, jak są pewne, przyniesie diagnoza w kolejnej wersji.
+cli-diag-title = Diagnoza
+cli-diag-none = Z tych pomiarów nie da się nic wywnioskować.
+# $title – wniosek, $level – jak jest pewny
+cli-diag-finding = { $title } ({ $level })
+cli-diag-suspects = Gdzie: { $segments }
+cli-diag-cleared = To nie jest przyczyna: { $segments }
+cli-diag-why = Skąd to wiemy?
+cli-diag-next = Co dalej:

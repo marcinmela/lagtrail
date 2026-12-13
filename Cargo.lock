@@ -2042,9 +2042,11 @@ version = "0.1.0"
 dependencies = [
  "fluent-bundle",
  "mynetdiag-core",
+ "mynetdiag-diagnosis",
  "mynetdiag-i18n",
  "mynetdiag-platform",
  "mynetdiag-probe",
+ "serde",
  "serde_json",
  "sys-locale",
  "tokio",
@@ -2064,6 +2066,15 @@ dependencies = [
 [[package]]
 name = "mynetdiag-diagnosis"
 version = "0.1.0"
+dependencies = [
+ "fluent-bundle",
+ "mynetdiag-core",
+ "mynetdiag-i18n",
+ "mynetdiag-platform",
+ "mynetdiag-probe",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "mynetdiag-i18n"
@@ -2081,6 +2092,8 @@ dependencies = [
 name = "mynetdiag-lab"
 version = "0.1.0"
 dependencies = [
+ "mynetdiag-core",
+ "mynetdiag-diagnosis",
  "mynetdiag-probe",
  "serde",
  "serde_json",

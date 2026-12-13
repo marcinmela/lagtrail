@@ -1,0 +1,571 @@
+use fluent_bundle::{FluentArgs, FluentValue};
+use mynetdiag_core::scan::{Invalidation, ScanOutcome, ScanReport};
+use mynetdiag_i18n::{Catalog, Localizer};
+
+use super::*;
+use crate::engine::evaluate_builtin;
+use crate::rules::{Cond, RULES};
+use Fact::*;
+use Value::*;
+
+const FIXTURE: &str = include_str!("../../../fixtures/original-session.json");
+
+fn ids(d: &Diagnosis) -> Vec<FindingId> {
+    d.findings.iter().map(|f| f.id).collect()
+}
+
+fn has(d: &Diagnosis, id: FindingId) -> bool {
+    d.finding(id).is_some()
+}
+
+/// A healthy Quick scan, as facts.
+fn healthy() -> Facts {
+    Facts::default()
+        .with(RunIncomplete, Flag(false))
+        .with(WatchdogOverruns, Count(0))
+        .with(HasInterface, Flag(true))
+        .with(HasGateway, Flag(true))
+        .with(LocalNetworkDenied, Flag(false))
+        .with(ProbesBlocked, Count(0))
+        .with(GatewaySent, Count(10))
+        .with(GatewayAnswered, Count(10))
+        .with(GatewayLoss, Share(0.0))
+        .with(InternetTargets, Count(3))
+        .with(InternetTargetsReached, Count(3))
+        .with(InternetSent, Count(45))
+        .with(InternetLoss, Share(0.0))
+        .with(IcmpSilentTargets, Count(0))
+        .with(IcmpFilteredTargets, Count(0))
+        .with(TcpAnswered, Count(5))
+        .with(TcpRefused, Count(0))
+        .with(PathBeyondGateway, Flag(true))
+        .with(SystemDnsServers, Count(1))
+        .with(SystemDnsFailing, Count(0))
+        .with(SystemDnsAllFailing, Flag(false))
+        .with(PublicDnsAnswered, Count(10))
+        .with(FlowFlows, Count(30))
+        .with(FlowDead, Count(0))
+        .with(FlowDeadShare, Share(0.0))
+        .with(FlowConsistency, Share(1.0))
+        .with(FlowPValue, PValue(1.0))
+        .with(FlowProtocols, Count(0))
+        .with(FlowDependent, Flag(false))
+        .with(FlowRandom, Flag(false))
+        .with(DestinationLoss, Share(0.0))
+        .with(RateLimitedHops, Count(0))
+        .with(SilentHops, Count(0))
+}
+
+/// Flow-dependent loss as in the original session: 14 of 30 flows dead over three protocols.
+fn flow_dependent() -> Facts {
+    healthy()
+        .with(InternetLoss, Share(0.45))
+        .with(FlowDead, Count(14))
+        .with(FlowDeadShare, Share(14.0 / 30.0))
+        .with(FlowPValue, PValue(3e-44))
+        .with(FlowProtocols, Count(3))
+        .with(FlowDependent, Flag(true))
+        .with(DirectionRepliesLost, Flag(true))
+        .with(DeadFlowReach, Hop(5))
+}
+
+// --- The fixture (acceptance criterion 1) ---------------------------------------------------
+
+#[test]
+fn the_original_session_is_certain_flow_dependent_loss_in_the_router_or_the_isp() {
+    let d = diagnose(&fixture::original_session());
+    let main = d.main_finding().expect("a main finding");
+    assert_eq!(main.id, FindingId::FlowDependentLoss, "{:?}", ids(&d));
+    assert_eq!(main.level, Level::Certain);
+    assert_eq!(main.suspects, [Segment::RouterWanNat, Segment::Isp]);
+    // DNS "losing" queries is a symptom (DESIGN §2).
+    assert_eq!(main.cleared, [Segment::Services]);
+    assert!(!has(&d, FindingId::SystemDnsFailing));
+    assert!(!has(&d, FindingId::OneDnsServerFailing));
+    // DESIGN §8.5: the router's NAT and the ISP cannot be told apart from here.
+    let limit = d.finding(FindingId::RouterOrIsp).expect("router or ISP");
+    assert_eq!(limit.level, Level::CannotDetermine);
+    assert!(limit.next.contains(&Next::BypassRouter));
+    // §8.4: the permission block, the rate limit and the ICMP split are not faults.
+    assert_eq!(
+        d.finding(FindingId::LocalNetworkBlocked).map(|f| f.kind),
+        Some(Kind::Warning)
+    );
+    assert!(!has(&d, FindingId::GatewayUnreachable));
+    assert_eq!(
+        d.finding(FindingId::HopRateLimited).map(|f| f.kind),
+        Some(Kind::Note)
+    );
+    assert!(has(&d, FindingId::IcmpSplitIntoFlows));
+    assert!(!has(&d, FindingId::RandomLoss));
+    // The dead flow gets no answer past the router.
+    assert_eq!(
+        d.finding(FindingId::PathEndsAfterHop)
+            .and_then(|f| f.evidence_value(DirectionPathEndsAfter)),
+        Some(Hop(1))
+    );
+    // "Why do we think so?": the §8.1 criteria, each with the step it comes from.
+    let why: Vec<Fact> = main.evidence.iter().map(|e| e.fact).collect();
+    for fact in [
+        FlowDeadShare,
+        FlowConsistency,
+        FlowProtocols,
+        FlowPValue,
+        SystemDnsLoss,
+    ] {
+        assert!(why.contains(&fact), "{fact:?} in {why:?}");
+    }
+    assert!(main.evidence.iter().all(|e| e.step.is_some()));
+    assert_eq!(
+        d.segments()
+            .into_iter()
+            .find(|(s, _)| *s == Segment::Isp)
+            .map(|(_, st)| st),
+        Some(SegmentState::Suspect(Level::Certain))
+    );
+}
+
+#[test]
+fn the_committed_fixture_is_the_builders_output() {
+    // Text, not values: serde_json's default float parsing may be one unit off in the last
+    // place, and the text comparison also keeps the file's formatting stable.
+    let built = serde_json::to_string_pretty(&fixture::original_session()).unwrap() + "\n";
+    assert!(
+        built == FIXTURE,
+        "regenerate: cargo run -p mynetdiag-diagnosis --example original_session > \
+         fixtures/original-session.json"
+    );
+    let committed: ScanReport = serde_json::from_str(FIXTURE).expect("fixture parses");
+    assert_eq!(
+        diagnose(&committed).main_finding().map(|f| (f.id, f.level)),
+        Some((FindingId::FlowDependentLoss, Level::Certain))
+    );
+}
+
+#[test]
+fn the_fixture_uses_documentation_addresses_only() {
+    let json = serde_json::to_string(&fixture::original_session()).unwrap();
+    // Every IPv4 address in the JSON is in a documentation range or the synthetic LAN.
+    let allowed = ["192.0.2.", "198.51.100.", "203.0.113.", "192.168.50."];
+    let mut rest = json.as_str();
+    while let Some(start) = rest.find(|c: char| c.is_ascii_digit()) {
+        let tail = &rest[start..];
+        let end = tail
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(tail.len());
+        let token = &tail[..end];
+        if token.split('.').count() == 4 && token.parse::<std::net::Ipv4Addr>().is_ok() {
+            assert!(
+                allowed.iter().any(|p| token.starts_with(p)),
+                "{token} is not a documentation address"
+            );
+        }
+        rest = &tail[end..];
+    }
+}
+
+// --- The rule table ----------------------------------------------------------------------------
+
+#[test]
+fn every_finding_has_a_rule_and_ladders_only_get_weaker() {
+    for id in FindingId::ALL {
+        let levels: Vec<Level> = RULES
+            .iter()
+            .filter(|r| r.finding == id)
+            .map(|r| r.level)
+            .collect();
+        assert!(!levels.is_empty(), "{id:?} has no rule");
+        assert!(
+            levels.windows(2).all(|w| w[0] <= w[1]),
+            "{id:?}: a later rule is stronger: {levels:?}"
+        );
+    }
+}
+
+#[test]
+fn found_conditions_point_backwards() {
+    for (i, rule) in RULES.iter().enumerate() {
+        for cond in rule.when {
+            if let Cond::Found(id) = cond {
+                let first = RULES.iter().position(|r| r.finding == *id).unwrap();
+                assert!(
+                    first < i,
+                    "rule {i} ({:?}) needs {id:?} first",
+                    rule.finding
+                );
+                assert!(id.stage() <= rule.finding.stage());
+            }
+        }
+        assert!(!rule.when.is_empty(), "rule {i} has no condition");
+    }
+}
+
+#[test]
+fn rules_are_data() {
+    let json = serde_json::to_string(RULES).unwrap();
+    assert!(
+        json.contains(r#""finding":"flow_dependent_loss""#),
+        "{json}"
+    );
+    assert!(json.contains(r#""op":"between""#), "{json}");
+}
+
+// --- The decision tree (§8.2) -----------------------------------------------------------------
+
+#[test]
+fn a_healthy_network_has_no_problem() {
+    let d = evaluate_builtin(&healthy());
+    assert_eq!(ids(&d), [FindingId::NoProblemFound]);
+    assert_eq!(d.main_finding().unwrap().next, [Next::EnableMonitoring]);
+}
+
+#[test]
+fn a_run_cut_short_is_not_called_healthy() {
+    let d = evaluate_builtin(&healthy().with(RunIncomplete, Flag(true)));
+    assert_eq!(ids(&d), [FindingId::RunIncomplete]);
+    assert_eq!(d.main, None);
+}
+
+#[test]
+fn no_gateway_stops_the_walk() {
+    let facts = healthy()
+        .with(HasGateway, Flag(false))
+        .with(InternetTargetsReached, Count(0))
+        .with(InternetLoss, Share(1.0));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(ids(&d), [FindingId::NoConnection]);
+}
+
+#[test]
+fn a_silent_gateway_without_internet_is_the_local_link_or_the_router() {
+    let facts = healthy()
+        .with(GatewayAnswered, Count(0))
+        .with(GatewayLoss, Share(1.0))
+        .with(InternetTargetsReached, Count(0));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(ids(&d), [FindingId::GatewayUnreachable]);
+    assert_eq!(
+        d.findings[0].suspects,
+        [Segment::LocalLink, Segment::RouterLan]
+    );
+}
+
+#[test]
+fn a_gateway_that_ignores_pings_is_not_a_fault() {
+    let facts = healthy()
+        .with(GatewayAnswered, Count(0))
+        .with(GatewayLoss, Share(1.0));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(
+        ids(&d),
+        [FindingId::GatewayIgnoresPing, FindingId::NoProblemFound]
+    );
+}
+
+#[test]
+fn gateway_loss_needs_more_than_one_lost_ping() {
+    let d = evaluate_builtin(
+        &healthy()
+            .with(GatewayAnswered, Count(9))
+            .with(GatewayLoss, Share(0.1)),
+    );
+    assert!(!has(&d, FindingId::GatewayLoss));
+    let d = evaluate_builtin(
+        &healthy()
+            .with(GatewayAnswered, Count(6))
+            .with(GatewayLoss, Share(0.4)),
+    );
+    assert_eq!(
+        d.finding(FindingId::GatewayLoss).map(|f| f.level),
+        Some(Level::Circumstantial)
+    );
+}
+
+#[test]
+fn no_internet_with_a_router_answering_beyond_the_gateway_is_inside_the_isp() {
+    let down = healthy()
+        .with(InternetTargetsReached, Count(0))
+        .with(PathBeyondGateway, Flag(true));
+    let d = evaluate_builtin(&down);
+    assert_eq!(ids(&d), [FindingId::InternetUnreachable]);
+    assert_eq!(d.findings[0].suspects, [Segment::Isp, Segment::Internet]);
+    let d = evaluate_builtin(&down.with(PathBeyondGateway, Flag(false)));
+    assert_eq!(
+        d.findings[0].suspects,
+        [Segment::RouterWanNat, Segment::Isp]
+    );
+}
+
+#[test]
+fn flow_dependent_loss_with_two_protocols_and_enough_flows_is_certain() {
+    let d = evaluate_builtin(&flow_dependent());
+    let main = d.main_finding().unwrap();
+    assert_eq!(
+        (main.id, main.level),
+        (FindingId::FlowDependentLoss, Level::Certain)
+    );
+    assert!(has(&d, FindingId::RepliesLost));
+    assert!(has(&d, FindingId::RouterOrIsp));
+    assert!(!has(&d, FindingId::RandomLoss), "{:?}", ids(&d));
+}
+
+#[test]
+fn the_evidence_level_follows_the_strength_of_the_test() {
+    let level = |facts: Facts| {
+        evaluate_builtin(&facts)
+            .finding(FindingId::FlowDependentLoss)
+            .map(|f| f.level)
+    };
+    // §8.4 "sample too small": 10 flows decide, but not with certainty.
+    assert_eq!(
+        level(flow_dependent().with(FlowFlows, Count(10))),
+        Some(Level::Strong)
+    );
+    // One protocol only.
+    assert_eq!(
+        level(flow_dependent().with(FlowProtocols, Count(1))),
+        Some(Level::Strong)
+    );
+    // Dead flows outside the 15–85 % band of §8.1.
+    assert_eq!(
+        level(flow_dependent().with(FlowDeadShare, Share(0.9))),
+        Some(Level::Strong)
+    );
+    // Only the flow test's own threshold.
+    assert_eq!(
+        level(flow_dependent().with(FlowPValue, PValue(1e-4))),
+        Some(Level::Circumstantial)
+    );
+    assert_eq!(
+        level(flow_dependent().with(FlowDependent, Flag(false))),
+        None
+    );
+}
+
+#[test]
+fn replies_reaching_the_interface_put_the_loss_on_this_computer() {
+    let facts = flow_dependent()
+        .with(DirectionRepliesLost, Flag(false))
+        .with(DirectionOnThisComputer, Flag(true));
+    let d = evaluate_builtin(&facts);
+    let main = d.main_finding().unwrap();
+    assert_eq!(main.level, Level::Certain);
+    assert_eq!(main.suspects, [Segment::Computer]);
+    assert!(has(&d, FindingId::LossOnThisComputer));
+    assert!(!has(&d, FindingId::RouterOrIsp));
+}
+
+#[test]
+fn a_watchdog_overrun_makes_nothing_certain() {
+    let d = evaluate_builtin(&flow_dependent().with(WatchdogOverruns, Count(2)));
+    assert_eq!(d.findings[0].id, FindingId::WatchdogFired);
+    assert_eq!(d.main_finding().unwrap().level, Level::Strong);
+    // The honest limit stays what it is.
+    assert_eq!(
+        d.finding(FindingId::RouterOrIsp).map(|f| f.level),
+        Some(Level::CannotDetermine)
+    );
+}
+
+#[test]
+fn random_loss_is_located_by_the_mtr() {
+    let facts = healthy()
+        .with(InternetLoss, Share(0.18))
+        .with(FlowRandom, Flag(true))
+        .with(FlowLoss, Share(0.2))
+        .with(DestinationLoss, Share(0.2))
+        .with(LossFromHop, Hop(2));
+    let d = evaluate_builtin(&facts);
+    let main = d.main_finding().unwrap();
+    assert_eq!(
+        (main.id, main.level),
+        (FindingId::RandomLoss, Level::Strong)
+    );
+    let at = d.finding(FindingId::LossStartsAtHop).unwrap();
+    assert_eq!(at.suspects, [Segment::RouterWanNat, Segment::Isp]);
+    assert!(main.next.contains(&Next::CheckBufferbloat));
+}
+
+#[test]
+fn dns_failing_alone_is_the_resolver_but_with_dead_flows_a_symptom() {
+    let failing = healthy()
+        .with(SystemDnsFailing, Count(1))
+        .with(SystemDnsAllFailing, Flag(true));
+    let d = evaluate_builtin(&failing);
+    assert_eq!(ids(&d), [FindingId::SystemDnsFailing]);
+    assert_eq!(d.findings[0].suspects, [Segment::Services]);
+    let d = evaluate_builtin(
+        &flow_dependent()
+            .with(SystemDnsFailing, Count(1))
+            .with(SystemDnsAllFailing, Flag(true)),
+    );
+    assert!(!has(&d, FindingId::SystemDnsFailing));
+    let d = evaluate_builtin(&failing.with(PublicDnsAnswered, Count(0)));
+    assert_eq!(ids(&d), [FindingId::DnsBlocked]);
+}
+
+#[test]
+fn dns_answered_by_the_first_hop_is_intercepted_by_the_router() {
+    let facts = healthy()
+        .with(DnsHopsShorter, Count(7))
+        .with(DnsAnsweredAtHop, Hop(1));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(ids(&d), [FindingId::DnsIntercepted]);
+    assert_eq!(d.findings[0].suspects, [Segment::RouterLan]);
+    // One hop shorter further on is within what a different route explains.
+    let d = evaluate_builtin(
+        &healthy()
+            .with(DnsHopsShorter, Count(1))
+            .with(DnsAnsweredAtHop, Hop(7)),
+    );
+    assert!(!has(&d, FindingId::DnsIntercepted));
+}
+
+// --- Safeguards against false alarms (§8.4) ---------------------------------------------------
+
+#[test]
+fn rate_limited_and_silent_hops_are_notes_not_loss() {
+    let facts = healthy()
+        .with(RateLimitedHops, Count(1))
+        .with(SilentHops, Count(2));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(
+        ids(&d),
+        [
+            FindingId::HopRateLimited,
+            FindingId::SilentHops,
+            FindingId::NoProblemFound
+        ]
+    );
+}
+
+#[test]
+fn icmp_blocked_to_a_reachable_target_is_not_an_outage() {
+    // Pings to all three targets lost; TCP and DNS answered. The lost pings are left out of
+    // the internet loss (the series got no answer at all).
+    let facts = healthy()
+        .with(IcmpSilentTargets, Count(3))
+        .with(IcmpFilteredTargets, Count(2))
+        .with(FlowAllDeadGroups, Count(1));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(
+        ids(&d),
+        [FindingId::IcmpFiltered, FindingId::NoProblemFound]
+    );
+}
+
+#[test]
+fn a_blocked_permission_is_a_warning_and_skipped_tests_are_not_failures() {
+    let facts = healthy()
+        .with(LocalNetworkDenied, Flag(true))
+        .with(GatewaySkippedForPermission, Flag(true))
+        .without(GatewaySent)
+        .without(GatewayAnswered)
+        .without(GatewayLoss);
+    let d = evaluate_builtin(&facts);
+    assert_eq!(
+        ids(&d),
+        [FindingId::LocalNetworkBlocked, FindingId::NoProblemFound]
+    );
+}
+
+#[test]
+fn an_invalidated_run_says_nothing_else() {
+    let mut report = fixture::original_session();
+    report.outcome = ScanOutcome::Invalidated {
+        reason: Invalidation::FingerprintChanged { fields: vec![] },
+    };
+    let d = diagnose(&report);
+    assert_eq!(ids(&d), [FindingId::RunInvalidated]);
+    assert_eq!(d.main, None);
+    report.outcome = ScanOutcome::NoFingerprint;
+    assert_eq!(ids(&diagnose(&report)), [FindingId::NoMeasurements]);
+}
+
+#[test]
+fn missing_facts_are_not_evidence() {
+    // Nothing measured: no rule may fire except the ones about the run.
+    let d = evaluate_builtin(&Facts::default());
+    assert!(d.findings.is_empty(), "{:?}", ids(&d));
+}
+
+#[test]
+fn p_values_and_shares_display_without_locale() {
+    assert_eq!(PValue(2.4e-24).display(), "2·10⁻²⁴");
+    assert_eq!(PValue(1e-6).display(), "10⁻⁶");
+    assert_eq!(PValue(9.7e-7).display(), "10⁻⁶");
+    assert_eq!(PValue(0.04).display(), "0.04");
+    assert_eq!(Share(0.466).display(), "47%");
+    assert_eq!(Hop(3).display(), "3");
+}
+
+// --- Messages (ADR 001) -------------------------------------------------------------------------
+
+#[test]
+fn every_message_exists_in_english_and_polish() {
+    let catalog = Catalog::builtin().unwrap();
+    for code in ["en", "pl"] {
+        let l10n = Localizer::new(&catalog, code);
+        let mut args = FluentArgs::new();
+        for fact in Fact::ALL {
+            args.set(messages::fact_arg(fact), FluentValue::from("1"));
+        }
+        let check = |id: &str, args: Option<&FluentArgs>| {
+            let text = l10n.format(id, args);
+            assert_ne!(text, id, "{code}: {id} is missing");
+            assert!(
+                !text.contains("{$"),
+                "{code}: {id} misses an argument: {text}"
+            );
+        };
+        for id in FindingId::ALL {
+            let (title, detail) = messages::finding(id);
+            check(title, Some(&args));
+            check(detail, Some(&args));
+        }
+        for fact in Fact::ALL {
+            let mut a = FluentArgs::new();
+            a.set("value", FluentValue::from("1"));
+            check(messages::fact(fact), Some(&a));
+        }
+        for level in [
+            Level::Certain,
+            Level::Strong,
+            Level::Circumstantial,
+            Level::CannotDetermine,
+        ] {
+            check(messages::level(level), None);
+        }
+        for segment in Segment::ALL {
+            check(messages::segment(segment), None);
+        }
+        for next in Next::ALL {
+            check(messages::next(next), None);
+        }
+    }
+}
+
+#[test]
+fn finding_texts_use_only_facts_their_rules_guarantee() {
+    // A rule that fires has every fact of its positive conditions; the texts of its finding may
+    // use those and no other.
+    let catalog = Catalog::builtin().unwrap();
+    for code in ["en", "pl"] {
+        let l10n = Localizer::new(&catalog, code);
+        for (i, rule) in RULES.iter().enumerate() {
+            let mut args = FluentArgs::new();
+            for cond in rule.when {
+                if let Some(fact) = cond.fact()
+                    && !matches!(cond, Cond::NotTrue(_))
+                {
+                    args.set(messages::fact_arg(fact), FluentValue::from(1));
+                }
+            }
+            let (title, detail) = messages::finding(rule.finding);
+            for id in [title, detail] {
+                let text = l10n.format(id, Some(&args));
+                assert!(!text.contains("{$"), "{code}, rule {i}: {id}: {text}");
+            }
+        }
+    }
+}

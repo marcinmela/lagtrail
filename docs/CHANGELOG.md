@@ -4,6 +4,41 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S10: diagnostic engine v1 (2026-12-13)
+
+- `mynetdiag-diagnosis` gets its first code (ADR 014): `diagnose(&ScanReport)` turns a scan
+  into findings with an evidence level (certain, strong, circumstantial, cannot be determined),
+  the path segments they blame or clear, next steps, and the evidence behind each one ("Why do
+  we think so?", each fact with the report step it came from).
+  - Two pure layers: facts read from the report (51 typed facts; what was not measured is
+    absent, never zero), and rules over them.
+  - Rules are a Rust DSL: a static, serializable table of conditions and conclusions, tried in
+    order, with ladders from the strongest level down. No YAML parser.
+  - The §8.2 decision tree as eight stages (run, permissions, local, gateway, internet, loss,
+    DNS, verdict). Branches the Quick scan cannot feed (F3, B2/B6, D7, F5/F6, G4, most of E)
+    are listed as not evaluated.
+  - The §8.4 safeguards: rate-limited and silent hops are notes, ICMP filtered by a reachable
+    target is not loss, a blocked permission is a warning, an invalidated run says nothing
+    else, a watchdog overrun or a cut-short run caps levels at strong, small samples fall
+    down the ladder, and DNS failing with dead flows is a symptom.
+  - "Router or ISP" is a finding of its own at "cannot be determined from here" (§8.5), and the
+    suspects move to this computer when the replies reach the interface.
+- `locales/{en,pl}/findings.ftl`: every finding, level, segment, next step and evidence line, in
+  English and Polish.
+- `mynetdiag scan` prints a "Diagnosis" section with the main finding first (milestone M1), and
+  `--json` adds `diagnosis` to the report.
+- `fixtures/original-session.json`: the Quick scan of the session the project grew out of,
+  generated from `fixture.rs` with S07's analysis functions and documentation addresses only. It
+  gives "flow-dependent loss, certain, router or ISP".
+- `mynetdiag-core`: the Quick scan takes its targets (`QuickScanTargets`), so the lab can run it.
+- Fault lab:
+  - The `lab-scan` binary runs the Quick scan on the lab's computer (`Lab::scan`). A new
+    `tests/diagnosis.rs` checks the findings for every scenario, and `run-tests.sh` counts both
+    test files.
+  - `dead-flows` lists the flows it kills in nftables sets, the reference for the flow test.
+  - `icmp-ratelimit` takes `--per minute`, and `labsrv.py` also serves TCP 443 on the resolver
+    and DNS on the web server.
+
 ### S08: network fingerprint, Quick scan, `mynetdiag scan` (2026-12-13)
 
 - `mynetdiag-core` gets its first code (ADR 013):

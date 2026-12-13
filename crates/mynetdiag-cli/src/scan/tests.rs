@@ -248,7 +248,7 @@ fn report() -> ScanReport {
 fn assert_translated(lines: &[String], code: &str) {
     for line in lines {
         assert!(
-            !line.contains("cli-"),
+            !line.contains("cli-") && !line.contains("diag-") && !line.contains("{$"),
             "{code}: untranslated message in {line:?}"
         );
     }
@@ -296,7 +296,7 @@ fn a_completed_scan_renders_in_both_languages() {
         "several routers answer at hops 3",
         "Scan finished in 74 s.",
         "One probe overran",
-        "These are measurements only.",
+        "Diagnosis",
     ] {
         assert!(en.contains(expected), "{expected} missing:\n{en}");
     }
@@ -521,5 +521,68 @@ fn every_status_verdict_and_reason_has_text() {
     assert_eq!(
         m(&pl, "cli-scan-series-late", vec![("count", n(5u64))]),
         "5 odpowiedzi przyszło za późno"
+    );
+}
+
+#[test]
+fn the_original_session_prints_its_findings_with_their_level() {
+    let report = mynetdiag_diagnosis::fixture::original_session();
+    for (code, expected) in [
+        (
+            "en",
+            [
+                "! Flow-dependent loss (certain)",
+                "Where: router (internet side, NAT), internet provider",
+                "Not the cause: services (DNS)",
+                "Why do we think so?",
+                "Share of dead flows: 47%",
+                "Router or internet provider: cannot be told apart from here (cannot be determined from here)",
+                "macOS blocks this app's access to the local network",
+            ],
+        ),
+        (
+            "pl",
+            [
+                "! Straty zależne od przepływu (pewne)",
+                "Gdzie: router (strona internetu, NAT), dostawca internetu",
+                "To nie jest przyczyna: usługi (DNS)",
+                "Skąd to wiemy?",
+                "Udział martwych przepływów: 47%",
+                "nie do ustalenia z tego komputera",
+                "macOS blokuje tej aplikacji dostęp do sieci lokalnej",
+            ],
+        ),
+    ] {
+        let lines = render(&l10n(code), &report);
+        assert_translated(&lines, code);
+        let text = lines.join("\n");
+        for e in expected {
+            assert!(text.contains(e), "{code}: {e} missing:\n{text}");
+        }
+        // The main finding comes first in the diagnosis.
+        let at = lines
+            .iter()
+            .position(|l| l.trim() == l10n(code).format("cli-diag-title", None));
+        let first = &lines[at.expect("a diagnosis section") + 1];
+        assert!(first.contains("!"), "{code}: {first}");
+    }
+}
+
+#[test]
+fn json_output_is_the_report_plus_the_diagnosis() {
+    let report = mynetdiag_diagnosis::fixture::original_session();
+    let diagnosis = mynetdiag_diagnosis::diagnose(&report);
+    let json = serde_json::to_string(&JsonOutput {
+        report: &report,
+        diagnosis: &diagnosis,
+    })
+    .unwrap();
+    // ADR 013: the output still reads back as a report.
+    let back: ScanReport = serde_json::from_str(&json).unwrap();
+    assert_eq!(back.steps.len(), report.steps.len());
+    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        value["diagnosis"]["findings"][value["diagnosis"]["main"].as_u64().unwrap() as usize]["id"],
+        "flow_dependent_loss"
     );
 }

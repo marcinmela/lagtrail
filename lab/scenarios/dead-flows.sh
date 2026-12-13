@@ -19,6 +19,8 @@ A flow is the conntrack original 5-tuple seen at the ISP (after the router's NAT
 destination address, source and destination port, protocol. ICMP is not affected.
 Counters: dead_up and dead_down count the packets of dead flows in each direction (on isp),
 whether or not that direction is dropped.
+Reference: the sets dead4 and dead6 (table inet mnd_scen on isp) list every dead flow seen
+towards the internet as "daddr . protocol . sport . dport" (the diagnosis tests' reference).
 EOF
 }
 
@@ -39,7 +41,10 @@ scenario_apply() {
   # The mark is the flow's hash bucket, 1-100; 0 means "not hashed" (not TCP or UDP).
   local rules=""
   if ((percent > 0)); then
-    rules="meta mark 1-$percent ct direction original counter name dead_up $drop_up
+    # The sets are filled before the drop, so they list the dead flows in every direction mode.
+    rules="meta mark 1-$percent ct direction original meta nfproto ipv4 add @dead4 { ip daddr . meta l4proto . th sport . th dport }
+    meta mark 1-$percent ct direction original meta nfproto ipv6 add @dead6 { ip6 daddr . meta l4proto . th sport . th dport }
+    meta mark 1-$percent ct direction original counter name dead_up $drop_up
     meta mark 1-$percent ct direction reply counter name dead_down $drop_down"
   fi
   local tuple4="ct original ip saddr . ct original ip daddr . ct original proto-src . ct original proto-dst . ct original protocol"
@@ -48,6 +53,8 @@ scenario_apply() {
 table inet mnd_scen {
   counter dead_up { }
   counter dead_down { }
+  set dead4 { type ipv4_addr . inet_proto . inet_service . inet_service; flags dynamic; size 65536; }
+  set dead6 { type ipv6_addr . inet_proto . inet_service . inet_service; flags dynamic; size 65536; }
   chain forward {
     type filter hook forward priority filter; policy accept;
     meta mark set 0

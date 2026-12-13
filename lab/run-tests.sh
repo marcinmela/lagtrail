@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
-# Runs the fault lab's integration tests (crates/mynetdiag-lab/tests/scenarios.rs) on Linux, as
-# a user with passwordless sudo. Without arguments it fails unless every lab test ran and
-# passed, so a test that silently stops running is noticed. Arguments go to the test binary
-# (e.g. a test name filter); then the count is not checked.
+# Runs the fault lab's integration tests on Linux, as a user with passwordless sudo:
+# crates/mynetdiag-lab/tests/scenarios.rs (the scenarios themselves, S09) and
+# crates/mynetdiag-lab/tests/diagnosis.rs (the diagnosis engine on each scenario, S10). Without
+# arguments it fails unless every lab test of both files ran and passed, so a test that silently
+# stops running is noticed. Arguments go to the test binaries (e.g. a test name filter); then
+# the count is not checked.
 #
 # MYNETDIAG_LAB_KEEP=1 keeps the last test's lab for `sudo lab/lab.sh status`.
+# MYNETDIAG_LAB_DUMP=<dir> keeps each diagnosis test's report and findings as JSON.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 sudo -n lab/lab.sh preflight
-expected=$(grep -c '^#\[ignore = "needs the Linux fault lab' crates/mynetdiag-lab/tests/scenarios.rs)
+files=(crates/mynetdiag-lab/tests/scenarios.rs crates/mynetdiag-lab/tests/diagnosis.rs)
+expected=$(cat "${files[@]}" | grep -c '^#\[ignore = "needs the Linux fault lab')
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
-cargo test -p mynetdiag-lab --locked --test scenarios -- --ignored --test-threads=1 "$@" 2>&1 |
+cargo test -p mynetdiag-lab --locked --test scenarios --test diagnosis -- --ignored --test-threads=1 "$@" 2>&1 |
   tee "$log"
 
 if [[ $# -eq 0 ]]; then
-  passed=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log")
+  # One "test result" line per test binary.
+  passed=$(sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' "$log" | awk '{ n += $1 } END { print n + 0 }')
   if [[ $passed != "$expected" ]]; then
     echo "run-tests.sh: expected $expected lab tests to pass, ${passed:-none} did" >&2
     exit 1
