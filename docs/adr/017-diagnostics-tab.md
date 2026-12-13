@@ -163,8 +163,9 @@ The layout follows the mockup:
 - the suggested steps below.
 
 Notes that are not faults (rate-limited hop, silent hop, ICMP split into flows) get their own card
-under them. Path segments and the flow test sit side by side from a 1200 px wide window, as in the
-1280 px mockup, and stack below that.
+under them. Path segments and the flow test sit side by side from Mantine's `md` breakpoint (a
+window about 1000 px wide), so the default 1200 px window shows them as the mockup does. In a
+narrower window they stack.
 
 ## Consequences
 
