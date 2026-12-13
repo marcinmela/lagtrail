@@ -68,8 +68,9 @@ in the other sessions' code after the merge. So:
   flags. It takes its packet from the prober's budget, has a hard timeout, ignores datagrams with
   another id or question, and stops when cancelled. The server may carry a port (`192.0.2.53:5353`,
   `[2001:db8::53]:53`). A PTR query of an address asks its reverse name.
-- **`http`**: one HTTP/1.1 request with the phases of DESIGN §4.3 and §7 F5. The phases are DNS (the
-  system resolver, as a browser does), TCP connect, TLS handshake, first byte and body.
+- **`http_timing`**: one HTTP/1.1 request with the phases of DESIGN §4.3 and §7 F5. The phases
+  are DNS (the system resolver, as a browser does), TCP connect, TLS handshake, first byte and
+  body.
   - It uses `hyper`'s HTTP/1.1 client over our own TCP and TLS streams. A thin wrapper marks the
     first write of the request and the first read of the answer, so "first byte" is exact.
   - It is one request, without redirects: a `3xx` is shown with its `Location`. It sends
@@ -92,6 +93,11 @@ in the other sessions' code after the merge. So:
   - `webpki-roots`: a bundled root list would reject a corporate TLS proxy that the system and
     the browser accept, and the tool would then disagree with what the user sees.
 
+**Overlap with S15.** S15, in parallel, added `mynetdiag_probe::http`: a hand-written HTTP/1.1
+GET for the HTTP monitor, with Mozilla's roots (`webpki-roots`). S14's module is named
+`http_timing` so the two branches do not collide. Two HTTP clients with different trust stores
+should not both stay. Merging them, and choosing the trust store, is an open decision.
+
 **DNS protocols:** UDP and TCP now. DoT, DoH and DoQ are in PLAN.md's extended DNS work (S21,
 DESIGN §7 E2). The `protocol` field leaves room for them.
 
@@ -103,18 +109,25 @@ address, with a 5 s limit, and the tool prefers IPv4. ICMP echo over IPv6 is not
 (`ipv6NotSupported`) instead of measuring nothing. The address used is shown and copied next to
 the name.
 
-### 5. "Turn into a monitor" writes one row and nothing more
+### 5. "Turn into a monitor" writes one paused row in the monitors' format
 
 - `tools_save_monitor(request, intervalMs?)` inserts into the existing `monitor` table (migration
-  0001):
-  - `kind` follows DESIGN §10.1: `icmp`, `mtr`, `dns`, `tcp`, `http`, `public_ip`;
-  - `config` is the request's JSON, exactly what `tools_start` takes;
-  - `interval_ms` defaults to the kind's default interval (5 s, 30 s, 10 s, 10 s, 60 s, 1 h);
-  - `enabled = 1`.
+  0001). The row is written as S15's `MonitorConfig` reads it, so the scheduler can run it:
+  - `kind` and `config` use S15's tag and camelCase fields: `icmp`, `tcp`, `dns`, `http`, `mtr`,
+    `publicIp`.
+  - The tool's session settings become a monitor's cycle: one echo request per cycle, and one MTR
+    round over ICMP per cycle. A timeout is capped at the monitors' 30 s.
+  - `interval_ms` defaults to DESIGN §10.1 (5 s, 10 s, 10 s, 60 s, 30 s, 1 h).
+- A request that a monitor cannot repeat as it is gets refused with `tools-monitor-unsupported`
+  and the reason. These are DNS over TCP, a DNS server with a port or a host name, MTR over UDP or
+  TCP, and HEAD. It is not saved as something else.
+- The row is saved **paused** (`enabled = 0`). Turning a monitor on is where S15 checks the
+  monitors' packet budget (DESIGN §10.2), and this insert must not go around that check. Until
+  S16's Monitors tab exists, a paused monitor can be neither seen nor turned on.
 - The query lives in `commands/tools/monitor.rs` through `Store::connection()`, not in a new store
-  module. S15 owns the monitors' store API and would add the same module. S15 may move the query
-  and map these rows.
-- No migration: the S11 schema already has everything.
+  module. S15 owns the monitors' store API. Once both are merged, this should use S15's types and
+  `create_monitor`.
+- No migration.
 
 ### 6. UI
 
@@ -141,8 +154,8 @@ the name.
 - New dependencies of `mynetdiag-probe`: `hyper` (client, http1), `hyper-util`, `http`,
   `http-body-util`, `rustls` (ring), `tokio-rustls` and `rustls-platform-verifier`. The first four
   were already in the tree through Tauri.
-- Saved monitors do nothing until S15's scheduler reads the `monitor` table, and they cannot be
-  seen or deleted in the UI until S16's Monitors tab exists.
+- Saved monitors are paused. They cannot be seen, turned on or deleted until S16's Monitors tab
+  exists, and repeated clicks save duplicate rows.
 - Not in S14, though DESIGN §7 H lists them: speed test (S22), Wi-Fi scan (S20) and subnet
   calculator. Also left for later: a per-hop sparkline in MTR, a choice of IPv4 or IPv6 for a
   name, and DoT, DoH and DoQ.
@@ -150,9 +163,9 @@ the name.
 ## Verification
 
 - `mynetdiag-probe`: `dig` over UDP (stale datagram skipped, MX record text) and TCP against
-  loopback servers, refused and silent servers, and cancellation. `http` against loopback servers:
-  every phase timed, 301 with `Location`, body cut at the limit, timeout in the request phase,
-  cancel, refused connect, non-HTTP answer, and a server that does not speak TLS.
+  loopback servers, refused and silent servers, and cancellation. `http_timing` against loopback
+  servers: every phase timed, 301 with `Location`, body cut at the limit, timeout in the request
+  phase, cancel, refused connect, non-HTTP answer, and a server that does not speak TLS.
 - App (`commands/tools/tests.rs`), on a fake network in paused time with documentation addresses:
   - ping counts losses and keeps one probe per interval, and a stopped ping keeps its samples;
   - TCP reports refused connects;
@@ -162,7 +175,8 @@ the name.
     task and limits concurrent runs;
   - on the real engine against loopback: the TCP, DNS-over-TCP and HTTP tools end `completed`, and
     ping of an IPv6 address fails as `ipv6NotSupported`;
-  - monitor rows: `kind`, `config` round trip, default and custom interval.
+  - monitor rows: the mapping to S15's format, refusals, a paused row with the default and a
+    custom interval.
 - UI (`tabs/tools/tools.test.tsx`), on the fake backend:
   - ping: start, live results, stop, copy text and save as a monitor;
   - refused requests and resolution failures;
@@ -171,4 +185,6 @@ the name.
     "who is answering me";
   - Polish texts;
   - the in-flight refetch case above. The test fails without the fix.
-- A short live check of the ad-hoc signed bundle on macOS: copy and stop in the real web view.
+- **Not verified live.** The bundle builds, but the shared screen was taken by other sessions'
+  instances and the access request timed out. Still to check by hand in the app: copying in the
+  real web view, Stop on MTR and HTTP, and ping at a 200 ms interval with overlapping probes.
