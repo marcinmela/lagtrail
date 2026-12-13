@@ -17,6 +17,7 @@ use std::time::SystemTime;
 use serde::Serialize;
 
 pub mod counters;
+pub mod dhcp;
 pub mod dns;
 pub mod events;
 pub mod interfaces;

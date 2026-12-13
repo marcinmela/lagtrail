@@ -44,8 +44,8 @@ pub use result::{
 };
 pub use runner::ProbeRunner;
 pub use spec::{
-    DEFAULT_ECHO_PAYLOAD, DEFAULT_TIMEOUT, DnsRecordType, MAX_ECHO_PAYLOAD, MAX_TIMEOUT, ProbeKind,
-    ProbeSpec, Protocol, SpecError,
+    DEFAULT_ECHO_PAYLOAD, DEFAULT_TIMEOUT, DnsClass, DnsRecordType, MAX_ECHO_PAYLOAD, MAX_TIMEOUT,
+    ProbeKind, ProbeSpec, Protocol, SpecError,
 };
 pub use tokio_util::sync::CancellationToken;
 pub use watchdog::{Overdue, WatchGuard, Watchdog, WatchdogEvent};

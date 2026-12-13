@@ -1,3 +1,18 @@
-//! Test suites, scheduler, API for the UI and CLI. Implemented from S08.
+//! MyNetDiag core (DESIGN §5.2): what the CLI and the app share above the probes and the
+//! platform adapters.
 //!
-//! Crate created in S01 as an empty skeleton (docs/PLAN.md, section 3).
+//! - [`fingerprint`] (S08): the network fingerprint (DESIGN §9.1): gateway and its MAC, DHCP
+//!   and DNS servers, VPN and proxy, the public address and its AS (Team Cymru), the first
+//!   public hop.
+//! - [`suite`] (S08): declarative test suites and the "Quick scan" suite.
+//! - [`scan`] (S08): running a suite, and invalidating the run when the network changes.
+//!
+//! Results are measurements and statuses (enums and numbers); findings and evidence levels are
+//! the diagnosis engine's job (S10). The scheduler arrives in S15.
+
+pub mod fingerprint;
+pub mod scan;
+pub mod suite;
+
+#[cfg(test)]
+mod testnet;

@@ -21,7 +21,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::interfaces::{self, InterfaceKind};
 
@@ -35,7 +35,7 @@ pub const DEBOUNCE_QUIET: Duration = Duration::from_millis(400);
 pub const DEBOUNCE_MAX: Duration = Duration::from_secs(3);
 
 /// An interface named with its kind.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct InterfaceRef {
     pub name: String,
     pub kind: InterfaceKind,
@@ -121,7 +121,7 @@ impl NetworkState {
 }
 
 /// One change of the connection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "change")]
 pub enum Change {
     /// The default route moved to another interface, appeared or disappeared.

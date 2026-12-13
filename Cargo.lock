@@ -2050,6 +2050,13 @@ dependencies = [
 [[package]]
 name = "mynetdiag-core"
 version = "0.1.0"
+dependencies = [
+ "mynetdiag-platform",
+ "mynetdiag-probe",
+ "serde",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "mynetdiag-diagnosis"

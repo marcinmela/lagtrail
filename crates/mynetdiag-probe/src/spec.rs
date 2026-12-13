@@ -52,7 +52,28 @@ pub enum ProbeKind {
         port: u16,
         name: String,
         record_type: DnsRecordType,
+        /// Query class; `IN` unless set (S08 asks `whoami.cloudflare` in class `CH`).
+        #[serde(default, skip_serializing_if = "DnsClass::is_internet")]
+        class: DnsClass,
     },
+}
+
+/// DNS query classes the probe can ask in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DnsClass {
+    /// Internet, the class of every ordinary query.
+    #[default]
+    In,
+    /// Chaos: server-specific information such as `whoami.cloudflare` (the address the
+    /// server sees, ADR 013).
+    Ch,
+}
+
+impl DnsClass {
+    pub fn is_internet(&self) -> bool {
+        *self == DnsClass::In
+    }
 }
 
 /// DNS record types the probe can ask for.
@@ -135,9 +156,18 @@ impl ProbeSpec {
                 port: 53,
                 name: name.into(),
                 record_type,
+                class: DnsClass::In,
             },
             server,
         )
+    }
+
+    /// Sets the query class of a DNS probe; other probes are left as they are.
+    pub fn with_dns_class(mut self, dns_class: DnsClass) -> Self {
+        if let ProbeKind::Dns { class, .. } = &mut self.kind {
+            *class = dns_class;
+        }
+        self
     }
 
     pub fn with_source_port(mut self, port: u16) -> Self {
@@ -285,5 +315,14 @@ mod tests {
         assert!(json.contains(r#""protocol":"dns""#), "{json}");
         assert!(json.contains(r#""record_type":"TXT""#), "{json}");
         assert_eq!(serde_json::from_str::<ProbeSpec>(&json).unwrap(), spec);
+        // The default class is not written, so older JSON still reads.
+        assert!(!json.contains("class"), "{json}");
+        let chaos = spec.with_dns_class(DnsClass::Ch);
+        let json = serde_json::to_string(&chaos).unwrap();
+        assert!(json.contains(r#""class":"CH""#), "{json}");
+        assert_eq!(serde_json::from_str::<ProbeSpec>(&json).unwrap(), chaos);
+        // Not a DNS probe: unchanged.
+        let tcp = ProbeSpec::tcp_connect(TARGET, 443);
+        assert_eq!(tcp.clone().with_dns_class(DnsClass::Ch), tcp);
     }
 }
