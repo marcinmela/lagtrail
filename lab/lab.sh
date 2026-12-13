@@ -164,8 +164,10 @@ cmd_up() {
   for n in "${ALL_NS[@]}"; do
     ip netns add "$n"
     ip netns exec "$n" ip link set lo up
-    # No duplicate address detection: IPv6 works as soon as the links are up.
-    ip netns exec "$n" sysctl -q -w net.ipv6.conf.all.accept_dad=0 net.ipv6.conf.default.accept_dad=0 >/dev/null
+    # IPv6 on (a new namespace may inherit it off), without duplicate address detection, so
+    # it works as soon as the links are up.
+    ip netns exec "$n" sysctl -q -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 \
+      net.ipv6.conf.all.accept_dad=0 net.ipv6.conf.default.accept_dad=0 >/dev/null
   done
 
   veth host eth0 router lan0
@@ -408,12 +410,25 @@ cmd_preflight() {
   ip netns exec "$scratch" nft -f - <<'EOF' || die "nftables lacks a feature the scenarios use"
   table inet mnd_preflight {
     set s4 { type ipv4_addr; }
+    set s6 { type ipv6_addr; }
+    counter c { }
     chain forward {
       type filter hook forward priority filter; policy accept;
       meta nfproto ipv4 meta l4proto { tcp, udp } meta mark set jhash ct original ip saddr . ct original ip daddr . ct original proto-src . ct original proto-dst . ct original protocol mod 100 seed 0x1 offset 1
-      meta mark 1-50 ct direction reply drop
-      icmp type time-exceeded limit rate over 1/second burst 2 packets drop
+      meta nfproto ipv6 meta l4proto { tcp, udp } meta mark set jhash ct original ip6 saddr . ct original ip6 daddr . ct original proto-src . ct original proto-dst . ct original protocol mod 100 seed 0x1 offset 1
+      meta mark 1-50 ct direction reply counter name c drop
+      ip saddr @s4 accept
+      ip6 saddr @s6 accept
+      meta l4proto { udp, tcp } th dport 53 accept
       meta l4proto tcp reject with tcp reset
+    }
+    chain output {
+      type filter hook output priority filter; policy accept;
+      icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert } accept
+      icmp type { echo-reply, destination-unreachable, time-exceeded } limit rate over 1/second burst 2 packets drop
+      icmpv6 type { echo-reply, destination-unreachable, time-exceeded, packet-too-big } limit rate over 1/second burst 2 packets drop
+      icmp type destination-unreachable icmp code frag-needed drop
+      meta l4proto { icmp, ipv6-icmp } drop
     }
   }
   table ip mnd_preflight_nat {
