@@ -106,12 +106,16 @@ pub struct ScanOptions {
     /// Run the macOS Local Network check while reading the fingerprint (1–4 s, a few LAN
     /// packets). Without it, gateway probes run even where the permission blocks them.
     pub local_network_check: bool,
+    /// Look up the public address and its AS (Cloudflare `whoami`, Team Cymru). Off: nothing
+    /// is sent to those services and both are reported as `disabled` (DESIGN §15).
+    pub public_lookup: bool,
 }
 
 impl Default for ScanOptions {
     fn default() -> Self {
         ScanOptions {
             local_network_check: true,
+            public_lookup: true,
         }
     }
 }
@@ -481,11 +485,19 @@ async fn body<R: ProbeRunner, E: ScanEnv>(
     };
     let remaining = fingerprint_deadline.saturating_duration_since(Instant::now());
     let lookup_cancel = cancel.child_token();
-    let public = tokio::select! {
-        public = fingerprint::lookup_public(runner, &lookup_cancel) => public,
-        () = tokio::time::sleep(remaining) => {
-            lookup_cancel.cancel();
-            Default::default()
+    let public = if !options.public_lookup {
+        fingerprint::PublicFingerprint {
+            address: fingerprint::Lookup::Disabled,
+            origin: fingerprint::Lookup::Disabled,
+            first_public_hop: None,
+        }
+    } else {
+        tokio::select! {
+            public = fingerprint::lookup_public(runner, &lookup_cancel) => public,
+            () = tokio::time::sleep(remaining) => {
+                lookup_cancel.cancel();
+                Default::default()
+            }
         }
     };
     report.fingerprint = Some(Fingerprint {

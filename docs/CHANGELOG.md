@@ -18,7 +18,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
     local fingerprint at the end invalidates it too. An invalidated run keeps no measurements.
     The dead-flow path and the loss direction run only when the flow test found dead flows. D6
     comes from the sweeps already run.
-- `mynetdiag scan [--json] [--no-lan-check]` replaces the "unknown command" placeholder.
+- `mynetdiag scan [--json] [--no-lan-check] [--no-public-lookup]` replaces the "unknown command"
+  placeholder. `--no-public-lookup` sends nothing to Cloudflare's `whoami` or to Team Cymru.
   - Readable text in English and Polish: every probe status, verdict and reason has a message
     in `cli.ftl`.
   - Exit status 0, 1 (time limit), 3 (network changed) or 130 (Ctrl+C).

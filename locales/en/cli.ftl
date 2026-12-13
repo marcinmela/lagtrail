@@ -15,8 +15,9 @@ cli-usage =
     Options for "scan":
       --json           Print JSON instead of text.
       --no-lan-check   Skip the macOS Local Network permission check.
+      --no-public-lookup   Do not ask Cloudflare and Team Cymru for the public address and its network operator.
 
-    The scan asks Cloudflare (1.1.1.1) for the public address and Team Cymru (via DNS) for its network operator.
+    The scan asks Cloudflare (1.1.1.1) for the public address and Team Cymru (via DNS) for its network operator, unless --no-public-lookup is given.
     If the network changes during the scan, the results are discarded (exit status 3).
     Exit status: 0 done, 1 time limit reached, 3 network changed, 4 network state unreadable, 130 interrupted.
 cli-error-unknown-command = Unknown command: { $command }
@@ -145,6 +146,7 @@ cli-scan-as-unnamed = Network operator: AS{ $asn } (prefix { $prefix }, country 
 cli-scan-as-unknown = Network operator: unknown ({ $reason })
 cli-scan-lookup-not-found = the service gave no usable answer
 cli-scan-lookup-skipped = not looked up
+cli-scan-lookup-disabled = turned off with --no-public-lookup
 cli-scan-first-hop = First public hop: { $address }
 cli-scan-first-hop-none = First public hop: not found
 

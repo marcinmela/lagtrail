@@ -198,6 +198,9 @@ pub enum Lookup<T> {
     },
     /// Not attempted (an earlier lookup failed, or the run was cancelled).
     Skipped,
+    /// Turned off by the user (`mynetdiag scan --no-public-lookup`): nothing was sent to the
+    /// lookup services (DESIGN §15).
+    Disabled,
 }
 
 impl<T> Lookup<T> {

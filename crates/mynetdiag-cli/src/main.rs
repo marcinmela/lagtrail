@@ -52,6 +52,7 @@ fn parse(args: &[String]) -> Result<Command, UsageError> {
                 match arg.as_str() {
                     "--json" => parsed.json = true,
                     "--no-lan-check" => parsed.lan_check = false,
+                    "--no-public-lookup" => parsed.public_lookup = false,
                     other => return Err(UsageError::UnknownOption(other.to_owned())),
                 }
             }
@@ -139,10 +140,16 @@ mod tests {
             Ok(Command::Scan(scan::Args::default()))
         );
         assert_eq!(
-            parse(&args(&["scan", "--json", "--no-lan-check"])),
+            parse(&args(&[
+                "scan",
+                "--json",
+                "--no-lan-check",
+                "--no-public-lookup"
+            ])),
             Ok(Command::Scan(scan::Args {
                 json: true,
-                lan_check: false
+                lan_check: false,
+                public_lookup: false
             }))
         );
         assert_eq!(
@@ -167,6 +174,7 @@ mod tests {
             let usage = l10n.format("cli-usage", None);
             assert!(usage.contains("local"), "{code}: {usage}");
             assert!(usage.contains("scan"), "{code}: {usage}");
+            assert!(usage.contains("--no-public-lookup"), "{code}: {usage}");
             assert!(usage.contains("--json"), "{code}");
         }
     }

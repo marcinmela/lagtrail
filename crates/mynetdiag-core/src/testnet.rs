@@ -58,6 +58,8 @@ pub struct FakeNet {
     /// Ports seen per protocol.
     seen: Arc<Mutex<HashMap<&'static str, u32>>>,
     pub sent: Arc<AtomicU64>,
+    /// Every DNS name asked, in order.
+    pub asked: Arc<Mutex<Vec<String>>>,
     /// Answers that "arrived at the interface" (for the fake receive counter).
     pub received: Arc<AtomicU64>,
 }
@@ -69,6 +71,7 @@ impl FakeNet {
             flows: Arc::default(),
             seen: Arc::default(),
             sent: Arc::default(),
+            asked: Arc::default(),
             received: Arc::default(),
         }
     }
@@ -225,6 +228,9 @@ impl ProbeRunner for FakeNet {
                 return result(&spec, ProbeStatus::Skipped(SkipReason::Cancelled));
             }
             net.sent.fetch_add(1, Ordering::Relaxed);
+            if let ProbeKind::Dns { name, .. } = &spec.kind {
+                net.asked.lock().unwrap().push(name.clone());
+            }
             let (status, reply, icmp, rtt) = net.answer(&spec);
             let wait = rtt.unwrap_or(spec.hard_limit()) + net.model.extra_delay;
             tokio::select! {

@@ -15,8 +15,9 @@ cli-usage =
     Opcje polecenia „scan”:
       --json           Wypisz JSON zamiast tekstu.
       --no-lan-check   Pomiń sprawdzanie uprawnienia „Sieć lokalna” w macOS.
+      --no-public-lookup   Nie pytaj Cloudflare i Team Cymru o adres publiczny i jego operatora sieci.
 
-    Skan pyta Cloudflare (1.1.1.1) o adres publiczny, a Team Cymru (przez DNS) o jego operatora sieci.
+    Skan pyta Cloudflare (1.1.1.1) o adres publiczny, a Team Cymru (przez DNS) o jego operatora sieci, chyba że podano --no-public-lookup.
     Jeśli sieć zmieni się w trakcie skanu, wyniki są odrzucane (kod wyjścia 3).
     Kod wyjścia: 0 gotowe, 1 przekroczony limit czasu, 3 zmiana sieci, 4 nie udało się odczytać sieci, 130 przerwano.
 cli-error-unknown-command = Nieznane polecenie: { $command }
@@ -145,6 +146,7 @@ cli-scan-as-unnamed = Operator sieci: AS{ $asn } (prefiks { $prefix }, kraj { $c
 cli-scan-as-unknown = Operator sieci: nieznany ({ $reason })
 cli-scan-lookup-not-found = usługa nie dała użytecznej odpowiedzi
 cli-scan-lookup-skipped = nie sprawdzano
+cli-scan-lookup-disabled = wyłączone opcją --no-public-lookup
 cli-scan-first-hop = Pierwszy publiczny węzeł: { $address }
 cli-scan-first-hop-none = Pierwszy publiczny węzeł: nie znaleziono
 

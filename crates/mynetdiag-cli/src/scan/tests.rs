@@ -363,6 +363,23 @@ fn exit_statuses() {
     assert_eq!(exit_status(&ScanOutcome::TimeLimit), 1);
     assert_eq!(exit_status(&ScanOutcome::Cancelled), 130);
     assert_eq!(exit_status(&ScanOutcome::NoFingerprint), 4);
+
+    // Lookups turned off: both lines say so, in both languages.
+    let mut r = report();
+    r.fingerprint.as_mut().unwrap().public.address = Lookup::Disabled;
+    r.fingerprint.as_mut().unwrap().public.origin = Lookup::Disabled;
+    for code in ["en", "pl"] {
+        assert_translated(&render(&l10n(code), &r), code);
+    }
+    let en = render(&l10n("en"), &r).join("\n");
+    assert!(
+        en.contains("Public address: unknown (turned off with --no-public-lookup)"),
+        "{en}"
+    );
+    assert!(
+        en.contains("Network operator: unknown (turned off with --no-public-lookup)"),
+        "{en}"
+    );
     let mut r = report();
     r.outcome = ScanOutcome::NoFingerprint;
     r.fingerprint = None;

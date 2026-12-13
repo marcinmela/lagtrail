@@ -59,9 +59,18 @@ the computer its own address.
   through a resolver, which returns the resolver's address plus a client subnet, not ours. HTTP
   "what is my IP" services and RIPEstat, which need an HTTP probe (S21) and another party.
 
-**Disclosure (DESIGN §15).** The Cymru query necessarily contains the public address. The usage
-text of `mynetdiag scan` names both services. A switch to turn them off belongs to Settings
-(S15/S16), not to S08.
+**Disclosure and opting out (DESIGN §15).** The Cymru query necessarily contains the public
+address. The usage text of `mynetdiag scan` names both services. The lookups are on by default,
+and `--no-public-lookup` turns them off (the maintainer's decision on PR 15). With it, nothing is
+sent to Cloudflare's `whoami` or to Team Cymru, and the address and the AS are reported as
+`disabled`, a status of their own, not "unknown" or a failure. The first public hop still comes
+from the traceroute, which is the scan's own measurement. The app's Settings switch follows in
+S15/S16.
+
+**No fallback for the public address.** On a network that intercepts DNS on port 53,
+`whoami.cloudflare` fails, and the public address and the AS are reported as unknown. A fallback
+would need a second party or an HTTP service. It is deferred to S21 (extended DNS and network
+tests), as the maintainer decided on PR 15.
 
 **Not in S08:** SSID and BSSID. The CLI cannot hold Location (ADR 005); the app adds them (S20).
 No public IPv6 address is looked up.
@@ -167,7 +176,7 @@ message id would be printed.
 
 ### 7. The command
 
-`mynetdiag scan [--json] [--no-lan-check]`.
+`mynetdiag scan [--json] [--no-lan-check] [--no-public-lookup]`.
 
 - **Output.** Progress goes to standard error, one line per stage. The report goes to standard
   output.
@@ -246,7 +255,8 @@ Unit tests on the fake network (paused clock, no packets):
 - **S15:**
   - recognizes networks by their fingerprint (a stable network id is not defined yet);
   - pauses monitors on the same path changes;
-  - adds the Settings switch for the external lookups (§2).
+  - adds the Settings switch for the external lookups (§2; the CLI has `--no-public-lookup`).
 - **S20:** SSID and BSSID in the fingerprint.
 - **S23, S24:** the DHCP server on Windows and Linux.
-- `DnsClass` and the TXT strings are available to S21 (extended DNS tests).
+- `DnsClass` and the TXT strings are available to S21 (extended DNS tests), which also decides
+  on a fallback for the public address (§2).

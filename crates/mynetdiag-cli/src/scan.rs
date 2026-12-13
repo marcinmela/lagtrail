@@ -41,6 +41,8 @@ pub struct Args {
     pub json: bool,
     /// Run the macOS Local Network check (`--no-lan-check` turns it off).
     pub lan_check: bool,
+    /// Look up the public address and its AS (`--no-public-lookup` turns it off).
+    pub public_lookup: bool,
 }
 
 impl Default for Args {
@@ -48,6 +50,7 @@ impl Default for Args {
         Args {
             json: false,
             lan_check: true,
+            public_lookup: true,
         }
     }
 }
@@ -141,6 +144,7 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
     let suite = suite::quick_scan();
     let options = ScanOptions {
         local_network_check: args.lan_check,
+        public_lookup: args.public_lookup,
     };
     let quiet = args.json;
     let mut report = runtime.block_on(async {
@@ -416,6 +420,7 @@ fn lookup_failure<T>(l10n: &Localizer, lookup: &Lookup<T>) -> String {
         Lookup::NotFound => msg(l10n, "cli-scan-lookup-not-found", &[]),
         Lookup::Failed { status: st } => status(l10n, *st),
         Lookup::Skipped => msg(l10n, "cli-scan-lookup-skipped", &[]),
+        Lookup::Disabled => msg(l10n, "cli-scan-lookup-disabled", &[]),
     }
 }
 
@@ -493,8 +498,8 @@ fn render_fingerprint(l10n: &Localizer, f: &Fingerprint, out: &mut Vec<String>) 
             &[("reason", lookup_failure(l10n, other))],
         ),
     }));
-    // Without an address there is no origin to show.
-    if matches!(public.address, Lookup::Found { .. }) {
+    // Without an address there is no origin to show, unless the lookups were turned off.
+    if matches!(public.address, Lookup::Found { .. } | Lookup::Disabled) {
         out.push(line(match &public.origin {
             Lookup::Found { value } => {
                 let mut args = vec![

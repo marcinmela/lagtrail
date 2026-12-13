@@ -439,6 +439,43 @@ async fn the_time_limits_keep_what_was_measured() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn public_lookups_can_be_turned_off() {
+    let (net, env) = healthy();
+    let (_tx, rx) = mpsc::unbounded_channel();
+    let options = ScanOptions {
+        public_lookup: false,
+        ..ScanOptions::default()
+    };
+    let report = run(
+        &net,
+        &env,
+        &quick_scan(),
+        options,
+        rx,
+        &CancellationToken::new(),
+        |_| {},
+    )
+    .await;
+    assert_eq!(report.outcome, ScanOutcome::Completed);
+    let public = &report.fingerprint.as_ref().unwrap().public;
+    assert_eq!(
+        (&public.address, &public.origin),
+        (&Lookup::Disabled, &Lookup::Disabled)
+    );
+    // Nothing went to Cloudflare's whoami or to Team Cymru; the scan's own DNS probes did run.
+    let asked = net.asked.lock().unwrap();
+    assert!(!asked.is_empty());
+    assert!(
+        asked
+            .iter()
+            .all(|n| !n.contains("whoami") && !n.contains("cymru")),
+        "{asked:?}"
+    );
+    // The first public hop comes from the traceroute, not from a lookup service.
+    assert_eq!(public.first_public_hop, Some(testnet::FIRST_PUBLIC));
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_unreadable_network_state_is_not_a_completed_scan() {
     let net = FakeNet::new(Model {
         local_unreadable: true,
