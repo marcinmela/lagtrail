@@ -215,6 +215,13 @@ message id would be printed.
 - **Dead flows:** none, so the dead-flow path and the loss direction were `skipped(no_dead_flows)`
   on the real connection.
 
+**A network change during a real scan** (the second acceptance criterion; the maintainer,
+2026-12-13). With the cable as the default route and Wi-Fi connected, the maintainer unplugged
+the cable during stage 1 of `mynetdiag scan`. The scan stopped there and showed no measurements.
+Its last line was "The scan was stopped because the network changed. The connection moved from
+en… (Ethernet) to en… (Wi-Fi). …", and the exit status was 3. This exercised the whole path: the
+watcher, the bridge thread and the run.
+
 Unit tests on the fake network (paused clock, no packets):
 
 - a healthy network;
@@ -233,10 +240,6 @@ Unit tests on the fake network (paused clock, no packets):
 
 ## Not verified
 
-- **A network change during a real scan** (the second acceptance criterion) needs the
-  maintainer: unplug the cable or switch Wi-Fi in the middle of `mynetdiag scan`. Expected:
-  "The scan was stopped because the network changed. …" and exit status 3. The unit tests and
-  S06's watcher test (ADR 010) cover the parts.
 - Windows and Linux ran only the unit tests; nobody has run the command there. DHCP is
   `unsupported` there.
 - The dead-flow path and the loss direction inside the scan ran only on the fake network. Their

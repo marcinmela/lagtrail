@@ -30,6 +30,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   deserialize, so scan reports can be read back.
 - Found in the real run: a gateway that is also the DNS server answers even when macOS blocks
   the Local Network permission (the DNS exemption of ADR 005 covers ICMP), so it is probed.
+- Acceptance on the maintainer's Mac: unplugging the cable during a scan stopped it with the
+  "network changed" message and exit status 3.
 - Unit tests run whole Quick scans on a fake network on paused time. They cover invalidation by
   a change and by the final check, time limits, Ctrl+C, a blocked LAN and dead flows.
 
