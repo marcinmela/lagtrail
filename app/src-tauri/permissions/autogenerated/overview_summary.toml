@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-overview-summary"
+description = "Enables the overview_summary command without any pre-configured scope."
+commands.allow = ["overview_summary"]
+
+[[permission]]
+identifier = "deny-overview-summary"
+description = "Denies the overview_summary command without any pre-configured scope."
+commands.deny = ["overview_summary"]

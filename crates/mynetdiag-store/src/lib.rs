@@ -2,6 +2,7 @@
 //!
 //! - [`migrations`]: the schema as numbered SQL files, applied in order at [`Store::open`].
 //! - [`runs`]: diagnostic runs, their results and findings.
+//! - [`networks`]: networks the user has named (S12).
 //!
 //! The store knows rows, not the core's types: JSON columns arrive as text, already serialized
 //! by the caller. That keeps the dependency pointing from `mynetdiag-core` (the scheduler, S15)
@@ -15,11 +16,13 @@ use std::time::Duration;
 use rusqlite::Connection;
 
 pub mod migrations;
+pub mod networks;
 pub mod runs;
 
 #[cfg(test)]
 mod tests;
 
+pub use networks::{NetworkId, NetworkRow, RunFingerprint};
 pub use runs::{
     FindingRow, FinishedRun, NewRun, ResultRow, RunId, RunState, RunSummary, StoredRun,
 };

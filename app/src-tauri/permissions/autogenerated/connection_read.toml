@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connection-read"
+description = "Enables the connection_read command without any pre-configured scope."
+commands.allow = ["connection_read"]
+
+[[permission]]
+identifier = "deny-connection-read"
+description = "Denies the connection_read command without any pre-configured scope."
+commands.deny = ["connection_read"]
