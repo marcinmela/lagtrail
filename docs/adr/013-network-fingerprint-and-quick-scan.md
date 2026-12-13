@@ -244,9 +244,6 @@ Unit tests on the fake network (paused clock, no packets):
   `unsupported` there.
 - The dead-flow path and the loss direction inside the scan ran only on the fake network. Their
   real-world checks are S07's and S10's lab work.
-- The private and shared address ranges in `is_public` are tested only with the repository's
-  synthetic LAN placeholders (`10.44.0.1`, `192.168.50.1`). Other boundary values (172.16/12,
-  100.64/10, 169.254/16, fc00::/7) trip the privacy guard's patterns and would need allowlisting.
 
 ## Consequences
 

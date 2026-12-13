@@ -265,17 +265,34 @@ fn cymru_answers_are_parsed() {
 
 #[test]
 fn public_and_private_addresses() {
-    // Only documentation ranges and the repository's synthetic LAN placeholders appear here
-    // (ADR 007); the other private ranges are the standard library's checks.
+    // Documentation ranges, the repository's synthetic LAN placeholders and the synthetic range
+    // boundaries listed in `.privacy-allowlist` (ADR 007, ADR 013).
     for private in [
         "10.44.0.1",
         "192.168.50.1",
+        "172.16.0.1",
+        "172.31.255.254",
+        "100.64.0.1",
+        "100.127.255.254",
+        "169.254.1.1",
+        "fc00::1",
+        "fdff::1",
         "127.0.0.1",
         "0.0.0.0",
         "::1",
         "::",
     ] {
         assert!(!is_public(ip(private)), "{private}");
+    }
+    // Just outside the private, shared (CGNAT) and link-local ranges.
+    for outside in [
+        "172.15.255.254",
+        "172.32.0.1",
+        "100.63.255.254",
+        "100.128.0.1",
+        "169.255.0.1",
+    ] {
+        assert!(is_public(ip(outside)), "{outside}");
     }
     let link_local = std::net::Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0xdb8, 1);
     assert!(!is_public(IpAddr::V6(link_local)));
