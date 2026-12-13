@@ -30,7 +30,7 @@ use mynetdiag_core::scan::{
     Multipath, ScanOutcome, ScanReport, Series, SeriesSummary, SkipReason, StepReport, StepResult,
     StepStatus,
 };
-use mynetdiag_core::suite::{Probe, QuickScanTargets, StepKind, Target, quick_scan_with};
+use mynetdiag_core::suite::{Probe, QuickScanTargets, StepKind, Target, quick_scan_for};
 use mynetdiag_platform::local::events::InterfaceRef;
 use mynetdiag_platform::local::interfaces::InterfaceKind;
 use mynetdiag_platform::permissions::PermissionState;
@@ -235,7 +235,8 @@ pub fn original_session() -> ScanReport {
     let targets = targets();
     let primary = targets.primary;
     let second = targets.others[0];
-    let suite = quick_scan_with(&targets);
+    // The session ran on macOS, so the ICMP flow group is there on every platform.
+    let suite = quick_scan_for(&targets, true);
     let gateway = v4(192, 168, 50, 1);
     let dns_servers = [v4(192, 0, 2, 1), v4(192, 0, 2, 2)];
     let dns = Probe::Dns {

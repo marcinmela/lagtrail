@@ -289,6 +289,14 @@ impl QuickScanTargets {
 
 /// The Quick scan against `targets` (see [`quick_scan`]).
 pub fn quick_scan_with(targets: &QuickScanTargets) -> Suite {
+    // Windows cannot set the ICMP echo identifier (ADR 009), so ICMP "flows" there are not
+    // distinct flows (ADR 011).
+    quick_scan_for(targets, !cfg!(windows))
+}
+
+/// The Quick scan against `targets`, with or without the ICMP flow group whatever the platform.
+/// The diagnosis fixture (ADR 014) uses it to describe a macOS session on every platform.
+pub fn quick_scan_for(targets: &QuickScanTargets, icmp_flows: bool) -> Suite {
     let primary = targets.primary;
     let [second, third] = targets.others;
     let dns = || Probe::Dns {
@@ -306,9 +314,7 @@ pub fn quick_scan_with(targets: &QuickScanTargets) -> Suite {
             targets: vec![primary],
         },
     ];
-    // Windows cannot set the ICMP echo identifier (ADR 009), so ICMP "flows" there are not
-    // distinct flows (ADR 011).
-    if !cfg!(windows) {
+    if icmp_flows {
         groups.push(FlowGroupDecl {
             probe: Probe::IcmpEcho,
             targets: icmp_targets,
