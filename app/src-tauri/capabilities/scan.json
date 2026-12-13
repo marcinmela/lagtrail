@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "scan",
+  "description": "Commands of src/commands/scan.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-scan-start",
+    "allow-scan-cancel",
+    "allow-scan-status",
+    "allow-scan-runs",
+    "allow-scan-run"
+  ]
+}

@@ -35,3 +35,18 @@ settings-translations-issue-folder-name = The folder name is not a language code
 settings-translations-issue-manifest = language.toml cannot be read; the pack is used without it.
 settings-translations-issue-unreadable = The file cannot be read and is skipped.
 settings-translations-issue-empty = The folder has no .ftl files and is skipped.
+
+## Permission status (DESIGN §6, ADR 015)
+
+settings-permissions = Permission status
+settings-permissions-help = What the operating system lets { -app-name } do. A test stopped by a missing permission is reported as blocked, not as a network fault.
+settings-permissions-local-network = Local network access
+settings-permissions-location = Location (Wi-Fi network name)
+settings-permissions-icmp = Ping without administrator rights
+settings-permissions-not-checked = Not checked yet. The check sends a few packets to your local network.
+# $time – date and time of the check
+settings-permissions-checked = Checked { $time }
+# $time – date and time of the scan
+settings-permissions-checked-scan = Checked during the scan of { $time }
+settings-permissions-check = Check now
+settings-permissions-refresh = Refresh

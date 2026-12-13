@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "permissions",
+  "description": "Commands of src/commands/permissions.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-permissions-status",
+    "allow-permissions-check-local-network",
+    "allow-permissions-request-location",
+    "allow-permissions-open-settings"
+  ]
+}

@@ -19,3 +19,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [012](012-fault-lab.md)                          | Fault lab                                                  | S09     |
 | [013](013-network-fingerprint-and-quick-scan.md) | Network fingerprint, declarative suites and the Quick scan | S08     |
 | [014](014-diagnostic-engine.md)                  | Diagnostic engine v1                                       | S10     |
+| [015](015-ui-bridge-and-app-shell.md)            | Core ↔ UI bridge and application shell                     | S11     |

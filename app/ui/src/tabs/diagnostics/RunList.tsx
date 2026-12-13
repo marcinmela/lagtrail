@@ -1,0 +1,66 @@
+import { Alert, Badge, Loader, Paper, Table, Text, Title } from '@mantine/core';
+import { errorText, type RunListItem } from '../../api';
+import { useFormatDateTime, useT } from '../../i18n';
+import { useRuns } from '../../state/queries';
+import { formatDuration, outcomeText } from './format';
+
+function MainFindingCell({ run }: { run: RunListItem }) {
+  const t = useT();
+  const finding = run.mainFinding;
+  if (!finding?.titleId) return <Text size="sm">—</Text>;
+  return (
+    <Text size="sm" component="span">
+      {/* Message ids come from Rust (mynetdiag_diagnosis::messages), as literals there. */}
+      {t(finding.titleId)}{' '}
+      {finding.levelId && (
+        <Badge size="sm" variant="light" color="gray">
+          {t(finding.levelId)}
+        </Badge>
+      )}
+    </Text>
+  );
+}
+
+/** Stored runs, newest first: read from the database, so they survive a restart. */
+export function RunList() {
+  const t = useT();
+  const formatDateTime = useFormatDateTime();
+  const runs = useRuns();
+
+  return (
+    <Paper withBorder p="md">
+      <Title order={3} size="h4" mb="sm">
+        {t('diagnostics-runs-title')}
+      </Title>
+      {runs.isPending && <Loader size="sm" />}
+      {runs.isError && <Alert color="red">{errorText(t, runs.error)}</Alert>}
+      {runs.data?.length === 0 && <Text size="sm">{t('diagnostics-runs-empty')}</Text>}
+      {runs.data && runs.data.length > 0 && (
+        <Table striped aria-label={t('diagnostics-runs-title')}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t('diagnostics-runs-started')}</Table.Th>
+              <Table.Th>{t('diagnostics-runs-duration')}</Table.Th>
+              <Table.Th>{t('diagnostics-runs-outcome')}</Table.Th>
+              <Table.Th>{t('diagnostics-runs-main-finding')}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {runs.data.map((run) => (
+              <Table.Tr key={run.id}>
+                <Table.Td>{formatDateTime(run.started)}</Table.Td>
+                <Table.Td>
+                  {run.durationMs === null ? '—' : formatDuration(t, run.durationMs)}
+                </Table.Td>
+                <Table.Td>{outcomeText(t, run.outcome)}</Table.Td>
+                <Table.Td>
+                  <MainFindingCell run={run} />
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+    </Paper>
+  );
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-permissions-open-settings"
+description = "Enables the permissions_open_settings command without any pre-configured scope."
+commands.allow = ["permissions_open_settings"]
+
+[[permission]]
+identifier = "deny-permissions-open-settings"
+description = "Denies the permissions_open_settings command without any pre-configured scope."
+commands.deny = ["permissions_open_settings"]

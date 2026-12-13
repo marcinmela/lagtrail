@@ -1,0 +1,27 @@
+import type { useT } from '../i18n';
+import type { CommandError } from './types';
+
+function isCommandError(error: unknown): error is CommandError {
+  return typeof error === 'object' && error !== null && 'code' in error;
+}
+
+/** A translated text for a failed command (`commands::CommandError` codes). */
+export function errorText(t: ReturnType<typeof useT>, error: unknown): string {
+  const code = isCommandError(error) ? error.code : null;
+  switch (code) {
+    case 'scan-already-running':
+      return t('shell-error-scan-already-running');
+    case 'storage-failed':
+      return t('shell-error-storage-failed');
+    case 'engine-stopped':
+      return t('shell-error-engine-stopped');
+    case 'not-supported':
+      return t('shell-error-not-supported');
+    case 'open-failed':
+      return t('shell-error-open-failed');
+    case 'check-failed':
+      return t('shell-error-check-failed');
+    default:
+      return t('shell-error-unknown');
+  }
+}

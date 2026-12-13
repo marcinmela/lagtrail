@@ -30,11 +30,13 @@ the Tauri CLI, which tool versions to pin, or how to prepare the layout for para
   - `app/ui/src/tabs/<id>/` + one line in `app/ui/src/tabs/registry.ts`;
   - `locales/<language>/<id>.ftl`;
   - `app/src-tauri/src/commands/<id>.rs` + lines in `commands/mod.rs` (`handler()`),
-    `build.rs` (`COMMANDS`) and `capabilities/default.json`.
+    `build.rs` (`COMMANDS`) and `capabilities/default.json`. Since S11 the build finds the
+    commands itself and each module has `capabilities/<id>.json` (ADR 015 §2).
     Tab identifiers are English words: `overview`, `diagnostics`, `monitors`, `tools`,
     `connection`, `wifi`, `history`, `comparisons`, `reports`, `settings`.
 - **No router** in S01: the active tab is React state. A router and TanStack Query/Zustand arrive in
-  S11.
+  S11. (S11 added TanStack Query and Zustand, and kept the tab in a store plus the URL hash
+  instead of a router; ADR 015 §6.)
 - **Icons:** `@tabler/icons-react` (the standard in the Mantine ecosystem).
 - **Theme:** Mantine `defaultColorScheme="auto"`, with the choice stored in `localStorage`.
 - **The bundle identifier** `org.mynetdiag.desktop` is a working one, like the name; it changes in

@@ -34,3 +34,16 @@ permissions-local-network-inconclusive = Local network access could not be check
 
 permissions-test-blocked = Blocked by a system permission
     .body = This test did not run because the operating system blocked it. This is not a network fault.
+
+## States on the Permission status screen (S11)
+
+permissions-state-granted = Allowed
+permissions-state-denied = Blocked
+permissions-state-not-determined = Not decided yet
+permissions-state-restricted = Restricted by a policy
+permissions-state-service-disabled = Turned off for the whole system
+permissions-state-not-required = Not needed on this system
+permissions-state-unknown = Unknown
+
+permissions-icmp-denied-linux = Ping needs a system setting
+    .body = Linux lets only some user groups send ping without administrator rights (the net.ipv4.ping_group_range setting). Until it includes your group, { -app-name } measures with TCP and UDP instead.

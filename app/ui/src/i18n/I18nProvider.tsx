@@ -129,3 +129,23 @@ export function useT(): (id: string, args?: Record<string, FluentVariable>) => s
   const { l10n } = useLocalization();
   return useCallback((id, args) => l10n.getString(id, args ?? null, id), [l10n]);
 }
+
+/**
+ * `ta(id, attribute, args)` formats an attribute of a message, such as `.body` or `.action`
+ * (literal ids, as for `useT`).
+ */
+export function useTAttr(): (
+  id: string,
+  attribute: string,
+  args?: Record<string, FluentVariable>,
+) => string {
+  const { l10n } = useLocalization();
+  return useCallback(
+    (id, attribute, args) => {
+      const bundle = l10n.getBundle(id);
+      const pattern = bundle?.getMessage(id)?.attributes[attribute];
+      return bundle && pattern ? bundle.formatPattern(pattern, args ?? null) : `${id}.${attribute}`;
+    },
+    [l10n],
+  );
+}

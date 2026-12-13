@@ -4,6 +4,38 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S11: core ↔ UI bridge and application shell (2026-12-13)
+
+- The desktop app runs scans (ADR 015, milestone M2 starts):
+  - one measurement engine: a thread with its own runtime and the app's only prober, so scans,
+    tools and monitors share one packet budget (ADR 009);
+  - a live event stream over one Tauri channel per window (`shell_subscribe`), with no
+    `core:event` permission; events only announce, and `scan_status` resyncs a reloaded window;
+  - `scan_start`, `scan_cancel`, `scan_status`, `scan_runs`, `scan_run`: one Quick scan at a time,
+    diagnosed and stored when it ends.
+- `mynetdiag-store` gets its first code: bundled SQLite, numbered SQL migrations in
+  `PRAGMA user_version`, and every table of DESIGN §5.5 plus what a stored scan needs. A report
+  read back equals the one stored (checked on the S10 fixture). Runs cut short by quitting are
+  marked interrupted at the next start. A database from a newer app is refused, and a banner says
+  results are not saved.
+- Commands are found by `build.rs` in `src/commands/<module>.rs`. Each module has its own
+  `capabilities/<module>.json`, and the build fails when a name or grant is missing. A tab session
+  edits only its own files (docs/CONTRIBUTING-TABS.md).
+- UI: TanStack Query for data read from the core, Zustand for the running scan and the active tab
+  (kept in the URL hash), a `Backend` abstraction with a fake for tests and the browser, and
+  `useAppEvent` for tabs. Diagnostics has a minimal page: start, live progress, stop, saved
+  scans with their main finding. The sidebar shows a running scan.
+- Settings has a "Permission status" screen with Local Network (on-demand check), Location (main
+  thread `CLLocationManager`, prompt only after "Continue") and ping. Its buttons open the system
+  settings through a fixed list of panes.
+- A minimal tray (open, run a quick scan, quit; tooltip while scanning), with texts in the UI's
+  language. Closing the window hides it; the Dock icon shows it again.
+- `freezePrototype` is off for ECharts (ADR 006; ADR 003 amended); the CSP is unchanged.
+- The network change bridge moved from the CLI to `mynetdiag_core::changes`.
+- EN and PL texts in `shell.ftl`, `diagnostics.ftl`, `settings.ftl` and `permissions.ftl`.
+- Verified on macOS with the ad-hoc signed bundle: a scan from the window with live progress, and
+  its results listed again after quitting and relaunching (ADR 015, "Verification").
+
 ### S10: diagnostic engine v1 (2026-12-13)
 
 - `mynetdiag-diagnosis` gets its first code (ADR 014): `diagnose(&ScanReport)` turns a scan
