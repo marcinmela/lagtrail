@@ -161,13 +161,30 @@ resolution, columns, rows) and then `f64` columns, little-endian, so the UI take
 
 ### 7. Network identity
 
-A network's key is built from the local fingerprint, without sending anything: the primary
-interface's kind, the gateway address, and, when known, the gateway's MAC and the DHCP server
-(`v1|wifi|<gateway>|<mac or ->|<dhcp or ->`). `network` gets `key` (unique) and `last_seen`;
-`label` is the user's name for it (S12). Samples carry the id of the network they were measured
-on. Limits: two homes with the same router address and no MAC on record share a key (the macOS
-neighbor table is often empty, ADR 005); S20 adds the SSID and BSSID. The key holds the user's
-identifiers and stays in the local database.
+Samples carry the id of the network they were measured on. A network is recognized by
+**comparing fingerprints with S12's rule** (ADR 016 §1), so a network the user named is the one
+its samples point to:
+
+- the gateway address must be the same; without a gateway there is no network;
+- the interface does not count: cable and Wi-Fi to one router are one network (DESIGN §9.2);
+- the gateway MAC, the DHCP server and the origin AS must agree when both sides know them; a value
+  missing on one side (the macOS neighbor table often hides the MAC, ADR 005) neither confirms
+  nor contradicts;
+- DNS, proxy, VPN and the public address do not count.
+
+At each identification (start, after a sleep or a path change, every 5 minutes) the stored
+network with the most agreeing values is taken, the oldest on a tie; its fingerprint is merged
+(values known before stay) and `last_seen` (0002) moves on. With no match a new row is written,
+without a label. Fingerprints are stored as the `Fingerprint` JSON S12 uses, so either side reads
+the other's rows. Nothing is sent to identify a network.
+
+- _Rejected:_ an exact key (interface kind, gateway, MAC and DHCP server when known) in a unique
+  column. The interface kind would split one router into a cable and a Wi-Fi network, and a MAC
+  that comes and goes would flip the key and duplicate rows (S12's review).
+- Limit: two homes with the same router address and nothing else known look the same. S20 adds
+  the SSID and BSSID.
+- `monitor::identity` mirrors `mynetdiag_core::network` from S12's branch; once both are merged it
+  calls that module instead of keeping its own copy.
 
 ### 8. App Nap
 
@@ -217,7 +234,9 @@ pasted into a pull request.
   JSON); its HTTP tool can use `mynetdiag_probe::http`.
 - **S17** (alerts, history) reads samples, aggregates and gaps; a gap is never an outage.
 - **S18** compares networks by `network_id`.
-- **S20** adds SSID and BSSID to the network key (a `v2` key) and the Wi-Fi monitor.
+- **S12** names networks; its rows and the monitors' rows are the same table, matched by the same
+  rule.
+- **S20** adds SSID and BSSID to the fingerprint comparison and the Wi-Fi monitor.
 - **S21** adds DNS over TCP/DoT/DoH to the DNS monitor.
 - **S23/S24** check the metered state and sleep detection on Windows and Linux at run time.
 - **S25** may add `tauri-plugin-single-instance` to bring the first window forward.

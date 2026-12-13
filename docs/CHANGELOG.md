@@ -24,12 +24,13 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - `mynetdiag-platform`: `local::metered` (macOS Network.framework path monitor, Windows connection
   cost, Linux NetworkManager).
 - `mynetdiag-store`, migration 0002: `sample` recreated `WITHOUT ROWID` with `seq` and `late_ms`;
-  5-minute and hourly aggregates next to the 1-minute ones, all from raw samples; gaps; network
-  keys; retention (raw 14 days, 1 minute 180 days, 5 minutes a year, hourly forever); range
-  queries that pick raw samples or a level by ADR 006's limits, with the live tail computed on the
-  fly.
-- Network identity: a key from the local fingerprint (interface kind, gateway, gateway MAC and
-  DHCP server when known); samples carry the network's id.
+  5-minute and hourly aggregates next to the 1-minute ones, all from raw samples; gaps;
+  `network.last_seen`; retention (raw 14 days, 1 minute 180 days, 5 minutes a year, hourly
+  forever); range queries that pick raw samples or a level by ADR 006's limits, with the live tail
+  computed on the fly.
+- Network identity: samples carry the id of the network they were measured on, recognized by
+  comparing fingerprints with S12's rule (ADR 016 §1: same gateway; MAC, DHCP server and AS must
+  agree when both sides know them; cable and Wi-Fi to one router are one network).
 - App: the monitors service (scheduler job, a writer thread that batches writes and aggregates
   once a minute, network changes, the App Nap activity while monitors are enabled) and ten
   commands in `commands/monitors.rs`, including a binary series for charts (ADR 006). New error

@@ -217,12 +217,8 @@ fn harness(store: Store, configs: &[(&str, &str)]) -> Harness {
             interval,
         });
     }
-    store
-        .upsert_network("v1|ethernet|192.168.50.1|-|-", "{}", START_WALL)
-        .unwrap();
-    store
-        .upsert_network("v1|wifi|10.44.0.1|-|-", "{}", START_WALL)
-        .unwrap();
+    store.insert_seen_network("{}", START_WALL).unwrap();
+    store.insert_seen_network("{}", START_WALL).unwrap();
     let sink = DbSink {
         store: Rc::new(RefCell::new(store)),
         writer: Rc::default(),

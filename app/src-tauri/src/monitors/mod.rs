@@ -510,13 +510,10 @@ fn identify(db: &Db) -> NetworkContext {
     let local = SystemEnv.local_fingerprint(false);
     let primary = local.interface.as_ref().map(|i| i.name.clone());
     let metered = mynetdiag_platform::local::metered::read(primary.as_deref()).unwrap_or(false);
-    let network_id = identity::network_key(&local).and_then(|key| {
-        let fingerprint = serde_json::to_string(&local).ok()?;
-        db.lock()
-            .upsert_network(&key, &fingerprint, now_ms())
-            .map_err(|e| eprintln!("monitors: network: {e}"))
-            .ok()
-    });
+    let network_id = identity::resolve(&db.lock(), &local, now_ms())
+        .map_err(|e| eprintln!("monitors: network: {e}"))
+        .ok()
+        .flatten();
     identity::context(&local, network_id, metered)
 }
 

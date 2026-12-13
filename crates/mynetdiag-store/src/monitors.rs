@@ -7,8 +7,8 @@
 //! - A gap is time without measurements for every monitor at once (sleep, network change,
 //!   metered connection, pause, app not running). Gaps are stored, so a chart can tell "no data"
 //!   from "loss" (DESIGN §5.3).
-//! - A network is recognized by a key built from the local fingerprint (ADR 019); samples carry
-//!   its id.
+//! - A network is recognized by comparing fingerprints (the core's rule, ADR 016 §1); samples
+//!   carry its id.
 
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -402,20 +402,31 @@ impl Store {
         stmt.query_map(params![from, to], gap_row)?.collect()
     }
 
-    /// The network with `key`: its id, created on first sight. `fingerprint` (JSON) and
-    /// `last_seen` are updated every time.
-    pub fn upsert_network(&self, key: &str, fingerprint: &str, now: i64) -> Result<NetworkId> {
+    /// Every stored network's fingerprint (JSON), oldest first: the candidates a fingerprint is
+    /// matched against (the matching rule is the core's, ADR 016 §1).
+    pub fn network_fingerprints(&self) -> Result<Vec<(NetworkId, String)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, fingerprint FROM network ORDER BY first_seen, id")?;
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+    }
+
+    /// Stores a network seen for the first time.
+    pub fn insert_seen_network(&self, fingerprint: &str, now: i64) -> Result<NetworkId> {
         self.conn.execute(
-            "INSERT INTO network (key, fingerprint, first_seen, last_seen) VALUES (?1, ?2, ?3, ?3)
-             ON CONFLICT (key) DO UPDATE SET fingerprint = excluded.fingerprint,
-             last_seen = excluded.last_seen",
-            params![key, fingerprint, now],
+            "INSERT INTO network (fingerprint, first_seen, last_seen) VALUES (?1, ?2, ?2)",
+            params![fingerprint, now],
         )?;
-        self.conn.query_row(
-            "SELECT id FROM network WHERE key = ?1",
-            params![key],
-            |row| row.get(0),
-        )
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Records that monitors measured on network `id` now, with its merged fingerprint.
+    pub fn network_seen(&self, id: NetworkId, fingerprint: &str, now: i64) -> Result<bool> {
+        Ok(self.conn.execute(
+            "UPDATE network SET fingerprint = ?2, last_seen = ?3 WHERE id = ?1",
+            params![id, fingerprint, now],
+        )? > 0)
     }
 
     /// A bookkeeping value.

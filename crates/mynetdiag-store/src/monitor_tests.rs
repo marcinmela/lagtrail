@@ -289,17 +289,17 @@ fn gaps_open_close_and_overlap_a_range() {
 }
 
 #[test]
-fn a_network_is_recognized_by_its_key() {
+fn networks_are_listed_oldest_first_and_marked_as_seen() {
     let store = Store::open_in_memory().unwrap();
-    let a = store.upsert_network("wifi|192.0.2.1", "{}", T0).unwrap();
-    let b = store
-        .upsert_network("ethernet|198.51.100.1", "{}", T0)
-        .unwrap();
-    let again = store
-        .upsert_network("wifi|192.0.2.1", r#"{"x":1}"#, T0 + 5)
-        .unwrap();
-    assert_eq!(a, again);
+    let a = store.insert_seen_network(r#"{"a":1}"#, T0).unwrap();
+    let b = store.insert_seen_network(r#"{"b":1}"#, T0 + 1).unwrap();
     assert_ne!(a, b);
+    assert!(store.network_seen(a, r#"{"a":2}"#, T0 + 5).unwrap());
+    assert!(!store.network_seen(99, "{}", T0).unwrap());
+    assert_eq!(
+        store.network_fingerprints().unwrap(),
+        [(a, r#"{"a":2}"#.to_owned()), (b, r#"{"b":1}"#.to_owned())]
+    );
     assert_eq!(store.counts().unwrap().networks, 2);
     store.kv_set("k", "1").unwrap();
     store.kv_set("k", "2").unwrap();

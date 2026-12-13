@@ -1,16 +1,14 @@
 -- 0002 (S15): monitors, samples with tick lateness, 1-minute/5-minute/hourly aggregates, gaps and
--- network identity (ADR 019). Times are Unix milliseconds (wall clock).
+-- when a network was last seen (ADR 019). Times are Unix milliseconds (wall clock).
 
 -- A monitor's name and when it was created and last changed.
 ALTER TABLE monitor ADD COLUMN name TEXT NOT NULL DEFAULT '';
 ALTER TABLE monitor ADD COLUMN created INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE monitor ADD COLUMN updated INTEGER NOT NULL DEFAULT 0;
 
--- Network identity: `key` is built from the local fingerprint (ADR 019, decision 7); `label` is
--- the user's name for the network (S12).
-ALTER TABLE network ADD COLUMN key TEXT;
+-- When monitors last measured on a network. A network is recognized by comparing fingerprints
+-- (ADR 016 §1, ADR 019 decision 7), not by a key; `label` is the user's name for it (S12).
 ALTER TABLE network ADD COLUMN last_seen INTEGER;
-CREATE UNIQUE INDEX network_key ON network (key);
 
 -- `sample` was created empty in 0001 and never written. It is recreated clustered on its key
 -- (WITHOUT ROWID), which saves the separate (monitor_id, t) index: about half the size per row.
