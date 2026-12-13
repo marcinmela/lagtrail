@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-check"
+description = "Enables the comparisons_check command without any pre-configured scope."
+commands.allow = ["comparisons_check"]
+
+[[permission]]
+identifier = "deny-comparisons-check"
+description = "Denies the comparisons_check command without any pre-configured scope."
+commands.deny = ["comparisons_check"]

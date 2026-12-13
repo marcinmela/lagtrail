@@ -8,9 +8,13 @@ addresses from RFC 7042 and AS numbers 64496–64511. Never a capture from a rea
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `original-session.json` | The Quick scan report of the session MyNetDiag grew out of (DESIGN §2), as a `ScanReport`. The diagnosis must find "flow-dependent loss, certain, router or ISP" in it (ADR 014). S13 loads it in demo mode. |
 
-`original-session.json` is generated, not edited by hand: its description is
-`crates/mynetdiag-diagnosis/src/fixture.rs`, and a unit test fails when the two differ.
+| `original-experiment.json` | The five runs of that session's experiment (S18, ADR 021): cable, Wi-Fi, an unintended different network (gateway `10.44.0.1`, AS64501), the router restart, cable. Each run is a `ScanReport` with the change made before it. Its second run is `original-session.json`. |
+
+Both files are generated, not edited by hand: their description is
+`crates/mynetdiag-diagnosis/src/fixture.rs`, and unit tests fail when a file and the builder
+differ.
 
 ```sh
 cargo run -p mynetdiag-diagnosis --example original_session > fixtures/original-session.json
+cargo run -p mynetdiag-diagnosis --example original_experiment > fixtures/original-experiment.json
 ```

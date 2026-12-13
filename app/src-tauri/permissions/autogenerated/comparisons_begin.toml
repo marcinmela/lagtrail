@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-begin"
+description = "Enables the comparisons_begin command without any pre-configured scope."
+commands.allow = ["comparisons_begin"]
+
+[[permission]]
+identifier = "deny-comparisons-begin"
+description = "Denies the comparisons_begin command without any pre-configured scope."
+commands.deny = ["comparisons_begin"]

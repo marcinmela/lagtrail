@@ -1,0 +1,418 @@
+{
+  "catalog": [
+    {
+      "change": "repeat",
+      "expect": "same_network",
+      "expectInterface": null,
+      "recommended": false,
+      "titleId": "comparisons-change-repeat",
+      "waitsForNetwork": false,
+      "wipesState": false
+    },
+    {
+      "change": "to_cable",
+      "expect": "same_network",
+      "expectInterface": "ethernet",
+      "recommended": false,
+      "titleId": "comparisons-change-to-cable",
+      "waitsForNetwork": true,
+      "wipesState": false
+    },
+    {
+      "change": "to_wifi",
+      "expect": "same_network",
+      "expectInterface": "wifi",
+      "recommended": false,
+      "titleId": "comparisons-change-to-wifi",
+      "waitsForNetwork": true,
+      "wipesState": false
+    },
+    {
+      "change": "other_network",
+      "expect": "different_network",
+      "expectInterface": null,
+      "recommended": false,
+      "titleId": "comparisons-change-other-network",
+      "waitsForNetwork": true,
+      "wipesState": false
+    },
+    {
+      "change": "software_off",
+      "expect": "same_network",
+      "expectInterface": null,
+      "recommended": false,
+      "titleId": "comparisons-change-software-off",
+      "waitsForNetwork": false,
+      "wipesState": false
+    },
+    {
+      "change": "other_dns",
+      "expect": "same_network",
+      "expectInterface": null,
+      "recommended": false,
+      "titleId": "comparisons-change-other-dns",
+      "waitsForNetwork": false,
+      "wipesState": false
+    },
+    {
+      "change": "wifi_band",
+      "expect": "same_network",
+      "expectInterface": "wifi",
+      "recommended": false,
+      "titleId": "comparisons-change-wifi-band",
+      "waitsForNetwork": true,
+      "wipesState": false
+    },
+    {
+      "change": "router_restart",
+      "expect": "same_network",
+      "expectInterface": null,
+      "recommended": false,
+      "titleId": "comparisons-change-router-restart",
+      "waitsForNetwork": true,
+      "wipesState": true
+    },
+    {
+      "change": "bypass_router",
+      "expect": "different_network",
+      "expectInterface": null,
+      "recommended": false,
+      "titleId": "comparisons-change-bypass-router",
+      "waitsForNetwork": true,
+      "wipesState": false
+    },
+    {
+      "change": "other_router",
+      "expect": "different_network",
+      "expectInterface": null,
+      "recommended": false,
+      "titleId": "comparisons-change-other-router",
+      "waitsForNetwork": true,
+      "wipesState": false
+    }
+  ],
+  "columns": [
+    {
+      "afterRestart": false,
+      "change": "baseline",
+      "changeId": "comparisons-change-baseline",
+      "durationMs": 101000,
+      "letter": "A",
+      "mainFinding": {
+        "id": "flow_dependent_loss",
+        "kind": "problem",
+        "level": "certain",
+        "levelId": "diag-level-certain",
+        "titleId": "diag-flow-dependent-loss"
+      },
+      "measures": {
+        "asName": "ExampleNet",
+        "asn": 64500,
+        "deadFlows": {
+          "part": 14,
+          "whole": 30
+        },
+        "dnsFlows": {
+          "part": 5,
+          "whole": 10
+        },
+        "firstPublicHop": "198.51.100.1",
+        "gateway": "192.168.50.1",
+        "icmpFlows": {
+          "part": 5,
+          "whole": 10
+        },
+        "interface": "en5",
+        "interfaceKind": "ethernet",
+        "pingTargets": {
+          "part": 2,
+          "whole": 3
+        },
+        "systemDns": {
+          "part": 5,
+          "whole": 10
+        },
+        "tcpFlows": {
+          "part": 6,
+          "whole": 10
+        }
+      },
+      "network": "same",
+      "runId": null,
+      "started": 1796115000000,
+      "unexpectedInterface": false,
+      "unexpectedNetwork": false,
+      "verdict": "fault"
+    },
+    {
+      "afterRestart": false,
+      "change": "to_wifi",
+      "changeId": "comparisons-change-to-wifi",
+      "durationMs": 97000,
+      "letter": "B",
+      "mainFinding": {
+        "id": "flow_dependent_loss",
+        "kind": "problem",
+        "level": "certain",
+        "levelId": "diag-level-certain",
+        "titleId": "diag-flow-dependent-loss"
+      },
+      "measures": {
+        "asName": "ExampleNet",
+        "asn": 64500,
+        "deadFlows": {
+          "part": 14,
+          "whole": 30
+        },
+        "dnsFlows": {
+          "part": 5,
+          "whole": 10
+        },
+        "firstPublicHop": "198.51.100.1",
+        "gateway": "192.168.50.1",
+        "icmpFlows": {
+          "part": 5,
+          "whole": 10
+        },
+        "interface": "en0",
+        "interfaceKind": "wifi",
+        "pingTargets": {
+          "part": 2,
+          "whole": 3
+        },
+        "systemDns": {
+          "part": 5,
+          "whole": 10
+        },
+        "tcpFlows": {
+          "part": 6,
+          "whole": 10
+        }
+      },
+      "network": "same",
+      "runId": null,
+      "started": 1796115600000,
+      "unexpectedInterface": false,
+      "unexpectedNetwork": false,
+      "verdict": "fault"
+    },
+    {
+      "afterRestart": false,
+      "change": "repeat",
+      "changeId": "comparisons-change-repeat",
+      "durationMs": 64000,
+      "letter": "C",
+      "mainFinding": {
+        "id": "no_problem_found",
+        "kind": "healthy",
+        "level": "strong",
+        "levelId": "diag-level-strong",
+        "titleId": "diag-no-problem-found"
+      },
+      "measures": {
+        "asName": "ExampleMobile",
+        "asn": 64501,
+        "deadFlows": {
+          "part": 0,
+          "whole": 30
+        },
+        "dnsFlows": {
+          "part": 10,
+          "whole": 10
+        },
+        "firstPublicHop": "198.51.100.200",
+        "gateway": "10.44.0.1",
+        "icmpFlows": {
+          "part": 10,
+          "whole": 10
+        },
+        "interface": "en0",
+        "interfaceKind": "wifi",
+        "pingTargets": {
+          "part": 3,
+          "whole": 3
+        },
+        "systemDns": {
+          "part": 5,
+          "whole": 5
+        },
+        "tcpFlows": {
+          "part": 10,
+          "whole": 10
+        }
+      },
+      "network": "different",
+      "runId": null,
+      "started": 1796116200000,
+      "unexpectedInterface": false,
+      "unexpectedNetwork": true,
+      "verdict": "ok"
+    },
+    {
+      "afterRestart": true,
+      "change": "router_restart",
+      "changeId": "comparisons-change-router-restart",
+      "durationMs": 66000,
+      "letter": "D",
+      "mainFinding": {
+        "id": "no_problem_found",
+        "kind": "healthy",
+        "level": "strong",
+        "levelId": "diag-level-strong",
+        "titleId": "diag-no-problem-found"
+      },
+      "measures": {
+        "asName": "ExampleNet",
+        "asn": 64500,
+        "deadFlows": {
+          "part": 0,
+          "whole": 30
+        },
+        "dnsFlows": {
+          "part": 10,
+          "whole": 10
+        },
+        "firstPublicHop": "198.51.100.1",
+        "gateway": "192.168.50.1",
+        "icmpFlows": {
+          "part": 10,
+          "whole": 10
+        },
+        "interface": "en0",
+        "interfaceKind": "wifi",
+        "pingTargets": {
+          "part": 3,
+          "whole": 3
+        },
+        "systemDns": {
+          "part": 10,
+          "whole": 10
+        },
+        "tcpFlows": {
+          "part": 10,
+          "whole": 10
+        }
+      },
+      "network": "same",
+      "runId": null,
+      "started": 1796117100000,
+      "unexpectedInterface": false,
+      "unexpectedNetwork": false,
+      "verdict": "ok"
+    },
+    {
+      "afterRestart": true,
+      "change": "to_cable",
+      "changeId": "comparisons-change-to-cable",
+      "durationMs": 63000,
+      "letter": "E",
+      "mainFinding": {
+        "id": "no_problem_found",
+        "kind": "healthy",
+        "level": "strong",
+        "levelId": "diag-level-strong",
+        "titleId": "diag-no-problem-found"
+      },
+      "measures": {
+        "asName": "ExampleNet",
+        "asn": 64500,
+        "deadFlows": {
+          "part": 0,
+          "whole": 30
+        },
+        "dnsFlows": {
+          "part": 10,
+          "whole": 10
+        },
+        "firstPublicHop": "198.51.100.1",
+        "gateway": "192.168.50.1",
+        "icmpFlows": {
+          "part": 10,
+          "whole": 10
+        },
+        "interface": "en5",
+        "interfaceKind": "ethernet",
+        "pingTargets": {
+          "part": 3,
+          "whole": 3
+        },
+        "systemDns": {
+          "part": 10,
+          "whole": 10
+        },
+        "tcpFlows": {
+          "part": 10,
+          "whole": 10
+        }
+      },
+      "network": "same",
+      "runId": null,
+      "started": 1796117400000,
+      "unexpectedInterface": false,
+      "unexpectedNetwork": false,
+      "verdict": "ok"
+    }
+  ],
+  "conclusions": [
+    {
+      "changeId": null,
+      "id": "link_ruled_out",
+      "kind": "ruled_out",
+      "others": [],
+      "runs": ["A", "B"],
+      "textId": "comparisons-conclusion-link-ruled-out"
+    },
+    {
+      "changeId": null,
+      "id": "computer_ruled_out",
+      "kind": "ruled_out",
+      "others": ["A", "B"],
+      "runs": ["C"],
+      "textId": "comparisons-conclusion-computer-ruled-out"
+    },
+    {
+      "changeId": null,
+      "id": "other_network_says_nothing",
+      "kind": "note",
+      "others": [],
+      "runs": ["C"],
+      "textId": "comparisons-conclusion-other-network"
+    },
+    {
+      "changeId": null,
+      "id": "cleared_by_restart",
+      "kind": "cause",
+      "others": ["A", "B"],
+      "runs": ["D", "E"],
+      "textId": "comparisons-conclusion-cleared-by-restart"
+    },
+    {
+      "changeId": null,
+      "id": "router_or_isp_session",
+      "kind": "cause",
+      "others": [],
+      "runs": [],
+      "textId": "comparisons-conclusion-router-or-isp-session"
+    },
+    {
+      "changeId": null,
+      "id": "if_it_returns",
+      "kind": "advice",
+      "others": [],
+      "runs": [],
+      "textId": "comparisons-conclusion-if-it-returns"
+    }
+  ],
+  "demo": true,
+  "experiment": {
+    "created": 1796115000000,
+    "id": null,
+    "name": "Lost DNS"
+  },
+  "home": {
+    "asName": "ExampleNet",
+    "asn": 64500,
+    "gateway": "192.168.50.1"
+  },
+  "restarted": true
+}

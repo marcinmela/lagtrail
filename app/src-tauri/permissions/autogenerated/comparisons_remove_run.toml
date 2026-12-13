@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-comparisons-remove-run"
+description = "Enables the comparisons_remove_run command without any pre-configured scope."
+commands.allow = ["comparisons_remove_run"]
+
+[[permission]]
+identifier = "deny-comparisons-remove-run"
+description = "Denies the comparisons_remove_run command without any pre-configured scope."
+commands.deny = ["comparisons_remove_run"]
