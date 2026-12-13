@@ -22,6 +22,9 @@ nix = { version = "0.32.0", features = ["net", "poll", "socket", "uio", "user"] 
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Networking_WinSock", "Win32_NetworkManagement_IpHelper", "Win32_UI_Shell", "Win32_System_IO", "Win32_System_Threading"] }
 
 [dev-dependencies]
+# Interface counters for the `paths` example (loss direction on a real connection, S07). The
+# library itself takes counters through the `RxCounter` trait (ADR 011).
+mynetdiag-platform = { path = "../mynetdiag-platform" }
 serde_json = "1"
 tokio = { version = "1.54", features = ["macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 

@@ -154,6 +154,30 @@ impl Outcome {
         outcome
     }
 
+    /// For a socket error that an ICMP error can cause, the attributed ICMP report if the
+    /// listener delivers it shortly ([`sys::IcmpWatch::report_after_socket_error`]); otherwise
+    /// `self` unchanged.
+    pub async fn prefer_icmp_report(self, tl: &Timeline, icmp: &mut sys::IcmpWatch) -> Self {
+        let from_icmp = matches!(
+            self.status,
+            ProbeStatus::Error(
+                ErrorCode::HostUnreachable
+                    | ErrorCode::NetworkUnreachable
+                    | ErrorCode::AdminProhibited
+                    | ErrorCode::Unreachable(_)
+                    | ErrorCode::PortUnreachable
+                    | ErrorCode::TimeExceeded
+            )
+        );
+        if !from_icmp || self.icmp.is_some() {
+            return self;
+        }
+        match icmp.report_after_socket_error(tl.hard_at).await {
+            Some((report, at)) => Self::icmp(tl, at, report),
+            None => self,
+        }
+    }
+
     pub fn malformed(tl: &Timeline, at: Instant) -> Self {
         Self::network_error(tl, at, ProbeStatus::Error(ErrorCode::MalformedReply))
     }
@@ -241,6 +265,66 @@ mod tests {
         let late_hop = Outcome::icmp(&tl, ms(120), report);
         assert_eq!(late_hop.status, ProbeStatus::Timeout);
         assert_eq!(late_hop.late, Some(Duration::from_millis(120)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_socket_error_gives_way_to_the_listeners_report() {
+        let tl = Timeline::starting_now(&spec());
+        let socket_error = || {
+            Outcome::network_error(
+                &tl,
+                tl.sent + Duration::from_millis(9),
+                ProbeStatus::Error(ErrorCode::HostUnreachable),
+            )
+        };
+        let report = IcmpReport {
+            from: Some(IpAddr::V4(Ipv4Addr::new(198, 51, 100, 1))),
+            icmp_type: 11,
+            code: 0,
+            via: Attribution::QuotedHeader,
+        };
+        // The report follows the socket error (macOS): it wins.
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut watch = sys::IcmpWatch::new(rx, Box::new(()));
+        tx.send((report, tl.sent + Duration::from_millis(10)))
+            .unwrap();
+        let outcome = socket_error().prefer_icmp_report(&tl, &mut watch).await;
+        assert_eq!(outcome.status, ProbeStatus::Error(ErrorCode::TimeExceeded));
+        assert_eq!(outcome.icmp, Some(report));
+        // No report within the grace: the socket error stands, after at most the grace.
+        let started = Instant::now();
+        let outcome = socket_error().prefer_icmp_report(&tl, &mut watch).await;
+        assert_eq!(
+            outcome.status,
+            ProbeStatus::Error(ErrorCode::HostUnreachable)
+        );
+        assert!(started.elapsed() <= sys::ICMP_REPORT_GRACE);
+        // No listener (Linux, Windows): no wait at all.
+        let started = Instant::now();
+        let outcome = socket_error()
+            .prefer_icmp_report(&tl, &mut sys::IcmpWatch::none())
+            .await;
+        assert_eq!(
+            outcome.status,
+            ProbeStatus::Error(ErrorCode::HostUnreachable)
+        );
+        assert_eq!(started.elapsed(), Duration::ZERO);
+        // A TCP RST is not an ICMP error: no wait either.
+        let refused = Outcome::network_error(
+            &tl,
+            tl.sent,
+            ProbeStatus::Error(ErrorCode::ConnectionRefused),
+        );
+        let started = Instant::now();
+        let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let outcome = refused
+            .prefer_icmp_report(&tl, &mut sys::IcmpWatch::new(rx, Box::new(())))
+            .await;
+        assert_eq!(
+            outcome.status,
+            ProbeStatus::Error(ErrorCode::ConnectionRefused)
+        );
+        assert_eq!(started.elapsed(), Duration::ZERO);
     }
 
     #[test]

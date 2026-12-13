@@ -15,16 +15,25 @@
 //! The crate has no user-visible text: statuses and codes are enums, translated by the UI and
 //! the CLI.
 //!
-//! Traceroute sweeps, MTR and the flow test build on these probes in S07.
+//! On top of the probes (S07, ADR 011), generic over [`ProbeRunner`]:
+//! - [`flow`]: the flow test (D3) and its statistics: share of dead flows, consistency and an
+//!   exact p-value against random loss;
+//! - [`trace`]: traceroute and MTR over one fixed flow (D1, D2), hop classification with silent
+//!   hops and ICMP rate limits (§8.4), the path of a dead flow (D4) and multipath hops (D6);
+//! - [`direction`]: loss direction from interface receive counters (D5).
 
+pub mod direction;
 mod engine;
+pub mod flow;
 mod limiter;
 mod net;
 pub mod packet;
 mod probes;
 mod result;
+mod runner;
 mod spec;
 mod sys;
+pub mod trace;
 mod watchdog;
 
 pub use engine::{Prober, ProberConfig};
@@ -33,6 +42,7 @@ pub use result::{
     Attribution, DnsAnswer, ErrorCode, Feature, IcmpReport, Permission, ProbeResult, ProbeStatus,
     Reply, SkipReason, icmp_error_code,
 };
+pub use runner::ProbeRunner;
 pub use spec::{
     DEFAULT_ECHO_PAYLOAD, DEFAULT_TIMEOUT, DnsRecordType, MAX_ECHO_PAYLOAD, MAX_TIMEOUT, ProbeKind,
     ProbeSpec, Protocol, SpecError,
@@ -40,5 +50,7 @@ pub use spec::{
 pub use tokio_util::sync::CancellationToken;
 pub use watchdog::{Overdue, WatchGuard, Watchdog, WatchdogEvent};
 
+#[cfg(test)]
+mod sim;
 #[cfg(test)]
 mod tests;

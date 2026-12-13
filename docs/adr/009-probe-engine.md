@@ -108,7 +108,8 @@ would not help, because the local bind already succeeds. Consequences:
 
 - Callers that repeat a TCP probe on the same flow (the S07 flow test) must space those probes
   by at least 1 s on macOS, or must not count a timeout that follows a recent probe on the same
-  flow as a verdict. S07 decides which. The engine does not pace per flow.
+  flow as a verdict. S07 decides which. The engine does not pace per flow. (S07 chose spacing:
+  at least 1 s from the end of one attempt to the start of the next, on every OS; see ADR 011.)
 - Tests that reuse a source port send each connection to a new destination port.
 
 ### The spike's parser

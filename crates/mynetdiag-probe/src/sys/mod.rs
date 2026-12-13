@@ -90,7 +90,31 @@ impl IcmpWatch {
             None => std::future::pending().await,
         }
     }
+
+    /// After a socket error that an ICMP error can cause: the listener's report of that ICMP
+    /// error, if it arrives within [`ICMP_REPORT_GRACE`] (and before `deadline`). `None` at once
+    /// without a listener.
+    ///
+    /// macOS reports an ICMP error twice: as a socket error on the probe's socket (Time
+    /// Exceeded becomes `EHOSTUNREACH` on a connected UDP socket and on a connecting TCP socket)
+    /// and through the listener, with the type, code and sender. The socket error often wins
+    /// the race; only the report says which router answered (ADR 011).
+    pub async fn report_after_socket_error(
+        &mut self,
+        deadline: Instant,
+    ) -> Option<(IcmpReport, Instant)> {
+        self.rx.as_ref()?;
+        let until = deadline.min(Instant::now() + ICMP_REPORT_GRACE);
+        tokio::time::timeout_at(until, self.next())
+            .await
+            .ok()
+            .flatten()
+    }
 }
+
+/// How long a probe waits after a socket error for the listener's report of the ICMP error
+/// behind it ([`IcmpWatch::report_after_socket_error`]).
+pub(crate) const ICMP_REPORT_GRACE: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// Plain receive, for OSes that report ICMP errors as socket errors only.
 #[cfg_attr(any(target_os = "linux"), allow(dead_code))]

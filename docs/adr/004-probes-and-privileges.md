@@ -93,6 +93,11 @@ Notes:
 6. Once (in about 10 runs of 3 connections), an immediate reconnect from the same source port to
    1.1.1.1:443 after an RST close timed out on macOS (`tcp-fixed-port` 2/3); the cause is unknown.
    (Later: probably macOS RST rate limiting on a reused flow; see ADR 009.)
+7. (Later, S07.) In S07 a TTL-limited connected UDP socket and a connecting TCP socket on macOS
+   also got the Time Exceeded as a socket error (`EHOSTUNREACH`), often before the ICMP listener
+   reported it; the spike had seen the TCP connect only time out. The cause of the difference was
+   not determined. The probes now wait briefly for the listener's report, which names the router
+   (ADR 011).
 
 ## Decision
 

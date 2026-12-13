@@ -73,6 +73,7 @@ pub(crate) async fn probe(ctx: &Ctx<'_>, port: u16) -> Outcome {
             () = sleep_until(tl.hard_at) => break Outcome::timeout(),
         }
     };
+    let outcome = outcome.prefer_icmp_report(&tl, &mut icmp).await;
     // Dropping the stream closes it with RST (SO_LINGER 0).
     outcome.with_local(local)
 }

@@ -92,5 +92,9 @@ pub(crate) async fn exchange(
             UdpEvent::Error(err) => break Outcome::os_error(&tl, at, &err, true),
         }
     };
-    outcome.with_local(local).with_stale(stale)
+    outcome
+        .prefer_icmp_report(&tl, &mut icmp)
+        .await
+        .with_local(local)
+        .with_stale(stale)
 }
