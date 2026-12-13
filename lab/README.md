@@ -1,3 +1,100 @@
-# Failure lab
+# Fault lab
 
-The failure lab scripts (DESIGN §16) arrive in S09.
+A small internet in Linux network namespaces, with the faults MyNetDiag has to recognise
+(DESIGN §16, [ADR 012](../docs/adr/012-fault-lab.md)). The `Fault lab` workflow builds it on a
+GitHub runner and runs one integration test per scenario.
+
+```text
+ mnd-host            mnd-router              mnd-isp                 mnd-inet
+ (computer)          (home router, NAT)      (ISP's router)          (internet)
+ eth0 ───────────── lan0    wan0 ─────────── cpe0    up0 ─────────── isp0    srv0
+ 192.168.50.10       192.168.50.1            198.51.100.1            203.0.113.2     192.0.2.10  web, echo
+ 2001:db8:50::10     2001:db8:50::1          2001:db8:1::1           2001:db8:2::2   192.0.2.53  DNS
+                     198.51.100.2            203.0.113.1                             2001:db8:f::10
+                     2001:db8:1::2           2001:db8:2::1                           2001:db8:f::53
+```
+
+- Hops from the computer: the router (TTL 1), the ISP (TTL 2), the server (TTL 3).
+- IPv4 leaves the router through NAT (masquerade); IPv6 is routed.
+- The internet runs `servers/labsrv.py` (Python standard library):
+  - UDP and TCP echo on port 7, a TCP port that accepts and closes (443);
+  - HTTP on port 80: `/small`, `/big` (256 KiB) and `POST /upload`;
+  - DNS with the zone `www.lab.example` (A and AAAA) and `resolver.lab.example`, whose A record
+    is the address of the DNS server that answered.
+- Nothing else answers: `192.0.2.99` is a silent address, UDP port 9 is closed.
+- Every address is from a documentation range or the synthetic LAN placeholder in
+  `.privacy-allowlist`. The namespaces have no link to the machine's network.
+- No node rate-limits ICMP and the computer may open ping sockets, unless a scenario says
+  otherwise.
+
+## Scenarios
+
+| Scenario         | What it does                                                                                                                                                  | Options                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `netem`          | Delay, jitter and random loss on the router–ISP link (`tc netem`).                                                                                            | `--delay MS --jitter MS --loss PERCENT --direction up/down/both` |
+| `dead-flows`     | The ISP drops a fixed subset of TCP/UDP flows: those whose 5-tuple hashes (nftables `jhash`, after NAT) into the first `PERCENT` of 100 buckets. ICMP passes. | `--percent N --seed N --direction up/down/both`                  |
+| `icmp-block`     | The ISP drops all ICMP: through it, to it and from it (echo, Time Exceeded, unreachables).                                                                    | —                                                                |
+| `icmp-ratelimit` | The ISP limits the ICMP it sends itself (Time Exceeded, unreachables, echo replies). Traffic through it is untouched.                                         | `--rate N --burst N`                                             |
+| `mtu-blackhole`  | The router–ISP link gets a smaller MTU, and the "fragmentation needed" / "packet too big" messages are dropped: a path MTU discovery black hole.              | `--mtu N --allow-icmp` (control)                                 |
+| `dns-intercept`  | The router redirects every IPv4 DNS query from the LAN to its own resolver, whatever server it was sent to.                                                   | —                                                                |
+| `captive-portal` | The router lets only DNS through, redirects plain HTTP to its login page, resets other TCP and drops the rest, until `lab.sh portal-login`.                   | —                                                                |
+
+`lab.sh usage <scenario>` lists the options and defaults. Scenarios name their nftables counters
+(for example `dead_up` and `dead_down`), which `lab.sh counter <node> <name>` reads.
+
+## Running it
+
+On Linux, as root, with iproute2, nftables, conntrack, python3, curl and util-linux:
+
+```sh
+sudo lab/lab.sh preflight                 # tools and kernel features (netem, nftables)
+sudo lab/lab.sh up                        # build the lab (removes an old one first)
+sudo lab/lab.sh apply dead-flows --percent 30 --direction down
+sudo lab/lab.sh run-host -- ping -c 3 192.0.2.10    # as you, on the computer
+sudo lab/lab.sh counter isp dead_down
+sudo lab/lab.sh reset                     # back to no fault
+sudo lab/lab.sh status                    # addresses, routes, qdiscs, rules, server logs
+sudo lab/lab.sh down
+```
+
+The integration tests need a user with passwordless `sudo` (GitHub runners have one):
+
+```sh
+lab/run-tests.sh                    # all lab tests; fails unless every one ran and passed
+lab/run-tests.sh dead_flows         # a subset
+MYNETDIAG_LAB_KEEP=1 lab/run-tests.sh mtu   # keep the last lab for `lab.sh status`
+```
+
+They also run on macOS in a privileged Linux container (for example with Docker under Colima),
+with the repository mounted and a Rust toolchain inside the container. The container's kernel
+then stands in for the runner's.
+
+## From tests
+
+The `mynetdiag-lab` crate wraps `lab.sh` for Rust tests:
+
+```rust
+let lab = Lab::start(&Scenario::DeadFlows { percent: 50, seed: 1, direction: Direction::Both })?;
+let results = lab.probe(env!("CARGO_BIN_EXE_lab-probe"), &ProbeBatch::new().round(specs))?;
+let output = lab.run_in_host("mynetdiag", ["scan", "--json"], Duration::from_secs(300))?;
+// dropping `lab` removes it
+```
+
+- `Lab::start` builds a fresh lab for each test, so no state (conntrack entries, learned path
+  MTUs) leaks between tests. Only one lab exists at a time: `start` waits for the previous one to
+  be dropped.
+- `Lab::probe` runs `mynetdiag-probe` probes on the computer through the crate's `lab-probe`
+  binary.
+- `Lab::run_in_host` runs any program there as the calling user.
+- Lab tests are `#[ignore]`d, so `cargo test --workspace` skips them on every OS.
+
+## Adding a scenario
+
+1. Add `scenarios/<name>.sh` defining `scenario_summary`, `scenario_usage` and
+   `scenario_apply`. Put nftables rules in tables named `mnd_scen*`, servers under
+   `start_server <node> scenario-<id>`, and change only the link qdiscs and MTUs. `lab.sh reset`
+   clears exactly these.
+2. Add a `Scenario` variant in `crates/mynetdiag-lab/src/lib.rs` (a unit test checks that every
+   script has one).
+3. Add an integration test in `crates/mynetdiag-lab/tests/scenarios.rs` that shows the scenario
+   does what it claims, next to a control (the baseline test or a variant of the scenario).
