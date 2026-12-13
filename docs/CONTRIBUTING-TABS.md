@@ -136,7 +136,8 @@ open -n --env MYNETDIAG_DATA_DIR="$PWD/target/dev-data" target/debug/bundle/maco
 ```
 
 Use `open` (not the binary), so macOS attributes permissions to the app (ADR 005). All builds share
-one bundle id and there is no single-instance guard yet: quit other MyNetDiag instances first.
+one bundle id: quit other MyNetDiag instances first. A second app on the same data folder exits at
+once (a lock next to the database, ADR 019).
 The database holds real network data; `target/` is not committed.
 
 ## Charts
