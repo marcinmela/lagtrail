@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "diagnostics",
+  "description": "Commands of src/commands/diagnostics.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": ["allow-diagnostics-demo", "allow-diagnostics-run"]
+}

@@ -4,6 +4,31 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S13: Diagnostics tab (2026-12-13)
+
+- The Diagnostics tab follows mockup 02 (ADR 017):
+  - a wizard of six steps (Quick scan, path segments, flow test, loss direction, experiments,
+    report for the provider), each with a state read from the run, plus scan time, probes sent and
+    the network fingerprint check;
+  - the seven path segments with the evidence level of the finding that blames or clears each one;
+    a segment nothing points at gets no level;
+  - measurement warnings (the macOS Local Network block, with a button to its settings);
+  - the flow test as a heat map: one row per flow, one cell per attempt, per protocol group, with
+    dead and consistent flows and the p-value under random loss;
+  - the main finding card with where it may sit, what it clears, the locations (including "router
+    or ISP: cannot be determined from here") and "Why do we think so?";
+  - the suggested next steps, the most information for the least effort first, and the notes that
+    are not faults.
+- Demo mode loads the S10 fixture (`fixtures/original-session.json`, compiled in). It is read-only,
+  marked by a banner, and never reaches the database or the run list.
+- New commands `diagnostics_demo` and `diagnostics_run` return a view model built in Rust: message
+  ids and the finding texts' arguments formatted as in the CLI. The UI mirrors only that view. A
+  Rust test writes `demo-view.json` and the Vitest tests render the page from it.
+- The saved scans list picks the run shown above. The scan start and live progress of S11 stay.
+- Guided experiments (S18), evidence export and the provider report (S19) are shown disabled.
+- EN and PL texts in `diagnostics.ftl`.
+- Verified on macOS in the ad-hoc signed debug bundle: the demo renders every panel of mockup 02.
+
 ### S15: scheduler, monitors and storage (2026-12-13)
 
 - Continuous monitoring in the core (ADR 019, milestone M3 starts): `mynetdiag_core::monitor`.

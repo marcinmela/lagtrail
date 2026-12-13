@@ -21,5 +21,6 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [014](014-diagnostic-engine.md)                  | Diagnostic engine v1                                       | S10     |
 | [015](015-ui-bridge-and-app-shell.md)            | Core ↔ UI bridge and application shell                     | S11     |
 | [016](016-overview-and-connection.md)            | Overview and Connection tabs, network names                | S12     |
+| [017](017-diagnostics-tab.md)                    | Diagnostics tab                                            | S13     |
 | [018](018-tools-tab.md)                          | Tools tab                                                  | S14     |
 | [019](019-scheduler-monitors-and-storage.md)     | Scheduler, monitors and storage                            | S15     |
