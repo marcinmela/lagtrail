@@ -4,6 +4,39 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S18: experiments and comparison matrix (2026-12-13)
+
+- Guided experiments (DESIGN §9.2, ADR 021, milestone M4 starts): an experiment is a named series
+  of Quick scans, each made after one change. The catalog has eleven changes, each with
+  instructions, what it rules out, and the network it expects: the current state, again without
+  a change, cable ↔ Wi-Fi, another Wi-Fi band, without VPN or antivirus, another DNS server, router
+  restart, without the router, another router, another network.
+- A step shows the instructions and waits for the system to report a network change. It waits
+  for the network to settle, then checks the fingerprint against the home network with S12's
+  rule. As expected, it runs the same suite at once. Otherwise it says "expected the same network,
+  but you are on a different one" and asks. "Done" checks at any time.
+- The Comparisons tab follows mockup 04:
+  - the matrix, with one column per run, the run from a different network shaded and marked, and
+    "before / after restart";
+  - automatic conclusions (cable and Wi-Fi alike, the computer works elsewhere, another network
+    says nothing about the router, the restart cleared it, "router or ISP session: cannot be told
+    apart", "if it returns: save evidence first, then bypass the router", and the other cases);
+  - the next experiments, suggested ones first;
+  - "Save the evidence first" before a router restart;
+  - a read-only demo of the original session.
+- Diagnostics: the "Start" buttons of experiments work (S13 showed them disabled). The run shown
+  becomes the experiment's first run.
+- `mynetdiag-diagnosis::experiments` (changes, matrix rows read from the report, network
+  relation, conclusions, the pre-run check). `fixture::original_experiment()` and
+  `fixtures/original-experiment.json` hold the five runs of the original session: cable, Wi-Fi,
+  an unintended different network, the router restart, cable. `original_session()` is unchanged.
+- `mynetdiag-store::experiments`. No migration: the `experiment` table and `run.experiment_id`
+  exist, and `run.label` holds the change.
+- Twelve `comparisons_*` commands and the `experimentUpdated` event. EN and PL texts in
+  `comparisons.ftl`.
+- Verified by Rust and Vitest tests on the fixtures. A real network change and a real restart
+  were not exercised live.
+
 ### S13: Diagnostics tab (2026-12-13)
 
 - The Diagnostics tab follows mockup 02 (ADR 017):
