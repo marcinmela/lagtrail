@@ -1,0 +1,111 @@
+// What the monitors commands (app/src-tauri/src/commands/monitors.rs; S15, ADR 019; S16,
+// ADR 020) send and take. Field names are the Rust ones in camelCase.
+
+export type MonitorKind = 'icmp' | 'tcp' | 'dns' | 'http' | 'mtr' | 'flowTest' | 'publicIp' | 'ntp';
+
+export const MONITOR_KINDS: readonly MonitorKind[] = [
+  'icmp',
+  'tcp',
+  'dns',
+  'http',
+  'mtr',
+  'flowTest',
+  'publicIp',
+  'ntp',
+];
+
+/** `mynetdiag_core::monitor::MonitorConfig`: tagged by `kind`, unknown fields refused. */
+export type MonitorConfig =
+  | { kind: 'icmp'; target: string; count?: number; payloadLen?: number; timeoutMs?: number }
+  | { kind: 'tcp'; target: string; port: number; timeoutMs?: number }
+  | {
+      kind: 'dns';
+      server: string;
+      name: string;
+      recordType?: string;
+      randomSubdomain?: boolean;
+      timeoutMs?: number;
+    }
+  | { kind: 'http'; url: string; expectStatus?: number; timeoutMs?: number }
+  | { kind: 'mtr'; target: string; maxHops?: number }
+  | { kind: 'flowTest'; target: string; flows?: number; repetitions?: number; port?: number }
+  | { kind: 'publicIp' }
+  | { kind: 'ntp'; server: string };
+
+/** DESIGN §5.3. */
+export type SampleStatus = 'ok' | 'timeout' | 'error' | 'skipped' | 'blocked';
+
+export interface SampleView {
+  t: number;
+  valueMs: number | null;
+  status: SampleStatus;
+  stalled: boolean;
+}
+
+export interface MonitorView {
+  id: number;
+  /** Empty: named automatically from the type and target (`names.ts`). */
+  name: string;
+  kind: MonitorKind;
+  config: MonitorConfig;
+  intervalMs: number;
+  enabled: boolean;
+  created: number;
+  updated: number;
+  packetsPerSecond: number;
+  last: SampleView | null;
+}
+
+/** `monitors_create` / `monitors_update`. Always send `enabled`: it defaults to true. */
+export interface MonitorInput {
+  name: string;
+  intervalMs: number;
+  config: MonitorConfig;
+  enabled: boolean;
+}
+
+export interface SchedulerStatus {
+  started: boolean;
+  monitors: number;
+  running: number;
+  /** `GapReason`: why measurements are paused, if they are. */
+  paused: GapReason | null;
+  networkId: number | null;
+  metered: boolean;
+  online: boolean;
+}
+
+export interface MonitorsStatus {
+  scheduler: SchedulerStatus;
+  packetsPerSecond: number;
+  budgetPacketsPerSecond: number;
+  storage: { samples: number; aggregates: number; gaps: number; networks: number; bytes: number };
+  /** The database holds the generated week of `--monitors-seed-week`: nothing is measured. */
+  synthetic: boolean;
+}
+
+export type GapReason =
+  'sleep' | 'network-change' | 'metered' | 'offline' | 'paused' | 'not-running';
+
+export interface GapView {
+  start: number;
+  /** `null` while the gap is still open. */
+  end: number | null;
+  reason: GapReason;
+}
+
+export interface TemplateMonitor {
+  config: MonitorConfig;
+  intervalMs: number;
+}
+
+export type TemplateId = 'basic' | 'gaming' | 'remoteWork' | 'ispComplaint';
+
+export interface Template {
+  id: TemplateId;
+  /** `host`: the template asks for a host name, written `{host}` in its configurations. */
+  param: 'host' | null;
+  monitors: TemplateMonitor[];
+  /** Parts of the template this version cannot measure yet. */
+  missing: ('bufferbloat' | 'weeklyReport')[];
+}

@@ -1,5 +1,5 @@
-//! Commands of the Monitors tab (`app/ui/src/tabs/monitors/`; S15, ADR 019). The service lives
-//! in `crate::monitors`; S16 builds the tab on these commands.
+//! Commands of the Monitors tab (`app/ui/src/tabs/monitors/`; S15, ADR 019; S16, ADR 020). The
+//! service lives in `crate::monitors`.
 //!
 //! Every command runs its SQLite work off Tauri's main thread (`spawn_blocking`).
 
@@ -9,15 +9,36 @@ use mynetdiag_store::MonitorId;
 use tauri::{Manager, State};
 
 use super::{CommandError, CommandResult};
-use crate::monitors::{GapView, MonitorInput, MonitorView, Monitors, MonitorsStatus, SOAK_FLAG};
+use crate::monitors::templates::{self, Template};
+use crate::monitors::{
+    GapView, MonitorInput, MonitorView, Monitors, MonitorsStatus, SOAK_FLAG, seed,
+};
 use crate::state::AppState;
 
 /// Starts monitoring (`commands::setup`).
 pub fn setup(app: &mut tauri::App) {
     let state = app.state::<AppState>();
-    // The S04 spikes run several instances on one database; they measure no monitors.
-    let monitors = if std::env::args().any(|a| a.starts_with("--spike")) {
-        Monitors::detached(state.db.clone()).0
+    // A synthetic week for developing the tab (ADR 020): seed an empty database and exit.
+    if std::env::args().any(|a| a == seed::SEED_FLAG) {
+        // Only into a folder named on purpose, never the app's own data folder.
+        let code = if std::env::var_os(crate::db::DATA_DIR_ENV).is_some_and(|d| !d.is_empty()) {
+            seed::run(&Monitors::detached(state.db.clone()).0)
+        } else {
+            eprintln!(
+                "{}: set {} to an empty folder",
+                seed::SEED_FLAG,
+                crate::db::DATA_DIR_ENV
+            );
+            2
+        };
+        std::process::exit(code);
+    }
+    let detached = Monitors::detached(state.db.clone()).0;
+    // The S04 spikes run several instances on one database, and a seeded database holds
+    // generated samples: neither measures anything.
+    let monitors = if std::env::args().any(|a| a.starts_with("--spike")) || detached.is_synthetic()
+    {
+        detached
     } else {
         let soak = std::env::args().any(|a| a == SOAK_FLAG);
         Monitors::start(state.db.clone(), &state.engine, soak)
@@ -123,4 +144,21 @@ pub async fn monitors_series(
     })
     .await
     .map(tauri::ipc::Response::new)
+}
+
+/// The ready-made sets of monitors (DESIGN §10.1).
+#[tauri::command]
+pub fn monitors_templates() -> Vec<Template> {
+    templates::templates()
+}
+
+/// Creates the monitors of a template that are not there yet, all or none (the budget is
+/// checked for the whole set). `param` is the host name the "remote work" template asks for.
+#[tauri::command]
+pub async fn monitors_apply_template(
+    service: Service<'_>,
+    id: String,
+    param: Option<String>,
+) -> CommandResult<Vec<MonitorView>> {
+    blocking(&service, move |m| m.apply_template(&id, param.as_deref())).await
 }

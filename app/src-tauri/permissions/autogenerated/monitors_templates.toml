@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-templates"
+description = "Enables the monitors_templates command without any pre-configured scope."
+commands.allow = ["monitors_templates"]
+
+[[permission]]
+identifier = "deny-monitors-templates"
+description = "Denies the monitors_templates command without any pre-configured scope."
+commands.deny = ["monitors_templates"]

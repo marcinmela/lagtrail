@@ -13,7 +13,9 @@
 //! - **App Nap:** while at least one monitor is enabled, the engine thread holds
 //!   `mynetdiag_platform::activity::Activity` (ADR 006, decision 4).
 
+pub mod seed;
 pub mod series;
+pub mod templates;
 
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -125,6 +127,8 @@ pub struct MonitorsStatus {
     pub packets_per_second: f64,
     pub budget_packets_per_second: f64,
     pub storage: StorageView,
+    /// The database holds the synthetic week of `--monitors-seed-week`: nothing is measured.
+    pub synthetic: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -200,11 +204,20 @@ pub fn validate(
         )
         .map_err(invalid)?;
     }
-    let mut name: String = input.name.trim().chars().take(MAX_NAME).collect();
-    if name.is_empty() {
-        name = config.kind().to_owned();
-    }
+    // Empty means "automatic": the UI names the monitor after its type and target, in the
+    // user's language (ADR 020).
+    let name: String = input.name.trim().chars().take(MAX_NAME).collect();
     Ok((config, interval, name))
+}
+
+/// The stored name, or empty ("automatic") when there is none. Monitors saved before S16 by
+/// the Tools tab or without a name carry their kind as the name; they read as automatic too.
+fn display_name(row: &MonitorRow) -> String {
+    if row.name == row.kind {
+        String::new()
+    } else {
+        row.name.clone()
+    }
 }
 
 /// The monitors service, shared by the commands.
@@ -271,7 +284,7 @@ impl Monitors {
         let pps = parse(row).map_or(0.0, |m| packets_per_second(&m.config, m.interval));
         MonitorView {
             id: row.id,
-            name: row.name.clone(),
+            name: display_name(row),
             kind: row.kind.clone(),
             config,
             interval_ms: row.interval_ms,
@@ -420,7 +433,88 @@ impl Monitors {
             packets_per_second: pps,
             budget_packets_per_second: mynetdiag_core::monitor::BUDGET_PACKETS_PER_SECOND,
             storage: counts.into(),
+            synthetic: self.is_synthetic(),
         })
+    }
+
+    /// The database was filled by `--monitors-seed-week` (its monitors never run).
+    pub fn is_synthetic(&self) -> bool {
+        self.db
+            .lock()
+            .kv_get(seed::SYNTHETIC_KEY)
+            .ok()
+            .flatten()
+            .is_some()
+    }
+
+    /// Creates the monitors of a template that do not exist yet (same configuration), all or
+    /// none: the whole set is validated and checked against the budget first.
+    pub fn apply_template(
+        &self,
+        id: &str,
+        param: Option<&str>,
+    ) -> Result<Vec<MonitorView>, CommandError> {
+        let wanted = templates::instantiate(id, param).map_err(|e| match e {
+            templates::TemplateError::Unknown => CommandError::new("monitor-not-found"),
+            templates::TemplateError::Param => {
+                CommandError::with_detail("monitor-invalid", "target")
+            }
+        })?;
+        let store = self.db.lock();
+        let mut existing = store.monitors().map_err(storage)?;
+        let mut configs: Vec<MonitorConfig> = existing
+            .iter()
+            .filter_map(parse)
+            .map(|m| m.config)
+            .collect();
+        let mut planned = Vec::new();
+        for t in wanted {
+            let input = MonitorInput {
+                name: String::new(),
+                interval_ms: Some(t.interval_ms),
+                config: t.config,
+                enabled: true,
+            };
+            let (config, interval, name) = validate(&input, &existing)?;
+            if configs.contains(&config) {
+                continue;
+            }
+            // The next one is checked together with this one.
+            existing.push(MonitorRow {
+                id: -1,
+                name: name.clone(),
+                kind: config.kind().to_owned(),
+                config: config.to_json(),
+                interval_ms: interval.as_millis() as i64,
+                enabled: true,
+                created: 0,
+                updated: 0,
+            });
+            configs.push(config.clone());
+            planned.push((config, interval, name));
+        }
+        let now = now_ms();
+        let mut created = Vec::new();
+        for (config, interval, name) in planned {
+            let row = store
+                .create_monitor(
+                    &NewMonitor {
+                        name: &name,
+                        kind: config.kind(),
+                        config: &config.to_json(),
+                        interval_ms: interval.as_millis() as i64,
+                        enabled: true,
+                    },
+                    now,
+                )
+                .map_err(storage)?;
+            created.push(row);
+        }
+        drop(store);
+        for row in &created {
+            self.tell(row);
+        }
+        Ok(created.iter().map(|r| Monitors::view(r, None)).collect())
     }
 
     pub fn gaps(&self, from: i64, to: i64) -> Result<Vec<GapView>, CommandError> {

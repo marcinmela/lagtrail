@@ -1,2 +1,181 @@
 monitors-tab = Monitory
 monitors-description = Monitory ciągłe z ich stanem, wykresy wybranego monitora oraz jego ustawienia i alerty.
+
+## Nagłówek
+
+monitors-range = Zakres czasu
+monitors-range-1h = Ostatnia 1 h
+monitors-range-6h = Ostatnie 6 h
+monitors-range-24h = Ostatnie 24 h
+monitors-range-7d = Ostatnie 7 dni
+monitors-pause = Wstrzymaj wszystkie
+monitors-resume = Wznów
+monitors-paused = Pomiary są wstrzymane: { $reason }.
+monitors-synthetic = Ta baza zawiera wygenerowany tydzień przykładowych danych (tylko adresy dokumentacyjne). Nic nie jest mierzone.
+
+## Lista
+
+monitors-list-title = Monitory
+monitors-list-empty = Nie ma jeszcze monitorów. Dodaj monitor albo zacznij od szablonu.
+monitors-add = Dodaj monitor
+monitors-add-empty = Pusty monitor…
+monitors-add-template = Z szablonu
+monitors-column-name = Nazwa
+monitors-column-type = Typ
+monitors-column-every = Co
+monitors-column-state = Stan
+monitors-column-last-hour = Ostatnia 1 h
+monitors-sparkline = Ostatnia godzina: { $name }
+monitors-state-ok = OK
+monitors-state-warn = Uwaga
+monitors-state-down = Awaria
+monitors-state-off = Wył.
+monitors-state-waiting = Czeka
+monitors-every-seconds = { $n } s
+monitors-every-minutes = { $n } min
+monitors-every-hours = { $n } h
+monitors-budget = Łączny budżet sond: { $used } pakietów/s (limit { $limit }/s)
+monitors-database = Baza: { $size } · surowe próbki 14 dni · agregaty 1-minutowe 180 dni
+monitors-size-kb = { $n } kB
+monitors-size-mb = { $n } MB
+monitors-size-gb = { $n } GB
+
+## Nazwy automatyczne i typy
+
+monitors-name-gateway = Brama
+monitors-name-dns = DNS { $server }
+monitors-name-dns-gateway = DNS routera
+monitors-name-dns-system = DNS (systemowy)
+monitors-name-public-ip = Adres publiczny
+monitors-kind-icmp = ICMP
+monitors-kind-tcp = TCP
+monitors-kind-dns = DNS
+monitors-kind-http = HTTP
+monitors-kind-https = HTTPS
+monitors-kind-mtr = MTR
+monitors-kind-flow-test = Przepływy
+monitors-kind-public-ip = Publiczny IP
+monitors-kind-ntp = NTP
+monitors-type-icmp = Ping (ICMP)
+monitors-type-tcp = Połączenie TCP
+monitors-type-dns = Zapytanie DNS
+monitors-type-http = Żądanie HTTP(S)
+monitors-type-mtr = MTR (ścieżka)
+monitors-type-flow-test = Test przepływów
+monitors-type-public-ip = Adres publiczny i AS
+monitors-type-ntp = Zegar (NTP)
+
+## Wykresy
+
+monitors-chart-select = Wybierz monitor, aby zobaczyć jego wykresy.
+monitors-chart-icmp = Czas odpowiedzi (p10–p90)
+monitors-chart-tcp = Czas połączenia TCP (p10–p90)
+monitors-chart-dns = Czas odpowiedzi DNS (p10–p90)
+monitors-chart-http = Całkowity czas HTTP (p10–p90)
+monitors-chart-mtr = Czas do celu, MTR (p10–p90)
+monitors-chart-ntp = Czas odpowiedzi NTP (p10–p90)
+monitors-chart-runs = Przebiegi
+monitors-chart-no-value = Ten typ monitora nie zapisuje czasu; wykres poniżej pokazuje jego nieudane przebiegi.
+monitors-chart-failures-title = Przekroczenia czasu i błędy (% { $per })
+monitors-per-minute = na minutę
+monitors-per-5-minutes = na 5 minut
+monitors-per-hour = na godzinę
+monitors-chart-ms = ms
+monitors-chart-percent = %
+monitors-chart-max = Maksimum
+monitors-chart-stalled = Spóźniony takt (nie jest dowodem)
+monitors-chart-gaps = Brak pomiaru
+monitors-chart-lost = przekroczenia czasu
+monitors-chart-errors = błędy
+monitors-chart-zoomed = Powiększono · pokaż całość
+monitors-resolution-raw = Każda próbka
+monitors-resolution-1m = Przedziały 1-minutowe
+monitors-resolution-5m = Przedziały 5-minutowe
+monitors-resolution-1h = Przedziały 1-godzinne
+monitors-resolution-hint = Długie zakresy pokazują 10.–90. percentyl każdego przedziału i medianę; powiększ, aby zobaczyć drobniejsze przedziały.
+monitors-gap-sleep = Komputer był uśpiony
+monitors-gap-network-change = Zmieniła się sieć
+monitors-gap-metered = Połączenie taryfowe
+monitors-gap-offline = Brak połączenia
+monitors-gap-paused = Wstrzymane przez Ciebie
+monitors-gap-not-running = MyNetDiag nie działał
+
+## Edytor
+
+monitors-editor-title = Ustawienia monitora: { $name }
+monitors-editor-new = Nowy monitor
+monitors-field-type = Typ
+monitors-field-name = Nazwa
+monitors-field-name-automatic = Automatyczna
+monitors-field-enabled = Wł.
+monitors-field-start-now = Zacznij mierzyć
+monitors-field-target = Cel
+monitors-field-target-hint = Nazwa hosta, adres albo „gateway” dla routera bieżącej sieci.
+monitors-field-port = Port
+monitors-field-count = Zapytań na cykl
+monitors-field-timeout = Limit czasu
+monitors-field-default = Domyślny
+monitors-field-dns-server = Serwer DNS
+monitors-field-dns-server-hint = „system” dla resolwerów systemu, „gateway” dla routera albo adres.
+monitors-field-dns-name = Nazwa do sprawdzenia
+monitors-field-record-type = Typ rekordu
+monitors-field-random-subdomain = Losowa subdomena
+monitors-field-random-subdomain-hint = Za każdym razem pyta o nową nazwę, więc żadna pamięć podręczna nie odpowie.
+monitors-field-url = URL
+monitors-field-expect-status = Oczekiwany status
+monitors-field-expect-status-any = Dowolny 2xx lub 3xx
+monitors-field-max-hops = Maksymalnie przeskoków
+monitors-field-flows = Przepływy
+monitors-field-repetitions = Powtórzenia
+monitors-field-flow-port = Port TCP
+monitors-field-flow-port-icmp = ICMP echo
+monitors-field-ntp-server = Serwer NTP
+monitors-field-public-ip-hint = Sprawdza adres publiczny i jego sieć (AS) co interwał i po każdej zmianie sieci.
+monitors-field-interval = Interwał
+monitors-field-interval-unit = Jednostka interwału
+monitors-unit-seconds = sekundy
+monitors-unit-minutes = minuty
+monitors-unit-hours = godziny
+monitors-retention = Przechowywanie: surowe próbki 14 dni, potem agregaty 1-minutowe, 5-minutowe i godzinne.
+monitors-alerts-later = Alerty: jeszcze niedostępne w tej wersji.
+monitors-invalid-target = Wpisz nazwę hosta lub adres, który ten typ przyjmuje.
+monitors-invalid-port = Wpisz port od 1 do 65535.
+monitors-invalid-count = Wpisz od 1 do 10 zapytań na cykl.
+monitors-invalid-timeout = Wpisz limit czasu najwyżej 30 000 ms.
+monitors-invalid-name = Wpisz poprawną nazwę DNS.
+monitors-invalid-url = Wpisz adres URL zaczynający się od http:// lub https://.
+monitors-invalid-hops = Wpisz od 1 do 64 przeskoków.
+monitors-invalid-flows = Wpisz co najmniej 2 przepływy i 2 powtórzenia.
+monitors-invalid-interval = Ten interwał jest za krótki lub za długi dla tego typu monitora.
+monitors-save = Zapisz
+monitors-create = Utwórz monitor
+monitors-revert = Cofnij zmiany
+monitors-cancel = Anuluj
+monitors-close = Zamknij
+monitors-run-now = Uruchom teraz
+monitors-delete = Usuń
+monitors-delete-confirm = Usunąć razem z danymi?
+
+## Szablony (DESIGN §10.1)
+
+monitors-template-basic = Podstawowy
+monitors-template-basic-description = Brama, dwa publiczne resolwery pingiem i DNS systemu: czy to sieć domowa, internet czy rozwiązywanie nazw?
+monitors-template-gaming = Gry / wideo
+monitors-template-gaming-description = Jitter do bramy i do internetu (pięć zapytań na cykl), czas zestawiania połączenia i test przepływów, który znajduje uszkodzoną ścieżkę wśród równoległych.
+monitors-template-remote-work = Praca zdalna
+monitors-template-remote-work-description = Usługa Twojej firmy po nazwie: HTTPS, połączenie TCP i jego zapytanie DNS, a do tego łącze lokalne.
+monitors-template-isp-complaint = Reklamacja u dostawcy
+monitors-template-isp-complaint-description = Całą dobę, z gęstszym próbkowaniem: każdy odcinek ścieżki, MTR, test przepływów i adres publiczny, jako dowody dla dostawcy.
+monitors-template-host = Nazwa hosta firmy
+monitors-template-host-hint = Na przykład serwer VPN lub intranetu.
+monitors-template-missing-bufferbloat = Bufferbloat nie jest jeszcze mierzony; pojawi się w kolejnej wersji.
+monitors-template-missing-weekly-report = Raport tygodniowy pojawi się w kolejnej wersji; monitory już teraz zbierają do niego dane.
+monitors-template-existing = Monitory, które już masz z tymi samymi ustawieniami, nie są dodawane drugi raz. Wszystkie nowe monitory startują od razu.
+monitors-template-apply = Dodaj te monitory
+monitors-template-added =
+    { $count ->
+        [one] Dodano jeden monitor.
+        [few] Dodano { $count } monitory.
+       *[many] Dodano { $count } monitorów.
+    }
+monitors-template-nothing = Masz już wszystkie te monitory.

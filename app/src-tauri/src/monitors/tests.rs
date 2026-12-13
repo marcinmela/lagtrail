@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use mynetdiag_store::{SampleRow, SampleStatus};
+use mynetdiag_store::{NewMonitor, SampleRow, SampleStatus};
 use serde_json::json;
 
 use super::*;
@@ -28,7 +28,7 @@ fn a_monitor_is_created_with_defaults_and_the_scheduler_is_told() {
         .unwrap();
     assert_eq!(
         (view.name.as_str(), view.kind.as_str(), view.interval_ms),
-        ("icmp", "icmp", 5_000)
+        ("", "icmp", 5_000)
     );
     assert_eq!(
         view.config,
@@ -208,4 +208,142 @@ fn gaps_are_listed_with_their_reason() {
             reason: "sleep"
         }]
     );
+}
+
+/// The binary layout, pinned by bytes the UI's decoder reads too (`series.test.ts`, S16).
+#[test]
+fn series_bytes_match_the_ui_fixtures() {
+    use mynetdiag_store::{AggRow, Level, Series};
+    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let t = 1_765_000_200_000;
+    let agg = Series::Agg {
+        level: Level::FiveMinutes,
+        rows: vec![
+            AggRow {
+                monitor_id: 1,
+                t,
+                n: 30,
+                lost: 1,
+                errors: 0,
+                p10: Some(10.5),
+                p50: Some(12.25),
+                p90: Some(20.0),
+                max: Some(48.5),
+            },
+            AggRow {
+                monitor_id: 1,
+                t: t + 300_000,
+                n: 2,
+                lost: 2,
+                errors: 0,
+                p10: None,
+                p50: None,
+                p90: None,
+                max: None,
+            },
+        ],
+    };
+    assert_eq!(
+        hex(&series::encode(&agg)),
+        include_str!("../../../ui/src/tabs/monitors/fixtures/series-agg.hex").trim()
+    );
+    let sample = |dt: i64, value_ms, status, late_ms| SampleRow {
+        monitor_id: 1,
+        t: t + dt,
+        seq: 0,
+        value_ms,
+        status,
+        late_ms,
+        meta: None,
+        network_id: None,
+    };
+    let raw = Series::Raw(vec![
+        sample(0, Some(11.5), SampleStatus::Ok, 3),
+        sample(5_000, None, SampleStatus::Timeout, 2),
+        sample(10_000, Some(250.0), SampleStatus::Ok, 180),
+    ]);
+    assert_eq!(
+        hex(&series::encode(&raw)),
+        include_str!("../../../ui/src/tabs/monitors/fixtures/series-raw.hex").trim()
+    );
+}
+
+#[test]
+fn monitors_without_a_name_are_named_by_the_ui() {
+    let (m, _rx) = service();
+    let v = m.create(&input(json!({"kind": "publicIp"}))).unwrap();
+    assert_eq!(v.name, "");
+    // Saved before S16 (by the Tools tab, or unnamed by S15): the kind as the name.
+    m.db.lock()
+        .create_monitor(
+            &NewMonitor {
+                name: "tcp",
+                kind: "tcp",
+                config: r#"{"kind":"tcp","target":"192.0.2.1","port":443}"#,
+                interval_ms: 10_000,
+                enabled: false,
+            },
+            0,
+        )
+        .unwrap();
+    let mut named = input(json!({"kind": "icmp", "target": "gateway"}));
+    named.name = " Router ".into();
+    m.create(&named).unwrap();
+    let names: Vec<String> = m.list().unwrap().into_iter().map(|v| v.name).collect();
+    assert_eq!(names, ["", "", "Router"]);
+}
+
+#[test]
+fn a_template_creates_what_is_missing_all_or_nothing() {
+    let (m, mut rx) = service();
+    m.create(&input(json!({"kind": "icmp", "target": "gateway"})))
+        .unwrap();
+    let _ = rx.try_recv();
+    let created = m.apply_template("basic", None).unwrap();
+    // The gateway monitor is there already (same configuration).
+    assert_eq!(created.len(), 3);
+    assert!(created.iter().all(|v| v.enabled && v.name.is_empty()));
+    let mut told = 0;
+    while rx.try_recv().is_ok() {
+        told += 1;
+    }
+    assert_eq!(told, 3);
+    assert!(m.apply_template("basic", None).unwrap().is_empty());
+
+    assert_eq!(
+        m.apply_template("remoteWork", Some(""))
+            .unwrap_err()
+            .detail
+            .as_deref(),
+        Some("target")
+    );
+    assert_eq!(
+        m.apply_template("nope", None).unwrap_err().code,
+        "monitor-not-found"
+    );
+
+    // Over the budget: nothing of the template is stored.
+    let mut busy = input(json!({"kind": "icmp", "target": "192.0.2.1", "count": 10}));
+    busy.interval_ms = Some(4_000); // 2.5 packets/s each
+    for _ in 0..7 {
+        m.create(&busy).unwrap();
+    }
+    busy.interval_ms = Some(10_000); // 1 packet/s: 19.2 in all
+    m.create(&busy).unwrap();
+    // The template's new monitors add about 1.6 packets/s; the ones it shares with "basic"
+    // (same target, another interval) are not added again.
+    let before = m.list().unwrap().len();
+    assert_eq!(
+        m.apply_template("ispComplaint", None).unwrap_err().code,
+        "monitor-over-budget"
+    );
+    assert_eq!(m.list().unwrap().len(), before);
+}
+
+#[test]
+fn the_status_says_when_the_data_is_synthetic() {
+    let (m, _rx) = service();
+    assert!(!m.status().unwrap().synthetic);
+    super::seed::seed(&mut m.db.lock(), 1_765_000_000_000, 1).unwrap();
+    assert!(m.status().unwrap().synthetic);
 }
