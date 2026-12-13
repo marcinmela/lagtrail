@@ -454,12 +454,10 @@ mod tests {
             .local_addr()
             .unwrap()
             .port();
-        let result = query(
-            &Prober::default(),
-            &quick(LOOPBACK, port, Transport::Tcp),
-            &CancellationToken::new(),
-        )
-        .await;
+        // Windows reports a refused loopback connect only after its SYN retries (1–2 s).
+        let mut q = quick(LOOPBACK, port, Transport::Tcp);
+        q.timeout = Duration::from_secs(10);
+        let result = query(&Prober::default(), &q, &CancellationToken::new()).await;
         assert_eq!(
             result.status,
             ProbeStatus::Error(ErrorCode::ConnectionRefused)

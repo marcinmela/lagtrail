@@ -284,7 +284,11 @@ pub async fn http_request(
             .enable_all()
             .build()
             .ok()?;
-        Some(runtime.block_on(http::request(prober.limiter(), &spec, &cancel)))
+        let result = runtime.block_on(http::request(prober.limiter(), &spec, &cancel));
+        // Dropping a runtime waits for its blocking tasks, and a stuck `getaddrinfo` is one:
+        // leave it behind so Stop and the time limit end the run at once.
+        runtime.shutdown_background();
+        Some(result)
     })
     .await;
     if let Ok(Some(result)) = result {

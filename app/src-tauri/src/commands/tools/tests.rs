@@ -318,10 +318,12 @@ fn dns_servers_may_name_a_port() {
 #[test]
 fn ptr_queries_of_an_address_ask_its_reverse_name() {
     use mynetdiag_probe::DnsRecordType;
-    assert_eq!(
-        probes::query_name("192.0.2.1", DnsRecordType::Ptr),
-        ["1", "2", "0", "192", "in-addr", "arpa"].join(".")
-    );
+    let name = probes::query_name("192.0.2.1", DnsRecordType::Ptr);
+    let reversed = name
+        .strip_suffix(".in-addr.arpa")
+        .expect("an in-addr.arpa name");
+    let octets: Vec<&str> = reversed.split('.').rev().collect();
+    assert_eq!(octets.join("."), "192.0.2.1");
     assert_eq!(
         probes::query_name("2001:db8::1", DnsRecordType::Ptr),
         "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa"
