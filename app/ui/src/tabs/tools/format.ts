@@ -298,7 +298,7 @@ export function copyText(t: T, run: ToolRun, formatDateTime: (ms: number) => str
       if (result.status !== null) {
         lines.push(`${t('tools-http-status')}: ${result.version ?? ''} ${result.status}`.trim());
       }
-      if (result.error) {
+      if (result.error && result.error.kind !== 'cancelled') {
         lines.push(
           t('tools-http-failed', {
             phase: phaseText(t, result.error.phase),

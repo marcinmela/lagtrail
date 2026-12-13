@@ -1,5 +1,4 @@
 import {
-  Badge,
   NumberInput,
   SegmentedControl,
   Select,
@@ -24,7 +23,7 @@ function verdictColor(verdict: HopVerdict): string {
     case 'destination':
       return 'teal';
     case 'responding':
-      return 'gray';
+      return 'dimmed';
     default:
       return 'yellow';
   }
@@ -79,9 +78,10 @@ function HopTable({ result }: { result: TraceResult }) {
               <Table.Td>{ms(t, h.maxMs)}</Table.Td>
               <Table.Td>{ms(t, h.stdevMs)}</Table.Td>
               <Table.Td>
-                <Badge size="sm" variant="light" color={verdictColor(h.verdict)}>
+                {/* Plain text, not a badge: the longer verdicts must wrap, not be cut. */}
+                <Text size="sm" c={verdictColor(h.verdict)}>
                   {verdictText(t, h.verdict)}
-                </Badge>
+                </Text>
               </Table.Td>
             </Table.Tr>
           ))}

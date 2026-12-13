@@ -49,7 +49,8 @@ function Timing({ http }: { http: HttpView }) {
   ];
   return (
     <Stack gap="sm">
-      {http.error && (
+      {/* A request the user stopped is not a failure: the run's state already says so. */}
+      {http.error && http.error.kind !== 'cancelled' && (
         <Alert color="orange" variant="light">
           {t('tools-http-failed', {
             phase: phaseText(t, http.error.phase),
