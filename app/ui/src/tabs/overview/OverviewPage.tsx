@@ -192,10 +192,10 @@ export function OverviewPage() {
           <ConnectionPath path={data.path} />
           <KpiTiles path={data.path} />
           <Grid>
-            <Grid.Col span={{ base: 12, lg: 8 }}>
+            <Grid.Col span={{ base: 12, md: 8 }}>
               <ChartCard summary={data} />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, lg: 4 }}>
+            <Grid.Col span={{ base: 12, md: 4 }}>
               <EventsPanel events={data.events} />
             </Grid.Col>
           </Grid>

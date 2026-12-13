@@ -241,7 +241,7 @@ impl Live {
         });
         Live {
             os: snapshot.os.to_owned(),
-            os_version: snapshot.os_version.clone(),
+            os_version: snapshot.os_version.as_deref().map(version_number),
             kind: route.map(|r| r.kind),
             speed_bps: interface.and_then(|i| i.link.transmit_bps.or(i.link.receive_bps)),
             duplex: interface.and_then(|i| i.link.duplex),
@@ -249,6 +249,15 @@ impl Live {
             errors,
         }
     }
+}
+
+/// The version number of an OS version text: macOS says "Version 27.0.1 (Build 25A123)", in
+/// English whatever the UI's language. The text as is when it has no number.
+pub fn version_number(text: &str) -> String {
+    text.split_whitespace()
+        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))
+        .unwrap_or(text)
+        .to_owned()
 }
 
 /// The Overview from the live state, the newest usable scan and the recent scans.

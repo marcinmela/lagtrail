@@ -230,3 +230,10 @@ fn health_follows_the_strongest_blame() {
     assert_eq!(segment_health(&[], &[Segment::Isp], true), Health::Ok);
     assert_eq!(segment_health(&[], &[Segment::Isp], false), Health::Unknown);
 }
+
+#[test]
+fn os_versions_keep_only_the_number() {
+    assert_eq!(version_number("Version 27.0.1 (Build 25A123)"), "27.0.1");
+    assert_eq!(version_number("27.0"), "27.0");
+    assert_eq!(version_number("Sonoma"), "Sonoma");
+}

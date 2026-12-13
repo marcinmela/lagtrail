@@ -47,7 +47,7 @@ export function KpiTiles({ path }: { path: PathNode[] }) {
   const dns = stats(path, 'dns');
   const loss = lossFraction(internet);
   return (
-    <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }}>
+    <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }}>
       <Tile
         label={t('overview-kpi-latency')}
         value={msText(t, internet?.medianMs)}

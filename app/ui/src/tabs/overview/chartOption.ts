@@ -19,7 +19,8 @@ export interface ChartLabels {
   dns: string;
   loss: string;
   latencyAxis: string;
-  lossAxis: string;
+  /** Unit after the loss axis values ("%"). */
+  lossUnit: string;
 }
 
 /** `[t0, v0, t1, v1, …]`, a gap as NaN. */
@@ -64,7 +65,15 @@ export function chartOption(chart: Chart, labels: ChartLabels): EChartsCoreOptio
     ],
     yAxis: [
       { type: 'value', gridIndex: 0, min: 0, name: labels.latencyAxis },
-      { type: 'value', gridIndex: 1, min: 0, max: 100, name: labels.lossAxis, splitNumber: 2 },
+      {
+        type: 'value',
+        gridIndex: 1,
+        min: 0,
+        max: 100,
+        splitNumber: 2,
+        // A name above the small loss grid would overlap the latency axis: label the values.
+        axisLabel: { formatter: `{value} ${labels.lossUnit}` },
+      },
     ],
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     series: [

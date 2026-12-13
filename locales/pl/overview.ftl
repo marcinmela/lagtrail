@@ -106,7 +106,7 @@ overview-chart-internet = internet (mediana celów)
 overview-chart-dns = DNS
 overview-chart-loss = utrata
 overview-chart-latency-axis = ms
-overview-chart-loss-axis = utrata %
+overview-chart-loss-unit = %
 
 ## Zdarzenia
 

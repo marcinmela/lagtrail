@@ -252,7 +252,7 @@ describe('chartOption', () => {
       dns: 'DNS',
       loss: 'loss',
       latencyAxis: 'ms',
-      lossAxis: 'loss %',
+      lossUnit: '%',
     }) as {
       animation: boolean;
       series: { type: string; name: string; data: unknown; sampling?: string }[];

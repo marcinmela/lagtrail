@@ -40,7 +40,7 @@ export function LatencyChart({ chart, height = 320 }: { chart: Chart; height?: n
         dns: t('overview-chart-dns'),
         loss: t('overview-chart-loss'),
         latencyAxis: t('overview-chart-latency-axis'),
-        lossAxis: t('overview-chart-loss-axis'),
+        lossUnit: t('overview-chart-loss-unit'),
       }),
       backgroundColor: 'transparent',
     };

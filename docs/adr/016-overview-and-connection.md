@@ -158,3 +158,19 @@ placeholder numbers (DESIGN §5.3):
   on `scanFinished`, the no-scan and other-network states, Polish; the chart option (gaps, no
   sampling, no animation, typed arrays); the Connection tab's fingerprint, interfaces, DNS, VPN
   and proxy, permissions, naming and renaming, a network without a gateway, Polish.
+- **Live, macOS 27** (ad-hoc signed debug bundle opened with `open`, its own `MYNETDIAG_DATA_DIR`,
+  in Polish, 2026-12-13). No values are recorded here.
+  - Before any scan, the Overview showed the network chip (unnamed, cable, speed), "No scan yet",
+    grey boxes and "—" in the tiles.
+  - "Run diagnostics" started a Quick scan and opened Diagnostics. Back in the Overview after it
+    finished, every box was green with its values, the tiles were filled, the chart showed the
+    gateway, internet and DNS lines with their rounds, and the header showed the provider's AS
+    and "No problem found".
+  - The Connection tab showed the fingerprint, with the public part "from the scan of …", the
+    permissions, the relevant interfaces, the default route with the other connection, DNS
+    resolvers, VPN and proxy. Naming the network changed the title and listed it as current
+    among named networks.
+  - Fixed afterwards and checked only by the tests: the macOS version text ("Version … (Build
+    …)") is cut to its number; the tiles and the chart beside the events now use the medium
+    breakpoint (the tiles wrapped 3 + 2 at a 1200-pixel window); the loss axis has no title
+    above it any more, which overlapped the latency axis.

@@ -103,7 +103,7 @@ overview-chart-internet = internet (median of the targets)
 overview-chart-dns = DNS
 overview-chart-loss = loss
 overview-chart-latency-axis = ms
-overview-chart-loss-axis = loss %
+overview-chart-loss-unit = %
 
 ## Events
 
