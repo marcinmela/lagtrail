@@ -312,7 +312,81 @@ impl Evidence {
     }
 }
 
-/// ARP state of `ip` according to `/usr/sbin/arp -n`: `Some(true)` complete entry,
+/// Why a Local Network check is being considered. See [`CheckPolicy`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trigger {
+    /// The app or a test run starts and has no verdict yet.
+    Startup,
+    /// A debounced network change that may mean another network: a new primary interface or
+    /// gateway ([`crate::local::events::Change::affects_path`]).
+    NetworkChanged,
+    /// A LAN result contradicts the cached verdict: an immediate `EHOSTUNREACH` from a LAN host
+    /// while the verdict is not "blocked", or a LAN host that answered while it is "blocked".
+    /// The user can change the permission in System Settings at any time.
+    Contradiction,
+    /// The user opened the "Permission status" screen or asked to check again.
+    UserRequest,
+}
+
+/// Minimum time between checks caused by a network change.
+pub const MIN_INTERVAL_NETWORK_CHANGE: Duration = Duration::from_secs(5);
+/// Minimum time between checks caused by a contradicting LAN result.
+pub const MIN_INTERVAL_CONTRADICTION: Duration = Duration::from_secs(60);
+/// Minimum time between checks the user asked for (protects against repeated clicks).
+pub const MIN_INTERVAL_USER: Duration = Duration::from_secs(2);
+
+/// When to run [`check`] (decided in S06).
+///
+/// One check sends two UDP datagrams and two TCP connection attempts on the LAN plus one UDP
+/// datagram to TEST-NET-1 and takes 1–4 s, so it is event-driven, never periodic:
+///
+/// - once at startup;
+/// - after each network change that may mean another network, at most every
+///   [`MIN_INTERVAL_NETWORK_CHANGE`];
+/// - when a LAN result contradicts the verdict, at most every [`MIN_INTERVAL_CONTRADICTION`];
+/// - when the user asks, at most every [`MIN_INTERVAL_USER`].
+///
+/// Between checks the last verdict is used. Off macOS the verdict is "not applicable" and no
+/// check runs again.
+#[derive(Debug, Clone, Default)]
+pub struct CheckPolicy {
+    last: Option<(Instant, Verdict)>,
+}
+
+impl CheckPolicy {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Whether to run a check now.
+    pub fn should_check(&self, trigger: Trigger, now: Instant) -> bool {
+        let Some((at, verdict)) = self.last else {
+            return true;
+        };
+        if verdict == Verdict::NotApplicable {
+            return false;
+        }
+        let since = now.saturating_duration_since(at);
+        match trigger {
+            Trigger::Startup => false,
+            Trigger::NetworkChanged => since >= MIN_INTERVAL_NETWORK_CHANGE,
+            Trigger::Contradiction => since >= MIN_INTERVAL_CONTRADICTION,
+            Trigger::UserRequest => since >= MIN_INTERVAL_USER,
+        }
+    }
+
+    /// Records the verdict of a check that finished at `now`.
+    pub fn record(&mut self, verdict: Verdict, now: Instant) {
+        self.last = Some((now, verdict));
+    }
+
+    /// The cached verdict.
+    pub fn verdict(&self) -> Option<Verdict> {
+        self.last.map(|(_, v)| v)
+    }
+}
+
+/// ARP state of `ip` according to `/usr/sbin/arp -n`:`Some(true)` complete entry,
 /// `Some(false)` none or incomplete, `None` the tool failed or timed out ([`TIMEOUT`]).
 pub fn arp_entry(ip: Ipv4Addr) -> Option<bool> {
     let mut child = Command::new("/usr/sbin/arp")
@@ -551,6 +625,37 @@ mod tests {
         assert_eq!(parse_arp_output(incomplete), Some(false));
         assert_eq!(parse_arp_output(""), None);
         assert_eq!(parse_arp_output("arp: bad input\n"), None);
+    }
+
+    #[test]
+    fn check_policy() {
+        let t0 = Instant::now();
+        let s = |secs: u64| t0 + Duration::from_secs(secs);
+        let mut p = CheckPolicy::new();
+        // Without a verdict, everything checks.
+        for trigger in [
+            Trigger::Startup,
+            Trigger::NetworkChanged,
+            Trigger::Contradiction,
+            Trigger::UserRequest,
+        ] {
+            assert!(p.should_check(trigger, t0), "{trigger:?}");
+        }
+        p.record(Verdict::Allowed, t0);
+        assert_eq!(p.verdict(), Some(Verdict::Allowed));
+        // Never again at startup, and never just because time passed.
+        assert!(!p.should_check(Trigger::Startup, s(3600)));
+        assert!(!p.should_check(Trigger::NetworkChanged, s(4)));
+        assert!(p.should_check(Trigger::NetworkChanged, s(5)));
+        assert!(!p.should_check(Trigger::Contradiction, s(59)));
+        assert!(p.should_check(Trigger::Contradiction, s(60)));
+        assert!(!p.should_check(Trigger::UserRequest, s(1)));
+        assert!(p.should_check(Trigger::UserRequest, s(2)));
+        // A clock that went backwards (or `now` before the record) does not panic.
+        assert!(!p.should_check(Trigger::UserRequest, t0));
+        // Off macOS nothing runs again.
+        p.record(Verdict::NotApplicable, s(10));
+        assert!(!p.should_check(Trigger::UserRequest, s(1000)));
     }
 
     #[test]

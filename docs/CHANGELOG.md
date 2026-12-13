@@ -4,6 +4,28 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S06: platform adapters for the local connection (2026-12-12)
+
+- `mynetdiag-platform::local`: interfaces and addresses, the default route and other active
+  connections, wired link speed and duplex, the routing table, DNS resolvers (default, per-domain,
+  scoped), proxy, VPN tunnels and services, 64-bit interface counters, UDP/TCP statistics and the
+  A10 permission checks. Each part is `ok`, `unsupported` or `failed`.
+  - Complete on macOS.
+  - Windows and Linux: what `netdev` provides; the rest is `unsupported` until S23 and S24.
+- Network change events: a pure diff of two states, triggered by the `PF_ROUTE` socket on macOS
+  and by polling elsewhere. A Wi-Fi ↔ cable switch is reported as a primary interface change.
+- `local_network::CheckPolicy`: the Local Network check runs at startup, after a path change, on a
+  contradicting LAN result and on request, never on a timer.
+- `activity::Activity`: the App Nap guard from ADR 006, ended on drop.
+- `mynetdiag local [--json] [--watch] [--no-lan-check]` in the CLI, with English and Polish text.
+  `Localizer::format_attribute` formats a message's `.body`.
+- DESIGN §6: the Local Network row follows ADR 005 instead of the ARP-based check.
+- ADR 010 records the sources, the macOS findings (TCP statistics hidden from unprivileged
+  processes, idle ports that look "running", the system's own `utun` interfaces) and the check
+  cadence.
+- Verified by the maintainer: unplugging and plugging back the cable while Wi-Fi stays connected
+  is reported as a primary interface change both ways.
+
 ### Flaky TCP source-port test (2026-12-13)
 
 - Fixed `tcp_connects_repeatedly_from_the_same_port`, which timed out once on the macOS runner.

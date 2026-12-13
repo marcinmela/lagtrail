@@ -1,12 +1,19 @@
-//! Platform adapters for macOS / Windows / Linux (DESIGN §6). Implemented from S06.
+//! Platform adapters for macOS / Windows / Linux (DESIGN §5.2, §6).
 //!
-//! Crate created in S01 as an empty skeleton (docs/PLAN.md, section 3).
+//! - [`local`] (S06): the local connection (interfaces, addresses, routes, DNS, proxy, VPN,
+//!   counters, UDP/TCP statistics), the permission checks of test A10 and network change events.
+//! - [`activity`] (S06): the macOS App Nap guard for monitoring (ADR 006).
+//! - [`wifi`] and [`permissions`] come from the S03 spike (ADR 005): read paths for the Wi-Fi
+//!   connection and checks for the OS permissions that hide data or block LAN traffic.
+//! - [`report`] is the redacted S03 spike report (`examples/wifi_spike.rs`, the app's
+//!   `wifi-spike` feature).
 //!
-//! The [`wifi`] and [`permissions`] modules come from the S03 spike (ADR 005): read paths for
-//! the Wi-Fi connection and checks for the OS permissions that hide data or block LAN traffic.
-//! They are not wired into the UI yet; `examples/wifi_spike.rs` and the `wifi-spike` feature of
-//! the app run them.
+//! The adapters are free functions behind `cfg`, not the trait objects sketched in DESIGN §5.2:
+//! each OS has exactly one implementation, chosen at compile time (ADR 010).
 
+pub mod activity;
+pub mod local;
 pub mod permissions;
+pub mod process;
 pub mod report;
 pub mod wifi;
