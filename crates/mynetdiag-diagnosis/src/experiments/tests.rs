@@ -242,6 +242,18 @@ fn a_restart_that_does_not_help() {
 }
 
 #[test]
+fn another_fault_after_a_restart_is_not_the_old_one_remaining() {
+    // Right after the restart the router's internet side is still coming up: a different
+    // finding, neither "cleared" nor "did not help".
+    let mut after = col(Change::RouterRestart, Same, WiFi, F);
+    after.main_finding = Some(FindingId::InternetUnreachable);
+    let columns = [col(Change::Baseline, Same, WiFi, F), after];
+    let got = ids(&columns);
+    assert!(!got.contains(&RestartDidNotHelp), "{got:?}");
+    assert!(!got.contains(&ClearedByRestart), "{got:?}");
+}
+
+#[test]
 fn bypassing_the_router_tells_router_from_isp() {
     let fixed = [
         col(Change::Baseline, Same, Cable, F),

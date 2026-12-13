@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Box,
   Button,
@@ -12,6 +13,7 @@ import {
 } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useId, useState } from 'react';
+import { errorText } from '../../api';
 import { useT } from '../../i18n';
 import { useStartFromRun } from '../comparisons/queries';
 import type { Change } from '../comparisons/types';
@@ -225,6 +227,11 @@ export function NextStepsCard({ view }: { view: DiagnosticsView }) {
             </Box>
           ))}
         </Box>
+        {start.isError && (
+          <Alert color="red" role="alert" p="xs">
+            {errorText(t, start.error)}
+          </Alert>
+        )}
       </Stack>
     </Paper>
   );

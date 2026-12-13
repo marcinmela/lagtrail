@@ -277,6 +277,37 @@ describe('a stored experiment', () => {
     expect(called(backend, 'comparisons_run')[1]?.args).toEqual({ id: 3 });
   });
 
+  it('offers to run again when the automatic run fails', async () => {
+    const step: StepView = {
+      experimentId: 3,
+      change: 'to_cable',
+      changeId: 'comparisons-change-to-cable',
+      started: 7,
+      phase: 'checked',
+      check: {
+        relation: 'same',
+        expect: 'same_network',
+        interface: 'en5',
+        interfaceKind: 'ethernet',
+        gateway: '192.168.50.1',
+        networkOk: true,
+        interfaceOk: true,
+      },
+    };
+    const backend = fakeBackend({
+      comparisons_list: () => [item],
+      comparisons_view: () => stored,
+      comparisons_step: () => step,
+      comparisons_run: () => {
+        throw { code: 'scan-already-running', detail: '5' };
+      },
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openTab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Run the tests' }));
+    await waitFor(() => expect(called(backend, 'comparisons_run')).toHaveLength(2));
+  });
+
   it('creates an experiment and measures the current state first', async () => {
     const backend = fakeBackend({
       comparisons_list: () => [],

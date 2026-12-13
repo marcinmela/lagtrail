@@ -91,7 +91,9 @@ columns they rest on. The texts are in `comparisons.ftl` and take the column let
   - the other-network note;
   - a change on this computer or the Wi-Fi that cleared the fault; a repeat that flipped
     (intermittent);
-  - the restart: cleared, or did not help;
+  - the restart: cleared (no fault after it), or did not help (the **same** main finding
+    after it). Another finding right after a restart (the router's internet side still coming
+    up) is neither;
   - without the router / another router: the router is the cause, or the cause is beyond it;
   - if the restart cleared it and no router test was made: "router (NAT) or the ISP session,
     cannot be told apart", and "if it returns: save the evidence first, then bypass the router";
@@ -227,3 +229,7 @@ column, automatic conclusions beside it, and the next experiment below them.
   - the evidence advice.
 - Not exercised live: a real network change, the system watcher's events and a real restart.
   They need the user's clicks.
+- The ad-hoc signed debug bundle was built and launched with its own `MYNETDIAG_DATA_DIR`, then
+  quit, **without viewing the tab**: the window tools address an app by its bundle id, which the
+  running soak instance (ADR 019) shares, so a click could have reached the soak app. The demo's
+  layout is checked only by the Vitest tests.

@@ -6,6 +6,7 @@
 //! run starts: a step cut short by quitting the app leaves no trace.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -330,7 +331,11 @@ pub fn watch(steps: Steps, begun: Begun, read: impl Fn() -> Option<Fingerprint> 
                 }
             };
             let wait = wait_for_settled_change(
-                |timeout| watcher.recv_timeout(timeout).ok().map(|_| ()),
+                |timeout| match watcher.recv_timeout(timeout) {
+                    Ok(_) => Event::Change,
+                    Err(RecvTimeoutError::Timeout) => Event::Quiet,
+                    Err(RecvTimeoutError::Disconnected) => Event::Closed,
+                },
                 &stop,
                 || steps.settling(token),
                 || read().is_some_and(|fp| steps.checked(token, &fp)),
@@ -344,6 +349,17 @@ pub fn watch(steps: Steps, begun: Begun, read: impl Fn() -> Option<Fingerprint> 
     }
 }
 
+/// What the watcher gave within one poll.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Event {
+    /// A network change.
+    Change,
+    /// Nothing.
+    Quiet,
+    /// The watcher is gone: stop waiting (only "Done" moves on).
+    Closed,
+}
+
 /// How [`wait_for_settled_change`] ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wait {
@@ -353,11 +369,12 @@ pub enum Wait {
 }
 
 /// The waiting loop, apart from the system's watcher (tests drive it with a fake one).
-/// `next_event(timeout)` returns `Some` for a network event; `settling()` is called on each;
+/// `next_event(timeout)` reports a change, nothing, or a closed watcher; `settling()` is called
+/// on each change;
 /// `check()` once the network has been quiet for [`SETTLE`], and the loop ends when it returns
 /// true (else it waits for the next change).
 pub fn wait_for_settled_change(
-    mut next_event: impl FnMut(Duration) -> Option<()>,
+    mut next_event: impl FnMut(Duration) -> Event,
     stop: &AtomicBool,
     mut settling: impl FnMut() -> bool,
     mut check: impl FnMut() -> bool,
@@ -373,7 +390,7 @@ pub fn wait_for_settled_change(
 }
 
 fn wait_with_clock(
-    next_event: &mut dyn FnMut(Duration) -> Option<()>,
+    next_event: &mut dyn FnMut(Duration) -> Event,
     stop: &AtomicBool,
     settling: &mut dyn FnMut() -> bool,
     check: &mut dyn FnMut() -> bool,
@@ -389,11 +406,15 @@ fn wait_with_clock(
         if now() >= deadline {
             return Wait::GaveUp;
         }
-        if next_event(POLL).is_some() {
-            last_change = Some(now());
-            if !settling() {
-                return Wait::Stopped;
+        match next_event(POLL) {
+            Event::Change => {
+                last_change = Some(now());
+                if !settling() {
+                    return Wait::Stopped;
+                }
             }
+            Event::Quiet => {}
+            Event::Closed => return Wait::GaveUp,
         }
         if last_change.is_some_and(|t| now().duration_since(t) >= settle) {
             last_change = None;
@@ -513,9 +534,12 @@ mod tests {
                 let elapsed = t.get() - start;
                 let due = ev.last().is_some_and(|at| *at <= elapsed);
                 t.set(t.get() + poll);
-                due.then(|| {
+                if due {
                     ev.pop();
-                })
+                    Event::Change
+                } else {
+                    Event::Quiet
+                }
             },
             &stop,
             &mut || true,
@@ -543,7 +567,7 @@ mod tests {
         let wait = wait_with_clock(
             &mut |poll| {
                 t.set(t.get() + poll);
-                None
+                Event::Quiet
             },
             &stop,
             &mut || true,
@@ -554,7 +578,7 @@ mod tests {
         assert_eq!(wait, Wait::GaveUp);
         stop.store(true, Ordering::Relaxed);
         let wait = wait_with_clock(
-            &mut |_| None,
+            &mut |_| Event::Quiet,
             &stop,
             &mut || true,
             &mut || true,
@@ -562,5 +586,16 @@ mod tests {
             (SETTLE, WAIT_LIMIT),
         );
         assert_eq!(wait, Wait::Stopped);
+        // A watcher that closed gives up at once instead of spinning.
+        let open = AtomicBool::new(false);
+        let wait = wait_with_clock(
+            &mut |_| Event::Closed,
+            &open,
+            &mut || true,
+            &mut || true,
+            Instant::now,
+            (SETTLE, WAIT_LIMIT),
+        );
+        assert_eq!(wait, Wait::GaveUp);
     }
 }

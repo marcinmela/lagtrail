@@ -159,7 +159,18 @@ export function StepCard({ view, step }: { view: ComparisonsView; step: StepView
                 {line}
               </Text>
             ))}
-            {expected ? (
+            {expected && run.isError ? (
+              // The automatic run failed (e.g. another scan runs): let the user try again.
+              <Group>
+                <Button
+                  size="xs"
+                  leftSection={<IconPlayerPlay size={14} />}
+                  onClick={() => run.mutate({ id })}
+                >
+                  {t('comparisons-step-run')}
+                </Button>
+              </Group>
+            ) : expected ? (
               <Group gap="sm">
                 <Loader size="xs" />
                 <Text size="sm">{t('comparisons-step-starting')}</Text>

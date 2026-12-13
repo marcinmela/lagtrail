@@ -723,11 +723,22 @@ pub fn conclude(columns: &[Column]) -> Vec<Conclusion> {
         } else {
             before
         };
-        let still: Vec<usize> = epoch.iter().copied().filter(|&i| fault(i)).collect();
-        if still.is_empty() {
+        let faulty: Vec<usize> = epoch.iter().copied().filter(|&i| fault(i)).collect();
+        // "Did not help" only for the same fault: right after a restart the router's internet
+        // side may still be coming up, which is another finding, not the old one remaining.
+        let still: Vec<usize> = faulty
+            .iter()
+            .copied()
+            .filter(|&i| {
+                before
+                    .iter()
+                    .any(|&b| columns[b].main_finding == columns[i].main_finding)
+            })
+            .collect();
+        if faulty.is_empty() {
             cleared_by_restart = true;
             out.push(conclusion(ClearedByRestart, epoch.clone(), before));
-        } else {
+        } else if !still.is_empty() {
             out.push(conclusion(RestartDidNotHelp, still, before));
         }
     }

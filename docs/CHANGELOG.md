@@ -35,7 +35,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - Twelve `comparisons_*` commands and the `experimentUpdated` event. EN and PL texts in
   `comparisons.ftl`.
 - Verified by Rust and Vitest tests on the fixtures. A real network change and a real restart
-  were not exercised live.
+  were not exercised live, and the tab was not viewed in the built app (the soak app shares its
+  bundle id).
 
 ### S13: Diagnostics tab (2026-12-13)
 
