@@ -448,6 +448,22 @@ async fn ten_monitors_for_a_day_with_a_sleep_and_a_network_change() {
             );
             assert_eq!(status.counters.network_changes, 1);
             drop(store);
+            // `MYNETDIAG_SOAK_KEEP=<folder>` keeps the database, e.g. to try
+            // tools/monitors-soak/check.py on it (synthetic data only).
+            if let Some(keep) = std::env::var_os("MYNETDIAG_SOAK_KEEP") {
+                std::fs::create_dir_all(&keep).unwrap();
+                h.sink
+                    .store
+                    .borrow()
+                    .connection()
+                    .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+                    .unwrap();
+                std::fs::copy(
+                    dir.join("test.sqlite3"),
+                    std::path::Path::new(&keep).join("mynetdiag.sqlite3"),
+                )
+                .unwrap();
+            }
             let _ = std::fs::remove_dir_all(dir);
         })
         .await;

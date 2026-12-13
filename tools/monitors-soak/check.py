@@ -35,7 +35,10 @@ def open_db(path):
     size = os.path.getsize(path)
     wal = path + "-wal"
     wal_size = os.path.getsize(wal) if os.path.exists(wal) else 0
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # A WAL database opens read-only only while its -shm file exists (the app is running);
+    # after the app quit, open it as immutable.
+    flags = "mode=ro" if os.path.exists(path + "-shm") else "mode=ro&immutable=1"
+    conn = sqlite3.connect(f"file:{path}?{flags}", uri=True)
     return conn, size, wal_size
 
 
