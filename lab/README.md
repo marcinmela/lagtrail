@@ -17,9 +17,11 @@ GitHub runner and runs one integration test per scenario.
 - Hops from the computer: the router (TTL 1), the ISP (TTL 2), the server (TTL 3).
 - IPv4 leaves the router through NAT (masquerade); IPv6 is routed.
 - The internet runs `servers/labsrv.py` (Python standard library):
-  - UDP and TCP echo on port 7, a TCP port that accepts and closes (443);
+  - UDP and TCP echo on port 7, a TCP port that accepts and closes (443; also on the
+    resolver's addresses);
   - HTTP on port 80: `/small`, `/big` (256 KiB) and `POST /upload`;
-  - DNS with the zone `www.lab.example` (A and AAAA) and `resolver.lab.example`, whose A record
+  - DNS (on the resolver's addresses, and on `192.0.2.10` for the diagnosis tests) with the
+    zone `www.lab.example` (A and AAAA) and `resolver.lab.example`, whose A record
     is the address of the DNS server that answered.
 - Nothing else answers: `192.0.2.99` is a silent address, UDP port 9 is closed.
 - Every address is from a documentation range or the synthetic LAN placeholder in
@@ -34,13 +36,15 @@ GitHub runner and runs one integration test per scenario.
 | `netem`          | Delay, jitter and random loss on the router–ISP link (`tc netem`).                                                                                            | `--delay MS --jitter MS --loss PERCENT --direction up/down/both` |
 | `dead-flows`     | The ISP drops a fixed subset of TCP/UDP flows: those whose 5-tuple hashes (nftables `jhash`, after NAT) into the first `PERCENT` of 100 buckets. ICMP passes. | `--percent N --seed N --direction up/down/both`                  |
 | `icmp-block`     | The ISP drops all ICMP: through it, to it and from it (echo, Time Exceeded, unreachables).                                                                    | —                                                                |
-| `icmp-ratelimit` | The ISP limits the ICMP it sends itself (Time Exceeded, unreachables, echo replies). Traffic through it is untouched.                                         | `--rate N --burst N`                                             |
+| `icmp-ratelimit` | The ISP limits the ICMP it sends itself (Time Exceeded, unreachables, echo replies). Traffic through it is untouched.                                         | `--rate N --per second/minute --burst N`                         |
 | `mtu-blackhole`  | The router–ISP link gets a smaller MTU, and the "fragmentation needed" / "packet too big" messages are dropped: a path MTU discovery black hole.              | `--mtu N --allow-icmp` (control)                                 |
 | `dns-intercept`  | The router redirects every IPv4 DNS query from the LAN to its own resolver, whatever server it was sent to.                                                   | —                                                                |
 | `captive-portal` | The router lets only DNS through, redirects plain HTTP to its login page, resets other TCP and drops the rest, until `lab.sh portal-login`.                   | —                                                                |
 
 `lab.sh usage <scenario>` lists the options and defaults. Scenarios name their nftables counters
-(for example `dead_up` and `dead_down`), which `lab.sh counter <node> <name>` reads.
+(for example `dead_up` and `dead_down`), which `lab.sh counter <node> <name>` reads. `dead-flows`
+also lists every dead flow it has seen in the sets `dead4` and `dead6` on the ISP
+(`Lab::dead_flows`), the reference for the diagnosis tests (ADR 014).
 
 ## Running it
 
@@ -61,6 +65,7 @@ The integration tests need a user with passwordless `sudo` (GitHub runners have 
 
 ```sh
 lab/run-tests.sh                    # all lab tests; fails unless every one ran and passed
+MYNETDIAG_LAB_DUMP=/tmp/d lab/run-tests.sh diagnosis   # keep the diagnosis tests' JSON
 lab/run-tests.sh dead_flows         # a subset
 MYNETDIAG_LAB_KEEP=1 lab/run-tests.sh mtu   # keep the last lab for `lab.sh status`
 ```
@@ -76,7 +81,7 @@ The `mynetdiag-lab` crate wraps `lab.sh` for Rust tests:
 ```rust
 let lab = Lab::start(&Scenario::DeadFlows { percent: 50, seed: 1, direction: Direction::Both })?;
 let results = lab.probe(env!("CARGO_BIN_EXE_lab-probe"), &ProbeBatch::new().round(specs))?;
-let output = lab.run_in_host("mynetdiag", ["scan", "--json"], Duration::from_secs(300))?;
+let report = lab.scan(env!("CARGO_BIN_EXE_lab-scan"), &quick_scan_with(&lab_targets()))?;
 // dropping `lab` removes it
 ```
 
@@ -85,6 +90,10 @@ let output = lab.run_in_host("mynetdiag", ["scan", "--json"], Duration::from_sec
   be dropped.
 - `Lab::probe` runs `mynetdiag-probe` probes on the computer through the crate's `lab-probe`
   binary.
+- `Lab::scan` runs a scan suite there through the `lab-scan` binary and returns the
+  `ScanReport`. `lab_targets()` points the Quick scan at the lab's servers, because the lab has
+  no route to the public resolvers. `tests/diagnosis.rs` runs it for every scenario and checks
+  the diagnosis engine's findings (S10, ADR 014).
 - `Lab::run_in_host` runs any program there as the calling user.
 - Lab tests are `#[ignore]`d, so `cargo test --workspace` skips them on every OS.
 
@@ -98,3 +107,5 @@ let output = lab.run_in_host("mynetdiag", ["scan", "--json"], Duration::from_sec
    script has one).
 3. Add an integration test in `crates/mynetdiag-lab/tests/scenarios.rs` that shows the scenario
    does what it claims, next to a control (the baseline test or a variant of the scenario).
+4. Add the findings the diagnosis should give in `crates/mynetdiag-lab/tests/diagnosis.rs`, and
+   to the table in ADR 014.

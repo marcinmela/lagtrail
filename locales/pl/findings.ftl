@@ -1,0 +1,216 @@
+# Wnioski silnika diagnozy (mynetdiag-diagnosis, ADR 014), wspólne dla wiersza poleceń i aplikacji.
+#
+# Każdy wniosek ma tytuł i tekst „-detail”. Tekst może używać faktów diagnozy jako zmiennych,
+# nazwanych jak w komunikatach „diag-fact-” poniżej (np. { $flow_dead }). Liczby i numery przeskoków
+# są liczbami; udziały („40%”) i wartości p („2·10⁻²⁴”) przychodzą już sformatowane.
+
+## Poziomy pewności (DESIGN §8.3)
+
+diag-level-certain = pewne
+diag-level-strong = mocne
+diag-level-circumstantial = poszlakowe
+diag-level-cannot-determine = nie do ustalenia z tego komputera
+
+## Odcinki ścieżki (DESIGN §8.1)
+
+diag-segment-computer = ten komputer
+diag-segment-local-link = Wi-Fi lub kabel
+diag-segment-router-lan = router (sieć lokalna)
+diag-segment-router-wan-nat = router (strona internetu, NAT)
+diag-segment-isp = dostawca internetu
+diag-segment-internet = internet za dostawcą
+diag-segment-services = usługi (DNS)
+
+## Wnioski: przebieg skanu
+
+diag-run-invalidated = Sieć zmieniła się w trakcie skanu
+diag-run-invalidated-detail = Wyniki mogłyby pochodzić z dwóch różnych sieci, więc żadnego nie użyto.
+diag-no-measurements = Nic nie zmierzono
+diag-no-measurements-detail = Nie udało się na czas odczytać stanu sieci lokalnej.
+diag-run-incomplete = Skan nie dobiegł końca
+diag-run-incomplete-detail = Poniższe wnioski opierają się na części testów i nigdy nie są więcej niż mocne.
+diag-watchdog-fired = Niektóre pomiary trzeba było przerwać
+diag-watchdog-fired-detail = Zegar bezpieczeństwa zatrzymał sondy, które przekroczyły swój limit (liczba: { $watchdog_overruns }). Poniższe wnioski nigdy nie są więcej niż mocne.
+
+## Wnioski: uprawnienia
+
+diag-local-network-blocked = macOS blokuje tej aplikacji dostęp do sieci lokalnej
+diag-local-network-blocked-detail = Testy routera pominięto. To kwestia uprawnienia, a nie usterka sieci.
+diag-probes-blocked = System odmówił wysłania części sond
+diag-probes-blocked-detail = Nie wysłano sond z braku uprawnienia (liczba: { $probes_blocked }). Nie są liczone jako straty.
+
+## Wnioski: połączenie lokalne
+
+diag-no-connection = Brak połączenia z siecią
+diag-no-connection-detail = Ten komputer nie ma aktywnego interfejsu sieciowego z bramą domyślną.
+diag-through-vpn = Cały ruch idzie przez VPN
+diag-through-vpn-detail = Wszystko poza tym komputerem zmierzono przez tunel VPN, więc „dostawca internetu” obejmuje tu także VPN.
+
+## Wnioski: router
+
+diag-gateway-unreachable = Router nie odpowiada, ani nic za nim
+diag-gateway-unreachable-detail = Router nie odpowiedział na żaden z pingów (wysłano: { $gateway_sent }) i nie odpowiedział też żaden cel w internecie.
+diag-gateway-loss = Pakiety giną między tym komputerem a routerem
+diag-gateway-loss-detail = Utracono { $gateway_loss } pingów do routera (odpowiedzi: { $gateway_answered } z { $gateway_sent }).
+diag-gateway-ignores-ping = Router nie odpowiada na pingi
+diag-gateway-ignores-ping-detail = Router zignorował pingi (wysłano: { $gateway_sent }), a mimo to internet jest przez niego osiągalny. Wiele routerów tak robi; to nie usterka.
+
+## Wnioski: internet
+
+diag-internet-unreachable = Internet jest nieosiągalny
+diag-internet-unreachable-detail = Żaden z celów w internecie (liczba: { $internet_targets }) nie odpowiedział na żadną sondę.
+diag-traffic-restricted = Dostęp do internetu jest ograniczony
+diag-traffic-restricted-detail = DNS działa, ale połączenia z internetem zostały odrzucone (liczba: { $tcp_refused }). Tak zachowuje się sieć, która chce, żeby się zalogować (captive portal), albo zapora.
+diag-icmp-filtered = Niektóre cele nie odpowiadają na ping, ale są osiągalne
+diag-icmp-filtered-detail = Cele, które zignorowały każdy ping, odpowiedziały na inne sondy (liczba: { $icmp_filtered_targets }). Ping jest filtrowany po drodze; to nie jest utracony ruch.
+
+## Wnioski: straty
+
+diag-flow-dependent-loss = Straty zależne od przepływu
+diag-flow-dependent-loss-detail = Część połączeń (przepływów) nigdy nie dostała odpowiedzi, a pozostałe dostawały ją zawsze (martwe przepływy: { $flow_dead }). Losowe straty tak nie wyglądają (p = { $flow_p_value }). Zawodzi wszystko, co trafi na takie połączenie, także DNS.
+diag-loss-on-this-computer = Odpowiedzi docierają i giną na tym komputerze
+diag-loss-on-this-computer-detail = Interfejs sieciowy odbiera odpowiedzi martwych połączeń, ale nie trafiają one do aplikacji: może je odrzucać zapora, VPN lub oprogramowanie zabezpieczające na tym komputerze.
+diag-replies-lost = Odpowiedzi nie wracają
+diag-replies-lost-detail = Pakiety martwego połączenia docierają do ostatniego routera przed celem, ale żadna odpowiedź nie dociera do tego komputera. Odpowiedzi giną w drodze powrotnej albo żądania są odrzucane przez ten ostatni router lub przez cel.
+diag-path-ends-after-hop = Martwe połączenia nie docierają dalej niż do przeskoku { $direction_path_ends_after }
+diag-path-ends-after-hop-detail = Martwe połączenie dostaje odpowiedzi do przeskoku { $direction_path_ends_after }, a działające idzie dalej. Jego pakiety albo odpowiedzi o nich giną za tym przeskokiem.
+diag-loss-before-this-computer = Dla martwych połączeń nic nie wraca
+diag-loss-before-this-computer-detail = Żadna odpowiedź nie dociera do interfejsu sieciowego. Pakiety giną przed tym komputerem, w jedną albo w drugą stronę.
+diag-direction-undetermined = Nie udało się zmierzyć kierunku strat
+diag-direction-undetermined-detail = Liczniki interfejsu były zbyt zaszumione albo nie dało się ich odczytać.
+diag-router-or-isp = Router czy dostawca internetu: z tego komputera nie da się ich odróżnić
+diag-router-or-isp-detail = Strona internetowa routera (NAT) i sieć dostawcy wyglądają z tego komputera tak samo. Rozróżni je połączenie bez routera albo restart routera po zapisaniu dowodów.
+diag-icmp-split-into-flows = Pingi do niektórych adresów zawsze zawodzą
+diag-icmp-split-into-flows-detail = Część adresów nigdy nie odpowiedziała na ping, a inne odpowiadały zawsze (adresy bez odpowiedzi: { $icmp_silent_targets }). Pingi też dzielą się na przepływy, więc to te same straty zależne od przepływu, a nie wyłączony serwer.
+diag-random-loss = Losowe straty pakietów
+diag-random-loss-detail = Sondy giną od czasu do czasu na wszystkich połączeniach jednakowo, a nie na wybranych.
+diag-loss-starts-at-hop = Straty zaczynają się na przeskoku { $loss_from_hop }
+diag-loss-starts-at-hop-detail = Przeskoki przed { $loss_from_hop } odpowiadają na każdą sondę; od tego przeskoku aż do celu brakuje odpowiedzi.
+diag-hop-rate-limited = Router ogranicza odpowiedzi dla traceroute
+diag-hop-rate-limited-detail = Routery na ścieżce pomijają część odpowiedzi, a dalsze odpowiadają (liczba: { $rate_limited_hops }): ograniczają odpowiedzi, które same wysyłają. To nie są straty.
+diag-silent-hops = Router na ścieżce nigdy nie odpowiada traceroute
+diag-silent-hops-detail = Routery nigdy nie odpowiadają, choć dalsze tak (liczba: { $silent_hops }). Przekazują ruch, ale nie odpowiadają na traceroute. To nie są straty.
+
+## Wnioski: DNS
+
+diag-system-dns-failing = Serwer DNS tej sieci nie odpowiada
+diag-system-dns-failing-detail = Serwery DNS, których używa ten komputer, nie odpowiedziały na żadne zapytanie, a publiczne serwery DNS tak.
+diag-one-dns-server-failing = Jeden serwer DNS nie odpowiada
+diag-one-dns-server-failing-detail = Część serwerów DNS tego komputera nie odpowiedziała na żadne zapytanie, a pozostałe tak (liczba: { $system_dns_failing }).
+diag-dns-blocked = DNS w ogóle nie działa
+diag-dns-blocked-detail = Nie odpowiedziały ani serwery DNS sieci, ani publiczne, choć internet jest osiągalny. DNS jest blokowany lub filtrowany po drodze.
+diag-dns-intercepted = Zapytania DNS są przechwytywane po drodze
+diag-dns-intercepted-detail = Na zapytania DNS do publicznego serwera odpowiedziano na przeskoku { $dns_answered_at_hop }, wcześniej, niż ping dociera do tego serwera. Coś po drodze odpowiada na DNS w jego zastępstwie.
+
+## Wnioski: werdykt
+
+diag-no-problem-found = Nie znaleziono problemu
+diag-no-problem-found-detail = Router, cele w internecie, test przepływów i DNS zachowywały się normalnie. Problemy, które pojawiają się i znikają, wymagają monitorowania w czasie. Bufferbloat, MTU ścieżki i blokada QUIC nie są częścią tego skanu.
+
+## Następne kroki
+
+diag-next-repeat-scan = Uruchom skan ponownie w stabilnej sieci.
+diag-next-grant-local-network = Zezwól na dostęp do sieci lokalnej w Ustawieniach systemowych → Prywatność i ochrona → Sieć lokalna.
+diag-next-allow-icmp = Pozwól temu użytkownikowi wysyłać pingi (Linux: net.ipv4.ping_group_range).
+diag-next-check-connection = Sprawdź kabel lub połączenie Wi-Fi oraz to, czy sieć przydziela temu komputerowi adres.
+diag-next-try-cable = Porównaj z połączeniem kablowym zamiast Wi-Fi.
+diag-next-restart-router = Zrestartuj router, po zapisaniu dowodów (restart może usunąć problem razem z jego przyczyną).
+diag-next-bypass-router = Podłącz komputer do dostawcy bez routera, żeby odróżnić router od dostawcy.
+diag-next-try-other-network = Porównaj z inną siecią, na przykład z hotspotem w telefonie.
+diag-next-check-this-computer = Sprawdź zaporę, VPN i oprogramowanie zabezpieczające na tym komputerze.
+diag-next-contact-isp = Zgłoś problem dostawcy internetu, razem z tymi dowodami.
+diag-next-log-in-to-network = Otwórz stronę w przeglądarce i zaloguj się do sieci, jeśli pojawi się taka prośba.
+diag-next-change-dns-server = Użyj innego serwera DNS.
+diag-next-check-bufferbloat = Sprawdź, czy opóźnienie rośnie pod obciążeniem (bufferbloat), gdy ten test będzie dostępny.
+diag-next-enable-monitoring = Obserwuj połączenie dalej za pomocą monitorów.
+
+## Dowody („Skąd to wiemy?”)
+# $value to wartość faktu: liczba, sformatowany udział lub wartość p albo „true”/„false”.
+
+diag-fact-run-invalidated = Sieć zmieniła się w trakcie skanu
+diag-fact-no-fingerprint = Nie udało się odczytać stanu sieci lokalnej
+diag-fact-run-incomplete =
+    { $value ->
+        [true] Skan nie dobiegł końca
+       *[false] Skan dobiegł końca
+    }
+diag-fact-watchdog-overruns = Sondy zatrzymane przez zegar bezpieczeństwa: { $value }
+diag-fact-local-network-denied =
+    { $value ->
+        [true] Uprawnienie do sieci lokalnej: odmowa
+       *[false] Uprawnienie do sieci lokalnej: bez odmowy
+    }
+diag-fact-gateway-skipped-for-permission = Testy routera pominięte z powodu uprawnienia
+diag-fact-probes-blocked = Sondy odrzucone przez system: { $value }
+diag-fact-has-interface =
+    { $value ->
+        [true] Aktywny interfejs sieciowy: jest
+       *[false] Aktywny interfejs sieciowy: brak
+    }
+diag-fact-has-gateway =
+    { $value ->
+        [true] Brama domyślna: jest
+       *[false] Brama domyślna: brak
+    }
+diag-fact-vpn-full-tunnel =
+    { $value ->
+        [true] VPN przenosi cały ruch
+       *[false] Żaden VPN nie przenosi całego ruchu
+    }
+diag-fact-gateway-sent = Pingi do routera: { $value }
+diag-fact-gateway-answered = Odpowiedzi routera: { $value }
+diag-fact-gateway-loss = Utracone w drodze do routera: { $value }
+diag-fact-internet-targets = Sprawdzone cele w internecie: { $value }
+diag-fact-internet-targets-reached = Cele w internecie, które odpowiedziały: { $value }
+diag-fact-internet-sent = Sondy do celów, które odpowiadają: { $value }
+diag-fact-internet-loss = Utracone z tych sond: { $value }
+diag-fact-icmp-silent-targets = Cele, które nie odpowiedziały na żaden ping: { $value }
+diag-fact-icmp-filtered-targets = Z nich osiągalne innymi sondami: { $value }
+diag-fact-tcp-answered = Nawiązane połączenia (TCP 443): { $value }
+diag-fact-tcp-refused = Odrzucone połączenia (TCP 443): { $value }
+diag-fact-path-beyond-gateway =
+    { $value ->
+        [true] Traceroute dostał odpowiedzi zza routera
+       *[false] Traceroute nie dostał odpowiedzi zza routera
+    }
+diag-fact-system-dns-servers = Sprawdzone serwery DNS tego komputera: { $value }
+diag-fact-system-dns-failing = Z nich bez żadnej odpowiedzi: { $value }
+diag-fact-system-dns-all-failing =
+    { $value ->
+        [true] Żaden serwer DNS tego komputera nie odpowiedział
+       *[false] Serwery DNS tego komputera odpowiadały
+    }
+diag-fact-system-dns-loss = Utracone zapytania do serwerów DNS tego komputera: { $value }
+diag-fact-public-dns-answered = Zapytania, na które odpowiedziały publiczne serwery DNS: { $value }
+diag-fact-public-dns-loss = Utracone zapytania do publicznych serwerów DNS: { $value }
+diag-fact-flow-flows = Sprawdzone przepływy: { $value }
+diag-fact-flow-dead = Martwe przepływy (bez żadnej odpowiedzi): { $value }
+diag-fact-flow-dead-share = Udział martwych przepływów: { $value }
+diag-fact-flow-consistency = Przepływy, które działają zawsze albo nigdy: { $value }
+diag-fact-flow-p-value = Szansa na taki wynik przy losowych stratach: p = { $value }
+diag-fact-flow-protocols = Protokoły ze stratami zależnymi od przepływu: { $value }
+diag-fact-flow-loss = Utracone próby w teście przepływów: { $value }
+diag-fact-flow-dependent =
+    { $value ->
+        [true] Test przepływów: straty zależne od przepływu
+       *[false] Test przepływów: brak zależności od przepływu
+    }
+diag-fact-flow-random =
+    { $value ->
+        [true] Test przepływów: losowe straty
+       *[false] Test przepływów: brak losowych strat
+    }
+diag-fact-flow-all-dead-groups = Protokoły całkowicie ignorowane przez cel: { $value }
+diag-fact-destination-loss = Utracone odpowiedzi celu (MTR): { $value }
+diag-fact-loss-from-hop = Straty zaczynają się na przeskoku: { $value }
+diag-fact-rate-limited-hops = Routery ograniczające odpowiedzi: { $value }
+diag-fact-silent-hops = Routery, które nigdy nie odpowiadają: { $value }
+diag-fact-dns-hops-shorter = DNS odpowiedział o tyle przeskoków wcześniej niż ping: { $value }
+diag-fact-dns-answered-at-hop = DNS odpowiedział na przeskoku: { $value }
+diag-fact-dead-flow-reach = Martwy przepływ dostał odpowiedzi do przeskoku: { $value }
+diag-fact-rx-ratio = Licznik interfejsu, martwe przepływy wobec działających: { $value }
+diag-fact-direction-on-this-computer = Odpowiedzi docierają do interfejsu sieciowego
+diag-fact-direction-replies-lost = Żadna odpowiedź nie dociera do interfejsu; żądania docierają do ostatniego routera
+diag-fact-direction-path-ends-after = Żadna odpowiedź nie dociera do interfejsu; martwy przepływ kończy się po przeskoku { $value }
+diag-fact-direction-before-this-computer = Żadna odpowiedź nie dociera do interfejsu sieciowego
+diag-fact-direction-undetermined = Nie udało się zmierzyć kierunku strat

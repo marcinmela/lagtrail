@@ -105,6 +105,8 @@ named `mnd_scen*`, link qdiscs and MTUs, and servers started as `scenario-*`. Th
   under the batch's packet budget) and prints the `ProbeResult`s. This needs no `setns` and no
   `unsafe`, and the probe crate is used exactly as S07 and S08 will use it.
 - **S10 runs its engine the same way**: `Lab::run_in_host("mynetdiag", ["scan", "--json"], …)`.
+  (S10 did it through `Lab::scan` and the `lab-scan` binary instead, with the lab's own
+  targets, because the lab has no route to the public resolvers: ADR 014.)
 - **Every command has a time limit.** Probes have their own timeouts, `lab-probe` gets the
   batch's worst case plus 10 s, `lab.sh` 60 s and `curl` 5 s. Server start-up and the IPv6
   readiness check give up after 10 s.

@@ -411,11 +411,13 @@ cmd_preflight() {
   table inet mnd_preflight {
     set s4 { type ipv4_addr; }
     set s6 { type ipv6_addr; }
+    set f4 { type ipv4_addr . inet_proto . inet_service . inet_service; flags dynamic; size 65536; }
     counter c { }
     chain forward {
       type filter hook forward priority filter; policy accept;
       meta nfproto ipv4 meta l4proto { tcp, udp } meta mark set jhash ct original ip saddr . ct original ip daddr . ct original proto-src . ct original proto-dst . ct original protocol mod 100 seed 0x1 offset 1
       meta nfproto ipv6 meta l4proto { tcp, udp } meta mark set jhash ct original ip6 saddr . ct original ip6 daddr . ct original proto-src . ct original proto-dst . ct original protocol mod 100 seed 0x1 offset 1
+      meta mark 1-50 ct direction original meta nfproto ipv4 add @f4 { ip daddr . meta l4proto . th sport . th dport }
       meta mark 1-50 ct direction reply counter name c drop
       ip saddr @s4 accept
       ip6 saddr @s6 accept

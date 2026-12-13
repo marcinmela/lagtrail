@@ -18,3 +18,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [011](011-flow-test-and-paths.md)                | Flow test, path sweeps and loss direction                  | S07     |
 | [012](012-fault-lab.md)                          | Fault lab                                                  | S09     |
 | [013](013-network-fingerprint-and-quick-scan.md) | Network fingerprint, declarative suites and the Quick scan | S08     |
+| [014](014-diagnostic-engine.md)                  | Diagnostic engine v1                                       | S10     |

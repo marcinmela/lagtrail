@@ -1,5 +1,6 @@
 # Fault lab (DESIGN §16, ADR 012): builds the network namespaces of lab/ on a Linux runner,
-# applies each fault scenario and runs crates/mynetdiag-lab/tests/scenarios.rs against it.
+# applies each fault scenario and runs crates/mynetdiag-lab/tests/scenarios.rs (the scenarios)
+# and tests/diagnosis.rs (the diagnosis engine's findings on them, S10) against it.
 # The lab needs root (sudo on the runner) and stays inside its own namespaces.
 name: Fault lab
 
@@ -23,7 +24,7 @@ jobs:
   lab:
     name: Fault lab (ubuntu-24.04)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install lab tools

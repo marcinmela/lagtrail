@@ -1,0 +1,236 @@
+//! Fluent message ids of the diagnosis (`locales/<lang>/findings.ftl`).
+//!
+//! Every enum maps to its ids through an exhaustive `match` with literal strings, so
+//! `cargo xtask i18n check` sees each one (ADR 001) and a new variant cannot be forgotten. The
+//! texts take the finding's evidence as Fluent arguments named by [`fact_arg`].
+
+use crate::facts::Fact;
+use crate::model::{FindingId, Level, Next, Segment};
+
+/// The finding's title and its explanation (`.detail`-style second message).
+pub fn finding(id: FindingId) -> (&'static str, &'static str) {
+    match id {
+        FindingId::RunInvalidated => ("diag-run-invalidated", "diag-run-invalidated-detail"),
+        FindingId::NoMeasurements => ("diag-no-measurements", "diag-no-measurements-detail"),
+        FindingId::RunIncomplete => ("diag-run-incomplete", "diag-run-incomplete-detail"),
+        FindingId::WatchdogFired => ("diag-watchdog-fired", "diag-watchdog-fired-detail"),
+        FindingId::LocalNetworkBlocked => (
+            "diag-local-network-blocked",
+            "diag-local-network-blocked-detail",
+        ),
+        FindingId::ProbesBlocked => ("diag-probes-blocked", "diag-probes-blocked-detail"),
+        FindingId::NoConnection => ("diag-no-connection", "diag-no-connection-detail"),
+        FindingId::ThroughVpn => ("diag-through-vpn", "diag-through-vpn-detail"),
+        FindingId::GatewayUnreachable => (
+            "diag-gateway-unreachable",
+            "diag-gateway-unreachable-detail",
+        ),
+        FindingId::GatewayLoss => ("diag-gateway-loss", "diag-gateway-loss-detail"),
+        FindingId::GatewayIgnoresPing => (
+            "diag-gateway-ignores-ping",
+            "diag-gateway-ignores-ping-detail",
+        ),
+        FindingId::InternetUnreachable => (
+            "diag-internet-unreachable",
+            "diag-internet-unreachable-detail",
+        ),
+        FindingId::TrafficRestricted => {
+            ("diag-traffic-restricted", "diag-traffic-restricted-detail")
+        }
+        FindingId::IcmpFiltered => ("diag-icmp-filtered", "diag-icmp-filtered-detail"),
+        FindingId::FlowDependentLoss => (
+            "diag-flow-dependent-loss",
+            "diag-flow-dependent-loss-detail",
+        ),
+        FindingId::LossOnThisComputer => (
+            "diag-loss-on-this-computer",
+            "diag-loss-on-this-computer-detail",
+        ),
+        FindingId::RepliesLost => ("diag-replies-lost", "diag-replies-lost-detail"),
+        FindingId::PathEndsAfterHop => (
+            "diag-path-ends-after-hop",
+            "diag-path-ends-after-hop-detail",
+        ),
+        FindingId::LossBeforeThisComputer => (
+            "diag-loss-before-this-computer",
+            "diag-loss-before-this-computer-detail",
+        ),
+        FindingId::DirectionUndetermined => (
+            "diag-direction-undetermined",
+            "diag-direction-undetermined-detail",
+        ),
+        FindingId::RouterOrIsp => ("diag-router-or-isp", "diag-router-or-isp-detail"),
+        FindingId::IcmpSplitIntoFlows => (
+            "diag-icmp-split-into-flows",
+            "diag-icmp-split-into-flows-detail",
+        ),
+        FindingId::RandomLoss => ("diag-random-loss", "diag-random-loss-detail"),
+        FindingId::LossStartsAtHop => ("diag-loss-starts-at-hop", "diag-loss-starts-at-hop-detail"),
+        FindingId::HopRateLimited => ("diag-hop-rate-limited", "diag-hop-rate-limited-detail"),
+        FindingId::SilentHops => ("diag-silent-hops", "diag-silent-hops-detail"),
+        FindingId::SystemDnsFailing => {
+            ("diag-system-dns-failing", "diag-system-dns-failing-detail")
+        }
+        FindingId::OneDnsServerFailing => (
+            "diag-one-dns-server-failing",
+            "diag-one-dns-server-failing-detail",
+        ),
+        FindingId::DnsBlocked => ("diag-dns-blocked", "diag-dns-blocked-detail"),
+        FindingId::DnsIntercepted => ("diag-dns-intercepted", "diag-dns-intercepted-detail"),
+        FindingId::NoProblemFound => ("diag-no-problem-found", "diag-no-problem-found-detail"),
+    }
+}
+
+pub fn level(level: Level) -> &'static str {
+    match level {
+        Level::Certain => "diag-level-certain",
+        Level::Strong => "diag-level-strong",
+        Level::Circumstantial => "diag-level-circumstantial",
+        Level::CannotDetermine => "diag-level-cannot-determine",
+    }
+}
+
+pub fn segment(segment: Segment) -> &'static str {
+    match segment {
+        Segment::Computer => "diag-segment-computer",
+        Segment::LocalLink => "diag-segment-local-link",
+        Segment::RouterLan => "diag-segment-router-lan",
+        Segment::RouterWanNat => "diag-segment-router-wan-nat",
+        Segment::Isp => "diag-segment-isp",
+        Segment::Internet => "diag-segment-internet",
+        Segment::Services => "diag-segment-services",
+    }
+}
+
+pub fn next(next: Next) -> &'static str {
+    match next {
+        Next::RepeatScan => "diag-next-repeat-scan",
+        Next::GrantLocalNetwork => "diag-next-grant-local-network",
+        Next::AllowIcmp => "diag-next-allow-icmp",
+        Next::CheckConnection => "diag-next-check-connection",
+        Next::TryCable => "diag-next-try-cable",
+        Next::RestartRouter => "diag-next-restart-router",
+        Next::BypassRouter => "diag-next-bypass-router",
+        Next::TryOtherNetwork => "diag-next-try-other-network",
+        Next::CheckThisComputer => "diag-next-check-this-computer",
+        Next::ContactIsp => "diag-next-contact-isp",
+        Next::LogInToNetwork => "diag-next-log-in-to-network",
+        Next::ChangeDnsServer => "diag-next-change-dns-server",
+        Next::CheckBufferbloat => "diag-next-check-bufferbloat",
+        Next::EnableMonitoring => "diag-next-enable-monitoring",
+    }
+}
+
+/// The evidence line of a fact ("Why do we think so?"); it takes the value as `$value`.
+pub fn fact(fact: Fact) -> &'static str {
+    match fact {
+        Fact::RunInvalidated => "diag-fact-run-invalidated",
+        Fact::NoFingerprint => "diag-fact-no-fingerprint",
+        Fact::RunIncomplete => "diag-fact-run-incomplete",
+        Fact::WatchdogOverruns => "diag-fact-watchdog-overruns",
+        Fact::LocalNetworkDenied => "diag-fact-local-network-denied",
+        Fact::GatewaySkippedForPermission => "diag-fact-gateway-skipped-for-permission",
+        Fact::ProbesBlocked => "diag-fact-probes-blocked",
+        Fact::HasInterface => "diag-fact-has-interface",
+        Fact::HasGateway => "diag-fact-has-gateway",
+        Fact::VpnFullTunnel => "diag-fact-vpn-full-tunnel",
+        Fact::GatewaySent => "diag-fact-gateway-sent",
+        Fact::GatewayAnswered => "diag-fact-gateway-answered",
+        Fact::GatewayLoss => "diag-fact-gateway-loss",
+        Fact::InternetTargets => "diag-fact-internet-targets",
+        Fact::InternetTargetsReached => "diag-fact-internet-targets-reached",
+        Fact::InternetSent => "diag-fact-internet-sent",
+        Fact::InternetLoss => "diag-fact-internet-loss",
+        Fact::IcmpSilentTargets => "diag-fact-icmp-silent-targets",
+        Fact::IcmpFilteredTargets => "diag-fact-icmp-filtered-targets",
+        Fact::TcpAnswered => "diag-fact-tcp-answered",
+        Fact::TcpRefused => "diag-fact-tcp-refused",
+        Fact::PathBeyondGateway => "diag-fact-path-beyond-gateway",
+        Fact::SystemDnsServers => "diag-fact-system-dns-servers",
+        Fact::SystemDnsFailing => "diag-fact-system-dns-failing",
+        Fact::SystemDnsAllFailing => "diag-fact-system-dns-all-failing",
+        Fact::SystemDnsLoss => "diag-fact-system-dns-loss",
+        Fact::PublicDnsAnswered => "diag-fact-public-dns-answered",
+        Fact::PublicDnsLoss => "diag-fact-public-dns-loss",
+        Fact::FlowFlows => "diag-fact-flow-flows",
+        Fact::FlowDead => "diag-fact-flow-dead",
+        Fact::FlowDeadShare => "diag-fact-flow-dead-share",
+        Fact::FlowConsistency => "diag-fact-flow-consistency",
+        Fact::FlowPValue => "diag-fact-flow-p-value",
+        Fact::FlowProtocols => "diag-fact-flow-protocols",
+        Fact::FlowLoss => "diag-fact-flow-loss",
+        Fact::FlowDependent => "diag-fact-flow-dependent",
+        Fact::FlowRandom => "diag-fact-flow-random",
+        Fact::FlowAllDeadGroups => "diag-fact-flow-all-dead-groups",
+        Fact::DestinationLoss => "diag-fact-destination-loss",
+        Fact::LossFromHop => "diag-fact-loss-from-hop",
+        Fact::RateLimitedHops => "diag-fact-rate-limited-hops",
+        Fact::SilentHops => "diag-fact-silent-hops",
+        Fact::DnsHopsShorter => "diag-fact-dns-hops-shorter",
+        Fact::DnsAnsweredAtHop => "diag-fact-dns-answered-at-hop",
+        Fact::DeadFlowReach => "diag-fact-dead-flow-reach",
+        Fact::RxRatio => "diag-fact-rx-ratio",
+        Fact::DirectionOnThisComputer => "diag-fact-direction-on-this-computer",
+        Fact::DirectionRepliesLost => "diag-fact-direction-replies-lost",
+        Fact::DirectionPathEndsAfter => "diag-fact-direction-path-ends-after",
+        Fact::DirectionBeforeThisComputer => "diag-fact-direction-before-this-computer",
+        Fact::DirectionUndetermined => "diag-fact-direction-undetermined",
+    }
+}
+
+/// The name of a fact as a Fluent argument of the finding messages (`{ $dead_share }`).
+pub fn fact_arg(fact: Fact) -> &'static str {
+    match fact {
+        Fact::RunInvalidated => "run_invalidated",
+        Fact::NoFingerprint => "no_fingerprint",
+        Fact::RunIncomplete => "run_incomplete",
+        Fact::WatchdogOverruns => "watchdog_overruns",
+        Fact::LocalNetworkDenied => "local_network_denied",
+        Fact::GatewaySkippedForPermission => "gateway_skipped_for_permission",
+        Fact::ProbesBlocked => "probes_blocked",
+        Fact::HasInterface => "has_interface",
+        Fact::HasGateway => "has_gateway",
+        Fact::VpnFullTunnel => "vpn_full_tunnel",
+        Fact::GatewaySent => "gateway_sent",
+        Fact::GatewayAnswered => "gateway_answered",
+        Fact::GatewayLoss => "gateway_loss",
+        Fact::InternetTargets => "internet_targets",
+        Fact::InternetTargetsReached => "internet_targets_reached",
+        Fact::InternetSent => "internet_sent",
+        Fact::InternetLoss => "internet_loss",
+        Fact::IcmpSilentTargets => "icmp_silent_targets",
+        Fact::IcmpFilteredTargets => "icmp_filtered_targets",
+        Fact::TcpAnswered => "tcp_answered",
+        Fact::TcpRefused => "tcp_refused",
+        Fact::PathBeyondGateway => "path_beyond_gateway",
+        Fact::SystemDnsServers => "system_dns_servers",
+        Fact::SystemDnsFailing => "system_dns_failing",
+        Fact::SystemDnsAllFailing => "system_dns_all_failing",
+        Fact::SystemDnsLoss => "system_dns_loss",
+        Fact::PublicDnsAnswered => "public_dns_answered",
+        Fact::PublicDnsLoss => "public_dns_loss",
+        Fact::FlowFlows => "flow_flows",
+        Fact::FlowDead => "flow_dead",
+        Fact::FlowDeadShare => "flow_dead_share",
+        Fact::FlowConsistency => "flow_consistency",
+        Fact::FlowPValue => "flow_p_value",
+        Fact::FlowProtocols => "flow_protocols",
+        Fact::FlowLoss => "flow_loss",
+        Fact::FlowDependent => "flow_dependent",
+        Fact::FlowRandom => "flow_random",
+        Fact::FlowAllDeadGroups => "flow_all_dead_groups",
+        Fact::DestinationLoss => "destination_loss",
+        Fact::LossFromHop => "loss_from_hop",
+        Fact::RateLimitedHops => "rate_limited_hops",
+        Fact::SilentHops => "silent_hops",
+        Fact::DnsHopsShorter => "dns_hops_shorter",
+        Fact::DnsAnsweredAtHop => "dns_answered_at_hop",
+        Fact::DeadFlowReach => "dead_flow_reach",
+        Fact::RxRatio => "rx_ratio",
+        Fact::DirectionOnThisComputer => "direction_on_this_computer",
+        Fact::DirectionRepliesLost => "direction_replies_lost",
+        Fact::DirectionPathEndsAfter => "direction_path_ends_after",
+        Fact::DirectionBeforeThisComputer => "direction_before_this_computer",
+        Fact::DirectionUndetermined => "direction_undetermined",
+    }
+}

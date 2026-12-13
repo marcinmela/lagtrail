@@ -300,4 +300,11 @@ cli-scan-watchdog =
         [one] One probe overran its time limit and was stopped.
        *[other] { $count } probes overran their time limits and were stopped.
     }
-cli-scan-measurements-only = These are measurements only. Conclusions and how certain they are come from the diagnosis, in a later version.
+cli-diag-title = Diagnosis
+cli-diag-none = Nothing to conclude from these measurements.
+# $title – the finding, $level – how certain it is
+cli-diag-finding = { $title } ({ $level })
+cli-diag-suspects = Where: { $segments }
+cli-diag-cleared = Not the cause: { $segments }
+cli-diag-why = Why do we think so?
+cli-diag-next = What next:

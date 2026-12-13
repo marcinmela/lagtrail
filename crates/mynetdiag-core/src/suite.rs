@@ -259,20 +259,62 @@ fn series(target: Target, probe: Probe, count: u16, interval_ms: u64) -> Step {
 /// Multipath hops (D6) are computed from the sweeps above that share a destination; the suite
 /// sends nothing extra for them (ADR 013).
 pub fn quick_scan() -> Suite {
-    let icmp_targets = vec![CLOUDFLARE, GOOGLE, QUAD9];
+    quick_scan_with(&QuickScanTargets::public())
+}
+
+/// The addresses and the DNS name of the Quick scan. [`QuickScanTargets::public`] is what
+/// `mynetdiag scan` uses; the fault lab (S10, ADR 014) passes its own servers, because the lab
+/// has no route to the public resolvers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickScanTargets {
+    /// Answers DNS and TCP 443: the DNS and TCP flow groups, the traceroute and the MTR
+    /// (1.1.1.1).
+    pub primary: IpAddr,
+    /// The other two ping targets (8.8.8.8, 9.9.9.9); the second one also gets DNS queries.
+    pub others: [IpAddr; 2],
+    /// The name the DNS probes ask for.
+    pub dns_name: String,
+}
+
+impl QuickScanTargets {
+    /// 1.1.1.1, 8.8.8.8, 9.9.9.9 and `example.com`.
+    pub fn public() -> Self {
+        QuickScanTargets {
+            primary: CLOUDFLARE,
+            others: [GOOGLE, QUAD9],
+            dns_name: DNS_NAME.into(),
+        }
+    }
+}
+
+/// The Quick scan against `targets` (see [`quick_scan`]).
+pub fn quick_scan_with(targets: &QuickScanTargets) -> Suite {
+    // Windows cannot set the ICMP echo identifier (ADR 009), so ICMP "flows" there are not
+    // distinct flows (ADR 011).
+    quick_scan_for(targets, !cfg!(windows))
+}
+
+/// The Quick scan against `targets`, with or without the ICMP flow group whatever the platform.
+/// The diagnosis fixture (ADR 014) uses it to describe a macOS session on every platform.
+pub fn quick_scan_for(targets: &QuickScanTargets, icmp_flows: bool) -> Suite {
+    let primary = targets.primary;
+    let [second, third] = targets.others;
+    let dns = || Probe::Dns {
+        name: targets.dns_name.clone(),
+        record_type: DnsRecordType::A,
+    };
+    let icmp_targets = vec![primary, second, third];
     let mut groups = vec![
         FlowGroupDecl {
-            probe: Probe::dns(),
-            targets: vec![CLOUDFLARE],
+            probe: dns(),
+            targets: vec![primary],
         },
         FlowGroupDecl {
             probe: Probe::TcpConnect { port: 443 },
-            targets: vec![CLOUDFLARE],
+            targets: vec![primary],
         },
     ];
-    // Windows cannot set the ICMP echo identifier (ADR 009), so ICMP "flows" there are not
-    // distinct flows (ADR 011).
-    if !cfg!(windows) {
+    if icmp_flows {
         groups.push(FlowGroupDecl {
             probe: Probe::IcmpEcho,
             targets: icmp_targets,
@@ -285,13 +327,13 @@ pub fn quick_scan() -> Suite {
             Stage {
                 steps: vec![
                     series(Target::Gateway, Probe::IcmpEcho, 10, 200),
-                    series(Target::SystemDns, Probe::dns(), 5, 500),
-                    series(address(CLOUDFLARE), Probe::IcmpEcho, 10, 200),
-                    series(address(GOOGLE), Probe::IcmpEcho, 10, 200),
-                    series(address(QUAD9), Probe::IcmpEcho, 10, 200),
-                    series(address(CLOUDFLARE), Probe::TcpConnect { port: 443 }, 5, 500),
-                    series(address(CLOUDFLARE), Probe::dns(), 5, 500),
-                    series(address(QUAD9), Probe::dns(), 5, 500),
+                    series(Target::SystemDns, dns(), 5, 500),
+                    series(address(primary), Probe::IcmpEcho, 10, 200),
+                    series(address(second), Probe::IcmpEcho, 10, 200),
+                    series(address(third), Probe::IcmpEcho, 10, 200),
+                    series(address(primary), Probe::TcpConnect { port: 443 }, 5, 500),
+                    series(address(primary), dns(), 5, 500),
+                    series(address(third), dns(), 5, 500),
                     Step {
                         kind: StepKind::FlowTest {
                             groups,
@@ -304,7 +346,7 @@ pub fn quick_scan() -> Suite {
                     },
                     Step {
                         kind: StepKind::Trace {
-                            target: address(CLOUDFLARE),
+                            target: address(primary),
                             probe: Probe::IcmpEcho,
                             rounds: 3,
                             max_hops: 30,
@@ -313,8 +355,8 @@ pub fn quick_scan() -> Suite {
                     },
                     Step {
                         kind: StepKind::Trace {
-                            target: address(CLOUDFLARE),
-                            probe: Probe::dns(),
+                            target: address(primary),
+                            probe: dns(),
                             rounds: 10,
                             max_hops: 30,
                         },
@@ -397,6 +439,23 @@ mod tests {
                 assert!(worst <= step.time_limit, "{worst:?}");
             }
         }
+    }
+
+    #[test]
+    fn quick_scan_targets_replace_every_address() {
+        let lab = QuickScanTargets {
+            primary: "192.0.2.53".parse().unwrap(),
+            others: [
+                "192.0.2.10".parse().unwrap(),
+                "203.0.113.2".parse().unwrap(),
+            ],
+            dns_name: "www.lab.example".into(),
+        };
+        let json = serde_json::to_string(&quick_scan_with(&lab)).unwrap();
+        for public in ["1.1.1.1", "8.8.8.8", "9.9.9.9", "example.com"] {
+            assert!(!json.contains(public), "{public} in {json}");
+        }
+        assert_eq!(quick_scan_with(&QuickScanTargets::public()), quick_scan());
     }
 
     #[test]

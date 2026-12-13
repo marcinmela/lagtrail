@@ -1,0 +1,248 @@
+# Findings of the diagnosis engine (mynetdiag-diagnosis, ADR 014), shared by the CLI and the app.
+#
+# Each finding has a title and a "-detail" text. The detail may use the facts of the diagnosis as
+# variables, named as in the "diag-fact-" messages below (e.g. { $flow_dead }). Counts and hop
+# numbers are numbers; shares ("40%") and p-values ("2·10⁻²⁴") arrive already formatted.
+
+## Evidence levels (DESIGN §8.3)
+
+diag-level-certain = certain
+diag-level-strong = strong
+diag-level-circumstantial = circumstantial
+diag-level-cannot-determine = cannot be determined from here
+
+## Path segments (DESIGN §8.1)
+
+diag-segment-computer = this computer
+diag-segment-local-link = Wi-Fi or cable
+diag-segment-router-lan = router (local network)
+diag-segment-router-wan-nat = router (internet side, NAT)
+diag-segment-isp = internet provider
+diag-segment-internet = internet beyond the provider
+diag-segment-services = services (DNS)
+
+## Findings: the run
+
+diag-run-invalidated = The network changed during the scan
+diag-run-invalidated-detail = The results could belong to two different networks, so none of them were used.
+diag-no-measurements = Nothing was measured
+diag-no-measurements-detail = The state of the local network could not be read in time.
+diag-run-incomplete = The scan did not finish
+diag-run-incomplete-detail = The findings below rest on part of the tests and are never more than strong.
+diag-watchdog-fired = Some measurements had to be stopped
+diag-watchdog-fired-detail =
+    { $watchdog_overruns ->
+        [one] The safety timer stopped a probe that overran its limit.
+       *[other] The safety timer stopped { $watchdog_overruns } probes that overran their limit.
+    } The findings below are never more than strong.
+
+## Findings: permissions
+
+diag-local-network-blocked = macOS blocks this app's access to the local network
+diag-local-network-blocked-detail = Tests of the router were skipped. This is a permission, not a fault of the network.
+diag-probes-blocked = The system refused some probes
+diag-probes-blocked-detail =
+    { $probes_blocked ->
+        [one] A probe could not be sent for lack of a permission. It is not counted as a loss.
+       *[other] { $probes_blocked } probes could not be sent for lack of a permission. They are not counted as losses.
+    }
+
+## Findings: the local connection
+
+diag-no-connection = No connection to a network
+diag-no-connection-detail = This computer has no active network interface with a default gateway.
+diag-through-vpn = All traffic goes through a VPN
+diag-through-vpn-detail = Everything beyond this computer was measured through the VPN tunnel, so the "internet provider" here includes the VPN.
+
+## Findings: the router
+
+diag-gateway-unreachable = The router does not answer, and nothing beyond it does
+diag-gateway-unreachable-detail = None of { $gateway_sent } pings to the router were answered, and no internet target answered either.
+diag-gateway-loss = Packets are lost between this computer and the router
+diag-gateway-loss-detail = { $gateway_loss } of the pings to the router were lost ({ $gateway_answered } of { $gateway_sent } answered).
+diag-gateway-ignores-ping = The router does not answer pings
+diag-gateway-ignores-ping-detail = The router ignored { $gateway_sent } pings, yet the internet is reachable through it. Many routers do this; it is not a fault.
+
+## Findings: the internet
+
+diag-internet-unreachable = The internet is unreachable
+diag-internet-unreachable-detail = None of the { $internet_targets } internet targets answered any probe.
+diag-traffic-restricted = Internet access is restricted
+diag-traffic-restricted-detail = DNS works, but { $tcp_refused } connections to the internet were refused. This is typical of a network that wants you to log in (a captive portal) or of a firewall.
+diag-icmp-filtered = Some targets do not answer pings, but are reachable
+diag-icmp-filtered-detail =
+    { $icmp_filtered_targets ->
+        [one] A target ignored every ping but answered other probes.
+       *[other] { $icmp_filtered_targets } targets ignored every ping but answered other probes.
+    } Ping is filtered on the way; this is not lost traffic.
+
+## Findings: loss
+
+diag-flow-dependent-loss = Flow-dependent loss
+diag-flow-dependent-loss-detail =
+    { $flow_dead ->
+        [one] One connection (flow) never got an answer, while the others always did.
+       *[other] { $flow_dead } connections (flows) never got an answer, while the others always did.
+    } Random loss does not do that (p = { $flow_p_value }). Anything that uses an affected connection fails, DNS included.
+diag-loss-on-this-computer = The replies arrive and are lost on this computer
+diag-loss-on-this-computer-detail = The network interface receives the replies of the dead connections, but they never reach the application: a firewall, VPN or security software on this computer may drop them.
+diag-replies-lost = The replies do not come back
+diag-replies-lost-detail = The packets of a dead connection reach the last router before the destination, but no reply reaches this computer. The replies are lost on the way back, or the requests are dropped at that last router or by the destination.
+diag-path-ends-after-hop = The dead connections get no further than hop { $direction_path_ends_after }
+diag-path-ends-after-hop-detail = A dead connection gets answers up to hop { $direction_path_ends_after }, while a working one goes further. Its packets, or the answers about them, are lost after that hop.
+diag-loss-before-this-computer = Nothing comes back for the dead connections
+diag-loss-before-this-computer-detail = No reply reaches the network interface. The packets are lost before this computer, in one direction or the other.
+diag-direction-undetermined = The direction of the loss could not be measured
+diag-direction-undetermined-detail = The interface counters were too noisy, or could not be read.
+diag-router-or-isp = Router or internet provider: cannot be told apart from here
+diag-router-or-isp-detail = The router's internet side (NAT) and the provider's network look the same from this computer. Connecting without the router, or a router restart after saving the evidence, tells them apart.
+diag-icmp-split-into-flows = Pings to some addresses always fail
+diag-icmp-split-into-flows-detail =
+    { $icmp_silent_targets ->
+        [one] One address never answered a ping while others always did.
+       *[other] { $icmp_silent_targets } addresses never answered a ping while others always did.
+    } Pings are split into flows too, so this is the same flow-dependent loss, not a server that is down.
+diag-random-loss = Random packet loss
+diag-random-loss-detail = Probes are lost now and then on every connection alike, not on particular ones.
+diag-loss-starts-at-hop = The loss starts at hop { $loss_from_hop }
+diag-loss-starts-at-hop-detail = Hops before { $loss_from_hop } answer every probe; from this hop to the destination, answers go missing.
+diag-hop-rate-limited = A router limits its answers to traceroute
+diag-hop-rate-limited-detail =
+    { $rate_limited_hops ->
+        [one] A router on the path skips some answers while later ones answer: it limits the replies it sends itself.
+       *[other] { $rate_limited_hops } routers on the path skip some answers while later ones answer: they limit the replies they send themselves.
+    } This is not loss.
+diag-silent-hops = A router on the path never answers traceroute
+diag-silent-hops-detail =
+    { $silent_hops ->
+        [one] A router never answers while later ones do. It forwards traffic but does not reply to traceroute.
+       *[other] { $silent_hops } routers never answer while later ones do. They forward traffic but do not reply to traceroute.
+    } This is not loss.
+
+## Findings: DNS
+
+diag-system-dns-failing = The DNS server of this network does not answer
+diag-system-dns-failing-detail = The DNS servers this computer uses answered none of their queries, while public DNS servers did.
+diag-one-dns-server-failing = One DNS server does not answer
+diag-one-dns-server-failing-detail =
+    { $system_dns_failing ->
+        [one] One of the DNS servers this computer uses answered none of its queries, while the others did.
+       *[other] { $system_dns_failing } of the DNS servers this computer uses answered none of their queries, while the others did.
+    }
+diag-dns-blocked = DNS does not work at all
+diag-dns-blocked-detail = Neither the network's nor public DNS servers answered, although the internet is reachable. DNS is blocked or filtered on the way.
+diag-dns-intercepted = DNS queries are answered on the way
+diag-dns-intercepted-detail = DNS queries to a public server were answered at hop { $dns_answered_at_hop }, sooner than that server is reached by ping. Something on the way answers DNS in its place.
+
+## Findings: the verdict
+
+diag-no-problem-found = No problem found
+diag-no-problem-found-detail = The router, the internet targets, the flow test and DNS all behaved normally. Problems that come and go need monitoring over time. Bufferbloat, path MTU and blocked QUIC are not part of this scan.
+
+## Next steps
+
+diag-next-repeat-scan = Run the scan again on a stable network.
+diag-next-grant-local-network = Allow local network access in System Settings → Privacy & Security → Local Network.
+diag-next-allow-icmp = Allow this user to send pings (Linux: net.ipv4.ping_group_range).
+diag-next-check-connection = Check the cable or the Wi-Fi connection, and that the network gives this computer an address.
+diag-next-try-cable = Compare with a cable instead of Wi-Fi.
+diag-next-restart-router = Restart the router, after saving the evidence (a restart may make the problem disappear along with its cause).
+diag-next-bypass-router = Connect the computer to the provider without the router, to tell the router from the provider.
+diag-next-try-other-network = Compare with another network, for example a phone hotspot.
+diag-next-check-this-computer = Check the firewall, VPN and security software on this computer.
+diag-next-contact-isp = Report the problem to the internet provider, with this evidence.
+diag-next-log-in-to-network = Open a web page in the browser and log in to the network if asked.
+diag-next-change-dns-server = Use a different DNS server.
+diag-next-check-bufferbloat = Check whether latency grows under load (bufferbloat), once that test is available.
+diag-next-enable-monitoring = Keep watching the connection with monitors.
+
+## Evidence ("Why do we think so?")
+# $value is the fact's value: a number, a formatted share or p-value, or "true"/"false".
+
+diag-fact-run-invalidated = The network changed during the run
+diag-fact-no-fingerprint = The local network state could not be read
+diag-fact-run-incomplete =
+    { $value ->
+        [true] The scan did not finish
+       *[false] The scan finished
+    }
+diag-fact-watchdog-overruns = Probes stopped by the safety timer: { $value }
+diag-fact-local-network-denied =
+    { $value ->
+        [true] Local network permission: denied
+       *[false] Local network permission: not denied
+    }
+diag-fact-gateway-skipped-for-permission = Router tests skipped because of the permission
+diag-fact-probes-blocked = Probes refused by the system: { $value }
+diag-fact-has-interface =
+    { $value ->
+        [true] Active network interface: yes
+       *[false] Active network interface: none
+    }
+diag-fact-has-gateway =
+    { $value ->
+        [true] Default gateway: yes
+       *[false] Default gateway: none
+    }
+diag-fact-vpn-full-tunnel =
+    { $value ->
+        [true] A VPN carries all traffic
+       *[false] No VPN carries all traffic
+    }
+diag-fact-gateway-sent = Pings to the router: { $value }
+diag-fact-gateway-answered = Answered by the router: { $value }
+diag-fact-gateway-loss = Lost on the way to the router: { $value }
+diag-fact-internet-targets = Internet targets probed: { $value }
+diag-fact-internet-targets-reached = Internet targets that answered: { $value }
+diag-fact-internet-sent = Probes to targets that answer: { $value }
+diag-fact-internet-loss = Lost of those probes: { $value }
+diag-fact-icmp-silent-targets = Targets that never answered a ping: { $value }
+diag-fact-icmp-filtered-targets = Of those, reachable by other probes: { $value }
+diag-fact-tcp-answered = Completed connections (TCP 443): { $value }
+diag-fact-tcp-refused = Refused connections (TCP 443): { $value }
+diag-fact-path-beyond-gateway =
+    { $value ->
+        [true] Traceroute got answers beyond the router
+       *[false] Traceroute got no answer beyond the router
+    }
+diag-fact-system-dns-servers = DNS servers of this computer tested: { $value }
+diag-fact-system-dns-failing = Of those, answering nothing: { $value }
+diag-fact-system-dns-all-failing =
+    { $value ->
+        [true] None of this computer's DNS servers answered
+       *[false] This computer's DNS servers answered
+    }
+diag-fact-system-dns-loss = Queries to this computer's DNS servers lost: { $value }
+diag-fact-public-dns-answered = Queries answered by public DNS servers: { $value }
+diag-fact-public-dns-loss = Queries to public DNS servers lost: { $value }
+diag-fact-flow-flows = Flows tested: { $value }
+diag-fact-flow-dead = Dead flows (never answered): { $value }
+diag-fact-flow-dead-share = Share of dead flows: { $value }
+diag-fact-flow-consistency = Flows that always or never work: { $value }
+diag-fact-flow-p-value = Chance of this under random loss: p = { $value }
+diag-fact-flow-protocols = Protocols with flow-dependent loss: { $value }
+diag-fact-flow-loss = Lost attempts in the flow test: { $value }
+diag-fact-flow-dependent =
+    { $value ->
+        [true] Flow test: flow-dependent loss
+       *[false] Flow test: no flow dependence
+    }
+diag-fact-flow-random =
+    { $value ->
+        [true] Flow test: random loss
+       *[false] Flow test: no random loss
+    }
+diag-fact-flow-all-dead-groups = Protocols a target ignores entirely: { $value }
+diag-fact-destination-loss = Lost answers of the destination (MTR): { $value }
+diag-fact-loss-from-hop = Loss starts at hop: { $value }
+diag-fact-rate-limited-hops = Routers limiting their answers: { $value }
+diag-fact-silent-hops = Routers that never answer: { $value }
+diag-fact-dns-hops-shorter = DNS answered this many hops sooner than ping: { $value }
+diag-fact-dns-answered-at-hop = DNS answered at hop: { $value }
+diag-fact-dead-flow-reach = A dead flow got answers up to hop: { $value }
+diag-fact-rx-ratio = Interface counter, dead flows compared with working ones: { $value }
+diag-fact-direction-on-this-computer = Replies reach the network interface
+diag-fact-direction-replies-lost = No replies reach the interface; requests reach the last router
+diag-fact-direction-path-ends-after = No replies reach the interface; the dead flow stops after hop { $value }
+diag-fact-direction-before-this-computer = No replies reach the network interface
+diag-fact-direction-undetermined = The loss direction could not be measured
