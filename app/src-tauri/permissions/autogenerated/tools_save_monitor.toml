@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tools-save-monitor"
+description = "Enables the tools_save_monitor command without any pre-configured scope."
+commands.allow = ["tools_save_monitor"]
+
+[[permission]]
+identifier = "deny-tools-save-monitor"
+description = "Denies the tools_save_monitor command without any pre-configured scope."
+commands.deny = ["tools_save_monitor"]

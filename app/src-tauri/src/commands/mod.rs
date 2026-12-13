@@ -37,7 +37,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
 
 /// Startup work of command modules that keep their own state (`app.manage(...)`). One line per
 /// module that needs it.
-pub fn setup(_app: &mut tauri::App) -> tauri::Result<()> {
+pub fn setup(app: &mut tauri::App) -> tauri::Result<()> {
+    tools::setup(app);
     Ok(())
 }
 

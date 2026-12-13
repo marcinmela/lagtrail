@@ -118,7 +118,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             let scanning = match event {
                 AppEvent::ScanProgress { .. } => true,
                 AppEvent::ScanFinished { .. } => false,
-                AppEvent::Navigate { .. } => return true,
+                _ => return true,
             };
             if let Some(tray) = handle.tray_by_id(TRAY_ID) {
                 let l10n = handle.state::<AppState>().localizer();

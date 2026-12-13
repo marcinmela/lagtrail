@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tools",
+  "description": "Commands of src/commands/tools.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-tools-start",
+    "allow-tools-stop",
+    "allow-tools-run",
+    "allow-tools-runs",
+    "allow-tools-dns-servers",
+    "allow-tools-save-monitor"
+  ]
+}

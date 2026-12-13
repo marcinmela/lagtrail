@@ -12,9 +12,19 @@ publish.workspace = true
 # every final binary. Without one, Windows (MSVC) fails to link the app; `std` supplies it.
 critical-section = { version = "1.2", features = ["std"] }
 hickory-proto = { version = "0.26", default-features = false, features = ["std"] }
+# HTTP(S) with a timing breakdown (S14, ADR 018; DESIGN §4.3): hyper's HTTP/1.1 client over our own
+# TCP and TLS, so every phase is timed. rustls with the `ring` provider (no CMake or NASM on the CI
+# runners) and the OS's certificate store, so a certificate the system trusts is trusted here too.
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-platform-verifier = "0.6"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }
 socket2 = { version = "0.6", features = ["all"] }
-tokio = { version = "1.54", features = ["macros", "net", "rt", "sync", "time"] }
+tokio = { version = "1.54", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-util = "0.7.20"
 
 [target."cfg(unix)".dependencies]
