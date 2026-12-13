@@ -7,6 +7,7 @@
 //! - [`suite`] (S08): declarative test suites and the "Quick scan" suite (with its targets as a
 //!   parameter since S10, so the fault lab can run it).
 //! - [`scan`] (S08): running a suite, and invalidating the run when the network changes.
+//! - [`network`] (S12): recognizing a network again, for the names the user gives networks.
 //! - [`changes`] (S11): the network change watcher bridged into a run, for the CLI and the app.
 //!
 //! Results are measurements and statuses (enums and numbers); findings and evidence levels are
@@ -14,6 +15,7 @@
 
 pub mod changes;
 pub mod fingerprint;
+pub mod network;
 pub mod scan;
 pub mod suite;
 
