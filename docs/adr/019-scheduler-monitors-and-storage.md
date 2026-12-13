@@ -187,8 +187,8 @@ the other's rows. Nothing is sent to identify a network.
   that comes and goes would flip the key and duplicate rows (S12's review).
 - Limit: two homes with the same router address and nothing else known look the same. S20 adds
   the SSID and BSSID.
-- `monitor::identity` mirrors `mynetdiag_core::network` from S12's branch; once both are merged it
-  calls that module instead of keeping its own copy.
+- The rule is S12's `mynetdiag_core::network` (`best_match`, `merge`); `monitor::identity`
+  applies it to the stored rows. S12's `add_network` sets `last_seen` too.
 
 ### 8. App Nap
 

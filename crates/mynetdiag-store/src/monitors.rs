@@ -12,12 +12,11 @@
 
 use rusqlite::{OptionalExtension, Row, params};
 
+pub use crate::networks::NetworkId;
 use crate::{Result, Store};
 
 /// Row id of a monitor.
 pub type MonitorId = i64;
-/// Row id of a network.
-pub type NetworkId = i64;
 /// Row id of a gap.
 pub type GapId = i64;
 

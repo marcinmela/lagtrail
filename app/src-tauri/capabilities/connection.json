@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "connection",
+  "description": "Commands of src/commands/connection.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-connection-read",
+    "allow-connection-networks",
+    "allow-connection-name-network",
+    "allow-connection-rename-network"
+  ]
+}

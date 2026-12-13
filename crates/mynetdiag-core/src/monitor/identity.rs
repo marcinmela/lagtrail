@@ -15,99 +15,14 @@
 //! a tie). No match: a new row. A match: its fingerprint is merged (values known before stay)
 //! and `last_seen` moves on.
 //!
-//! The rule mirrors `mynetdiag_core::network` on S12's branch (ADR 016); once both are merged,
-//! this module calls that one instead of keeping its own copy.
-
-use std::net::IpAddr;
+//! The rule itself is [`crate::network`] (S12, ADR 016); this module applies it to the stored
+//! networks.
 
 use mynetdiag_store::{NetworkId, Store};
 
 use super::scheduler::NetworkContext;
-use crate::fingerprint::{Dhcp, Fingerprint, LocalFingerprint, Lookup, PublicFingerprint};
-
-/// How well two fingerprints agree: `None` when they are different networks (or either has no
-/// gateway), else the number of values beyond the gateway known on both sides and equal.
-pub fn agreement(a: &Fingerprint, b: &Fingerprint) -> Option<u8> {
-    let gateway = a.local.gateway()?;
-    if b.local.gateway()? != gateway {
-        return None;
-    }
-    let mut score = 0;
-    if let (Some(x), Some(y)) = (&a.local.gateway_mac, &b.local.gateway_mac) {
-        if !x.eq_ignore_ascii_case(y) {
-            return None;
-        }
-        score += 1;
-    }
-    if let (Some(x), Some(y)) = (dhcp_server(a), dhcp_server(b)) {
-        if x != y {
-            return None;
-        }
-        score += 1;
-    }
-    if let (Some(x), Some(y)) = (asn(a), asn(b)) {
-        if x != y {
-            return None;
-        }
-        score += 1;
-    }
-    Some(score)
-}
-
-/// The candidate that is the same network as `current` with the most agreeing values; on a tie,
-/// the first (pass the oldest first).
-pub fn best_match<'a, K: Copy>(
-    current: &Fingerprint,
-    candidates: impl IntoIterator<Item = (K, &'a Fingerprint)>,
-) -> Option<K> {
-    let mut best: Option<(K, u8)> = None;
-    for (key, candidate) in candidates {
-        if let Some(score) = agreement(current, candidate)
-            && best.is_none_or(|(_, s)| score > s)
-        {
-            best = Some((key, score));
-        }
-    }
-    best.map(|(key, _)| key)
-}
-
-/// The fingerprint to keep for a network seen again: `new`, with the gateway MAC, the DHCP server
-/// and the public part taken from `old` where `new` does not know them.
-pub fn merge(old: &Fingerprint, new: &Fingerprint) -> Fingerprint {
-    let mut merged = new.clone();
-    let Fingerprint { local: m, .. } = &mut merged;
-    let Fingerprint { local: o, .. } = old;
-    if m.gateway_mac.is_none() {
-        m.gateway_mac.clone_from(&o.gateway_mac);
-    }
-    if dhcp_server(new).is_none() && dhcp_server(old).is_some() {
-        m.dhcp = o.dhcp;
-    }
-    if merged.public.address.value().is_none() && old.public.address.value().is_some() {
-        merged.public.address = old.public.address.clone();
-    }
-    if asn(&merged).is_none() && asn(old).is_some() {
-        merged.public.origin = old.public.origin.clone();
-    }
-    if merged.public.first_public_hop.is_none() {
-        merged.public.first_public_hop = old.public.first_public_hop;
-    }
-    merged
-}
-
-fn dhcp_server(f: &Fingerprint) -> Option<IpAddr> {
-    match f.local.dhcp {
-        Dhcp::Server { address } => Some(address),
-        Dhcp::NoLease | Dhcp::Unknown => None,
-    }
-}
-
-fn asn(f: &Fingerprint) -> Option<u32> {
-    match &f.public.origin {
-        Lookup::Found { value } => Some(value.asn),
-        _ => None,
-    }
-}
+use crate::fingerprint::{Fingerprint, LocalFingerprint, PublicFingerprint};
+use crate::network::{best_match, merge};
 
 /// The id of the network `local` describes: the best stored match (updated) or a new row.
 /// `None` when offline (no gateway).
@@ -160,6 +75,7 @@ mod tests {
     use mynetdiag_platform::permissions::PermissionState;
 
     use super::*;
+    use crate::fingerprint::Dhcp;
 
     fn home() -> LocalFingerprint {
         crate::testnet::local(PermissionState::Granted)

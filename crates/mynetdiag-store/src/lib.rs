@@ -5,6 +5,7 @@
 //! - [`monitors`] (S15): monitors, samples, gaps, networks and bookkeeping values.
 //! - [`aggregate`] (S15): 1-minute, 5-minute and hourly aggregates, retention, and range queries
 //!   that pick raw samples or aggregates for a chart (ADR 006, ADR 019).
+//! - [`networks`]: networks the user has named (S12).
 //!
 //! The store knows rows, not the core's types: JSON columns arrive as text, already serialized
 //! by the caller. That keeps the dependency pointing from `mynetdiag-core` (the scheduler, S15)
@@ -18,6 +19,7 @@ use rusqlite::Connection;
 pub mod aggregate;
 pub mod migrations;
 pub mod monitors;
+pub mod networks;
 pub mod runs;
 
 #[cfg(test)]
@@ -30,9 +32,10 @@ pub use aggregate::{
     choose_resolution,
 };
 pub use monitors::{
-    GapId, GapReason, GapRow, MonitorId, MonitorRow, NetworkId, NewMonitor, STALLED_MS, SampleRow,
+    GapId, GapReason, GapRow, MonitorId, MonitorRow, NewMonitor, STALLED_MS, SampleRow,
     SampleStatus, StoreCounts,
 };
+pub use networks::{NetworkId, NetworkRow, RunFingerprint};
 pub use runs::{
     FindingRow, FinishedRun, NewRun, ResultRow, RunId, RunState, RunSummary, StoredRun,
 };
