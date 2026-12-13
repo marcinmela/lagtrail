@@ -307,7 +307,10 @@ async fn a_different_fingerprint_at_the_end_invalidates_the_run() {
 #[tokio::test(start_paused = true)]
 async fn a_blocked_local_network_skips_the_gateway_but_not_dns() {
     let net = FakeNet::new(Model::default());
-    let env = FakeEnv::new(&net, vec![testnet::local(PermissionState::Denied)]);
+    // The gateway is not a DNS server here: blocked.
+    let mut blocked = testnet::local(PermissionState::Denied);
+    blocked.dns_servers = vec!["192.0.2.53".into()];
+    let env = FakeEnv::new(&net, vec![blocked]);
     let report = scan(&net, &env, &quick_scan()).await;
     let gateway = kinds(&report, |k| {
         matches!(
@@ -332,6 +335,21 @@ async fn a_blocked_local_network_skips_the_gateway_but_not_dns() {
         )
     });
     assert_eq!(dns[0].status, StepStatus::Done);
+
+    // A gateway that is also the DNS server is exempt from the permission, so it is probed.
+    let env = FakeEnv::new(&net, vec![testnet::local(PermissionState::Denied)]);
+    let report = scan(&net, &env, &quick_scan()).await;
+    let gateway = kinds(&report, |k| {
+        matches!(
+            k,
+            StepKind::Series {
+                target: Target::Gateway,
+                ..
+            }
+        )
+    });
+    assert_eq!(gateway[0].status, StepStatus::Done);
+    assert_eq!(series_of(gateway[0])[0].summary.answered, 10);
 
     // No gateway at all.
     let mut offline = testnet::local(PermissionState::Granted);

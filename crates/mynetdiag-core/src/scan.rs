@@ -147,7 +147,8 @@ pub enum SkipReason {
     /// No default gateway (offline, or a tunnel without a next hop).
     NoGateway,
     /// macOS blocks this app's traffic to the local network (DESIGN §6): the gateway is not
-    /// probed, so a blocked permission is not reported as a dead router.
+    /// probed, so a blocked permission is not reported as a dead router. A gateway that is
+    /// also a DNS server is probed anyway: the permission exempts DNS servers (ADR 005).
     LocalNetworkBlocked,
     /// The system has no DNS server that can be probed.
     NoDnsServers,
@@ -578,7 +579,10 @@ fn resolve(target: &Target, local: &LocalFingerprint) -> Result<Vec<IpAddr>, Ski
         Target::Address { address } => Ok(vec![*address]),
         Target::Gateway => {
             let gateway = local.gateway().ok_or(SkipReason::NoGateway)?;
-            if local.local_network == PermissionState::Denied {
+            // Traffic to the DNS server is exempt from the macOS Local Network permission
+            // (ADR 005), and home routers are usually both: such a gateway is still probed.
+            let exempt = local.dns_addresses().contains(&gateway);
+            if local.local_network == PermissionState::Denied && !exempt {
                 return Err(SkipReason::LocalNetworkBlocked);
             }
             Ok(vec![gateway])

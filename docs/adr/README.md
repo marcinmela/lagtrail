@@ -3,17 +3,18 @@
 Every non-trivial decision and every spike ends with a short record `NNN-title.md`
 (docs/PLAN.md, section 2). Structure: **Context → Options → Decision → Consequences**.
 
-| No.                                         | Title                                                      | Session |
-| ------------------------------------------- | ---------------------------------------------------------- | ------- |
-| [001](001-translations.md)                  | Translations: Fluent in the UI and in Rust, language packs | S01     |
-| [002](002-repository-layout-and-tooling.md) | Repository layout and tooling                              | S01     |
-| [003](003-csp-and-tauri-permissions.md)     | CSP and Tauri permissions                                  | S01     |
-| [004](004-probes-and-privileges.md)         | Probes and privileges                                      | S02     |
-| [005](005-wifi-and-os-permissions.md)       | Wi-Fi and OS permissions                                   | S03     |
-| [006](006-charts-and-timer-limits.md)       | Charts and timer limits                                    | S04     |
-| [007](007-privacy-guard.md)                 | Privacy guard                                              | —       |
-| [008](008-repository-security.md)           | Repository security settings                               | —       |
-| [009](009-probe-engine.md)                  | Probe engine: results, packet budget, timeouts             | S05     |
-| [010](010-local-connection-adapters.md)     | Local connection adapters                                  | S06     |
-| [011](011-flow-test-and-paths.md)           | Flow test, path sweeps and loss direction                  | S07     |
-| [012](012-fault-lab.md)                     | Fault lab                                                  | S09     |
+| No.                                              | Title                                                      | Session |
+| ------------------------------------------------ | ---------------------------------------------------------- | ------- |
+| [001](001-translations.md)                       | Translations: Fluent in the UI and in Rust, language packs | S01     |
+| [002](002-repository-layout-and-tooling.md)      | Repository layout and tooling                              | S01     |
+| [003](003-csp-and-tauri-permissions.md)          | CSP and Tauri permissions                                  | S01     |
+| [004](004-probes-and-privileges.md)              | Probes and privileges                                      | S02     |
+| [005](005-wifi-and-os-permissions.md)            | Wi-Fi and OS permissions                                   | S03     |
+| [006](006-charts-and-timer-limits.md)            | Charts and timer limits                                    | S04     |
+| [007](007-privacy-guard.md)                      | Privacy guard                                              | —       |
+| [008](008-repository-security.md)                | Repository security settings                               | —       |
+| [009](009-probe-engine.md)                       | Probe engine: results, packet budget, timeouts             | S05     |
+| [010](010-local-connection-adapters.md)          | Local connection adapters                                  | S06     |
+| [011](011-flow-test-and-paths.md)                | Flow test, path sweeps and loss direction                  | S07     |
+| [012](012-fault-lab.md)                          | Fault lab                                                  | S09     |
+| [013](013-network-fingerprint-and-quick-scan.md) | Network fingerprint, declarative suites and the Quick scan | S08     |

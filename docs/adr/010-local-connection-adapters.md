@@ -195,7 +195,7 @@ Not verified:
 
 ## Consequences
 
-- **S08:** builds the network fingerprint on `local::snapshot()` and aborts a run on
+- **S08** (done, ADR 013)**:** builds the network fingerprint on `local::snapshot()` and aborts a run on
   `Change::affects_path()`.
 - **S15:**
   - holds `Activity` while monitors are enabled;

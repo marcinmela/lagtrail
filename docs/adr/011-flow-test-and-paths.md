@@ -245,7 +245,7 @@ recorded anywhere.
 
 ## Consequences
 
-- S08 puts the flow test, traceroute and MTR into the "Quick scan" suite and maps the enums to
+- S08 (done, ADR 013) puts the flow test, traceroute and MTR into the "Quick scan" suite and maps the enums to
   `.ftl` messages. The flow test with defaults takes about 25 s when some flows are dead; the
   suite budget (≤ 3 min) allows it.
 - S10 turns `FlowStats`, `PathAnalysis`, `PathComparison` and `LossDirection` into findings with
