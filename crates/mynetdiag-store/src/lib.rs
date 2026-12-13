@@ -2,24 +2,37 @@
 //!
 //! - [`migrations`]: the schema as numbered SQL files, applied in order at [`Store::open`].
 //! - [`runs`]: diagnostic runs, their results and findings.
+//! - [`monitors`] (S15): monitors, samples, gaps, networks and bookkeeping values.
+//! - [`aggregate`] (S15): 1-minute, 5-minute and hourly aggregates, retention, and range queries
+//!   that pick raw samples or aggregates for a chart (ADR 006, ADR 019).
 //!
 //! The store knows rows, not the core's types: JSON columns arrive as text, already serialized
 //! by the caller. That keeps the dependency pointing from `mynetdiag-core` (the scheduler, S15)
 //! to the store and not back.
-//!
-//! Aggregation, retention and range queries for charts arrive in S15.
 
 use std::path::Path;
 use std::time::Duration;
 
 use rusqlite::Connection;
 
+pub mod aggregate;
 pub mod migrations;
+pub mod monitors;
 pub mod runs;
 
 #[cfg(test)]
+mod monitor_tests;
+#[cfg(test)]
 mod tests;
 
+pub use aggregate::{
+    AggRow, AggregateReport, Level, Resolution, Retention, RetentionReport, Series, SeriesLimits,
+    choose_resolution,
+};
+pub use monitors::{
+    GapId, GapReason, GapRow, MonitorId, MonitorRow, NetworkId, NewMonitor, STALLED_MS, SampleRow,
+    SampleStatus, StoreCounts,
+};
 pub use runs::{
     FindingRow, FinishedRun, NewRun, ResultRow, RunId, RunState, RunSummary, StoredRun,
 };
