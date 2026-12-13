@@ -329,7 +329,11 @@ describe('Connection', () => {
   it('is translated into Polish', async () => {
     open(
       fakeBackend({
-        connection_read: () => view,
+        // A section this system does not support (as proxies on Windows and Linux).
+        connection_read: () => ({
+          ...view,
+          snapshot: { ...view.snapshot, proxy: { status: 'unsupported' } },
+        }),
         connection_networks: () => [],
         permissions_status: () => permissions,
       }),
@@ -338,6 +342,6 @@ describe('Connection', () => {
     expect(await screen.findByRole('table', { name: 'Odcisk sieci' })).toBeTruthy();
     expect(screen.getAllByText('en9 (Kabel)').length).toBeGreaterThan(0);
     expect(screen.getByText('Pokaż wszystkie 3 interfejsy')).toBeTruthy();
-    expect(screen.getByText('Jeszcze niedostępne w tym systemie.')).toBeTruthy();
+    expect(screen.getAllByText('Jeszcze niedostępne w tym systemie.').length).toBeGreaterThan(0);
   });
 });
