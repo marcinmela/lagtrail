@@ -151,16 +151,19 @@ export function WizardCard({ view }: { view: DiagnosticsView }) {
         </Stack>
 
         <Stack gap="xs">
-          <Button
-            variant="default"
-            size="xs"
-            leftSection={<IconPlayerPlay size={14} />}
-            loading={start.isPending}
-            disabled={running !== null}
-            onClick={() => start.mutate()}
-          >
-            {t('diagnostics-repeat-scan')}
-          </Button>
+          {/* The demo measures nothing: a scan from here would run on the user's network. */}
+          {!view.demo && (
+            <Button
+              variant="default"
+              size="xs"
+              leftSection={<IconPlayerPlay size={14} />}
+              loading={start.isPending}
+              disabled={running !== null}
+              onClick={() => start.mutate()}
+            >
+              {t('diagnostics-repeat-scan')}
+            </Button>
+          )}
           <Tooltip label={t('diagnostics-later-version')}>
             <Button
               variant="default"

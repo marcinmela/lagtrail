@@ -10,6 +10,8 @@ export interface DiagnosticsState {
   showDemo(): void;
   closeDemo(): void;
   select(runId: RunId | null): void;
+  /** Show the newest finished run again, without leaving the demo. */
+  followLatest(): void;
 }
 
 export const useDiagnosticsStore = create<DiagnosticsState>()((set) => ({
@@ -18,4 +20,5 @@ export const useDiagnosticsStore = create<DiagnosticsState>()((set) => ({
   showDemo: () => set({ demo: true }),
   closeDemo: () => set({ demo: false }),
   select: (runId) => set({ runId, demo: false }),
+  followLatest: () => set({ runId: null }),
 }));

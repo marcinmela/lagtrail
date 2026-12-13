@@ -58,10 +58,10 @@ function RunViewLayout({ view }: { view: DiagnosticsView }) {
       <Grid.Col span={{ base: 12, md: 9 }}>
         <Stack gap="md">
           <Grid gap="md">
-            <Grid.Col span={{ base: 12, lg: 7 }}>
+            <Grid.Col span={{ base: 12, md: 7 }}>
               <SegmentsCard view={view} />
             </Grid.Col>
-            <Grid.Col span={{ base: 12, lg: 5 }}>
+            <Grid.Col span={{ base: 12, md: 5 }}>
               <FlowTestCard key={key} flowTest={view.flowTest} />
             </Grid.Col>
           </Grid>
@@ -94,15 +94,16 @@ export function DiagnosticsPage() {
   const showDemo = useDiagnosticsStore((s) => s.showDemo);
   const closeDemo = useDiagnosticsStore((s) => s.closeDemo);
   const select = useDiagnosticsStore((s) => s.select);
+  const followLatest = useDiagnosticsStore((s) => s.followLatest);
   const running = useScanStore((s) => s.running);
   const finished = useScanStore((s) => s.finished);
   const shown = useShownView();
   const view = shown?.data ?? null;
 
   useAppEvent('scanFinished', (event) => {
-    // A run read while it ran is stale now; show the new one.
+    // A run read while it ran is stale now; show the new one (the demo stays open if it is).
     void client.invalidateQueries({ queryKey: diagnosticsKeys.run(event.runId) });
-    select(null);
+    followLatest();
   });
 
   // The scan start and its progress (S11) stay on top while a scan runs, when there is nothing

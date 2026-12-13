@@ -1,6 +1,6 @@
 // The Diagnostics tab (S13, mockup 02) rendered from `demo-view.json`, which Rust writes from the
 // S10 fixture (`commands::diagnostics::view`): what Rust sends is what these tests render.
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeBackend, type FakeBackend, type RunListItem } from '../../api';
 import { bundledCatalog } from '../../i18n/bundled';
@@ -72,7 +72,8 @@ describe('demo mode (mockup 02 from the S10 fixture)', () => {
     expect(screen.getByText('Scan time: 1 min 37 s')).toBeTruthy();
     expect(screen.getByText('Probes sent: 490')).toBeTruthy();
     expect(screen.getByText('Network fingerprint: unchanged')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Repeat scan' })).toBeTruthy();
+    // The demo measures nothing, so it offers no scan of the real network.
+    expect(screen.queryByRole('button', { name: 'Repeat scan' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Export evidence (.zip)' }).getAttribute('aria-disabled'),
     ).toBe('true');
@@ -167,6 +168,10 @@ describe('demo mode (mockup 02 from the S10 fixture)', () => {
     // The run list is hidden in demo mode, so the demo cannot be mistaken for a saved scan.
     expect(screen.queryByRole('table', { name: 'Saved scans' })).toBeNull();
 
+    // A scan that ends elsewhere (the tray) does not close the demo.
+    act(() => backend.emit({ kind: 'scanFinished', runId: 3, outcome: 'completed', saved: true }));
+    expect(screen.getByText('Demo: example data')).toBeTruthy();
+
     fireEvent.click(screen.getByRole('button', { name: 'Close demo' }));
     await waitFor(() => expect(screen.queryByText('Demo: example data')).toBeNull());
     expect(await screen.findByText('No scans yet.')).toBeTruthy();
@@ -184,6 +189,7 @@ describe('stored runs', () => {
     await openDiagnostics();
     expect(await screen.findByText(/^Run #12 · .* · Wi-Fi en0$/)).toBeTruthy();
     expect(called(backend, 'diagnostics_run')[0]?.args).toEqual({ id: 12 });
+    expect(screen.getByRole('button', { name: 'Repeat scan' })).toBeTruthy();
     expect(screen.queryByText('Demo: example data')).toBeNull();
 
     const table = screen.getByRole('table', { name: 'Saved scans' });
