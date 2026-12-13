@@ -14,6 +14,7 @@
 //! (ADR 013).
 
 pub mod engine;
+pub mod experiments;
 pub mod facts;
 pub mod fixture;
 pub mod messages;

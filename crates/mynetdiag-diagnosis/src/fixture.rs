@@ -19,6 +19,12 @@
 //! - alternating answers at the first hop (the router's ICMP rate limit) and a silent hop;
 //! - the dead flow's packets getting no further than the router, and no replies reaching the
 //!   network interface.
+//!
+//! [`original_experiment`] adds the four other runs of that session (S18, ADR 021): the same
+//! fault over cable before the restart, a run that landed on a different network by mistake,
+//! and the fault gone after the router restart, over Wi-Fi and over cable. The run above is its
+//! second run. The other network uses the allowlisted gateway placeholder `10.44.0.1`, a second
+//! RFC 7042 MAC and AS64501; its probes record no local address.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::{Duration, SystemTime};
@@ -45,12 +51,24 @@ use mynetdiag_probe::{
     DnsAnswer, DnsRecordType, ProbeKind, ProbeResult, ProbeSpec, ProbeStatus, Reply,
 };
 
-/// The path of the fixture, hop by hop: the home router, two routers of the ISP, a silent hop,
-/// a transit router, then the destination.
+use crate::experiments::{Change, Experiment, ExperimentRun};
+
+/// The path from home, hop by hop: the home router, two routers of the ISP, a silent hop, a
+/// transit router, then the destination.
 const HOPS: [Option<Ipv4Addr>; 5] = [
     Some(Ipv4Addr::new(192, 168, 50, 1)),
     Some(Ipv4Addr::new(198, 51, 100, 1)),
     Some(Ipv4Addr::new(198, 51, 100, 9)),
+    None,
+    Some(Ipv4Addr::new(203, 0, 113, 1)),
+];
+
+/// The path from the other network: its router, another provider's routers, the same transit
+/// router.
+const OTHER_HOPS: [Option<Ipv4Addr>; 5] = [
+    Some(Ipv4Addr::new(10, 44, 0, 1)),
+    Some(Ipv4Addr::new(198, 51, 100, 200)),
+    Some(Ipv4Addr::new(198, 51, 100, 209)),
     None,
     Some(Ipv4Addr::new(203, 0, 113, 1)),
 ];
@@ -77,7 +95,16 @@ fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }
 
+/// What every probe result of one run shares: when the run started and the computer's address
+/// (none on the other network, whose LAN has no documentation placeholder).
+#[derive(Clone, Copy)]
+struct Ctx {
+    started: SystemTime,
+    client: Option<IpAddr>,
+}
+
 fn result(
+    ctx: Ctx,
     spec: &ProbeSpec,
     status: ProbeStatus,
     rtt: Option<Duration>,
@@ -87,11 +114,11 @@ fn result(
     ProbeResult {
         protocol: spec.kind.protocol(),
         status,
-        started_at: epoch(),
+        started_at: ctx.started,
         queued: Duration::ZERO,
         rtt,
         elapsed: rtt.unwrap_or(spec.timeout),
-        local_addr: Some(SocketAddr::new(v4(192, 168, 50, 23), port)),
+        local_addr: ctx.client.map(|a| SocketAddr::new(a, port)),
         reply,
         icmp: None,
         late: None,
@@ -100,7 +127,7 @@ fn result(
     }
 }
 
-fn answered(spec: &ProbeSpec, rtt_ms: u64, port: u16) -> ProbeResult {
+fn answered(ctx: Ctx, spec: &ProbeSpec, rtt_ms: u64, port: u16) -> ProbeResult {
     let reply = match &spec.kind {
         ProbeKind::IcmpEcho { payload_len } => Reply::IcmpEcho {
             from: spec.target,
@@ -119,16 +146,23 @@ fn answered(spec: &ProbeSpec, rtt_ms: u64, port: u16) -> ProbeResult {
         }),
         ProbeKind::Udp { .. } => Reply::Udp { bytes: 16 },
     };
-    result(spec, ProbeStatus::Ok, Some(ms(rtt_ms)), Some(reply), port)
+    result(
+        ctx,
+        spec,
+        ProbeStatus::Ok,
+        Some(ms(rtt_ms)),
+        Some(reply),
+        port,
+    )
 }
 
-fn lost(spec: &ProbeSpec, port: u16) -> ProbeResult {
-    result(spec, ProbeStatus::Timeout, None, None, port)
+fn lost(ctx: Ctx, spec: &ProbeSpec, port: u16) -> ProbeResult {
+    result(ctx, spec, ProbeStatus::Timeout, None, None, port)
 }
 
 /// A series: `pattern[i]` says whether probe `i` was answered; each probe has its own source
 /// port (or echo identifier), so the losses follow the flows.
-fn series(target: IpAddr, probe: &Probe, pattern: &[bool], first_port: u16) -> Series {
+fn series(ctx: Ctx, target: IpAddr, probe: &Probe, pattern: &[bool], first_port: u16) -> Series {
     let spec = probe.spec(target, ms(1000), Duration::ZERO);
     let results: Vec<ProbeResult> = pattern
         .iter()
@@ -136,9 +170,9 @@ fn series(target: IpAddr, probe: &Probe, pattern: &[bool], first_port: u16) -> S
         .map(|(i, ok)| {
             let port = first_port + i as u16;
             if *ok {
-                answered(&spec, 18 + (i as u64 % 4) * 3, port)
+                answered(ctx, &spec, 18 + (i as u64 % 4) * 3, port)
             } else {
-                lost(&spec, port)
+                lost(ctx, &spec, port)
             }
         })
         .collect();
@@ -174,15 +208,16 @@ fn flow_test(groups: &[FlowGroup], dead: &[&[usize]], repetitions: usize) -> Flo
     FlowTestReport::from_attempts(groups, attempts)
 }
 
-/// One sweep. `answers(ttl, round)` says whether the probe was answered; the destination sits
-/// one hop past [`HOPS`].
+/// One sweep along `hops`. `answers(ttl, round)` says whether the probe was answered; the
+/// destination sits one hop past the last of `hops`.
 fn sweep(
+    hops: &[Option<Ipv4Addr>],
     flow: ProbeSpec,
     rounds: u16,
     reach: usize,
     answers: impl Fn(usize, u16) -> bool,
 ) -> PathTrace {
-    let destination_ttl = HOPS.len() + 1;
+    let destination_ttl = hops.len() + 1;
     let last_ttl = if reach >= destination_ttl {
         destination_ttl
     } else {
@@ -197,7 +232,7 @@ fn sweep(
                     } else if ttl == destination_ttl {
                         HopAnswer::Destination
                     } else {
-                        match HOPS[ttl - 1] {
+                        match hops[ttl - 1] {
                             Some(router) => HopAnswer::Hop(Some(IpAddr::V4(router))),
                             None => HopAnswer::NoAnswer,
                         }
@@ -230,15 +265,185 @@ fn rate_limited_router(ttl: usize, round: u16) -> bool {
     ttl != 1 || round.is_multiple_of(2)
 }
 
+/// A network the fixture's computer can be on.
+struct Net {
+    gateway: Ipv4Addr,
+    gateway_mac: &'static str,
+    dns_servers: &'static [Ipv4Addr],
+    public_address: Ipv4Addr,
+    asn: u32,
+    prefix: &'static str,
+    name: &'static str,
+    hops: &'static [Option<Ipv4Addr>; 5],
+}
+
+/// The home network: the router of the original session, its provider ExampleNet (AS64500).
+const HOME: Net = Net {
+    gateway: Ipv4Addr::new(192, 168, 50, 1),
+    gateway_mac: "00:00:5e:00:53:01",
+    dns_servers: &[Ipv4Addr::new(192, 0, 2, 1), Ipv4Addr::new(192, 0, 2, 2)],
+    public_address: Ipv4Addr::new(203, 0, 113, 45),
+    asn: 64500,
+    prefix: "203.0.113.0/24",
+    name: "ExampleNet",
+    hops: &HOPS,
+};
+
+/// The network the computer joined by mistake: another router (the allowlisted placeholder
+/// gateway), which is also its DNS server, behind another provider (AS64501).
+const OTHER: Net = Net {
+    gateway: Ipv4Addr::new(10, 44, 0, 1),
+    gateway_mac: "00:00:5e:00:53:02",
+    dns_servers: &[Ipv4Addr::new(10, 44, 0, 1)],
+    public_address: Ipv4Addr::new(198, 51, 100, 77),
+    asn: 64501,
+    prefix: "198.51.100.0/24",
+    name: "ExampleMobile",
+    hops: &OTHER_HOPS,
+};
+
+/// The fault of the original session: which flows of each flow test group are dead
+/// (DNS, TCP 443, ICMP) and which queries of the DNS series are lost. The ICMP flow 0 and the
+/// DNS flow 1 stay alive, so the traceroutes run over live flows, and the DNS flow 0 is dead,
+/// so the dead-flow path compares it with flow 1.
+struct Fault {
+    dead: [&'static [usize]; 3],
+    system_dns: [&'static str; 2],
+    tcp: &'static str,
+    public_dns: [&'static str; 2],
+}
+
+/// One run of the session.
+struct RunSpec {
+    /// Seconds after [`epoch`].
+    offset: i64,
+    duration: u64,
+    interface: (&'static str, InterfaceKind),
+    /// The computer's address on the network, if recorded.
+    client: Option<Ipv4Addr>,
+    net: &'static Net,
+    fault: Option<Fault>,
+}
+
+/// Run B of the experiment, the one S10 described: Wi-Fi, the fault present.
+const RUN_B: RunSpec = RunSpec {
+    offset: 0,
+    duration: 97,
+    interface: ("en0", InterfaceKind::WiFi),
+    client: Some(Ipv4Addr::new(192, 168, 50, 23)),
+    net: &HOME,
+    fault: Some(Fault {
+        dead: [&[0, 2, 3, 6, 9], &[1, 4, 5, 8], &[1, 3, 4, 7, 9]],
+        system_dns: ["ooxox", "xoxxo"],
+        tcp: "oxoox",
+        public_dns: ["xooxo", "oxxoo"],
+    }),
+};
+
 /// The Quick scan report of the original session.
 pub fn original_session() -> ScanReport {
+    build(&RUN_B)
+}
+
+/// The five runs of the original session's experiment (DESIGN §16, PLAN.md S18): cable, Wi-Fi,
+/// a different network by mistake, the router restart (then Wi-Fi), cable.
+pub fn original_experiment() -> Experiment {
+    let home_cable = ("en5", InterfaceKind::Ethernet);
+    let home_wifi = ("en0", InterfaceKind::WiFi);
+    let cable_address = Some(Ipv4Addr::new(192, 168, 50, 24));
+    let runs = [
+        // A: the fault over cable, the first run.
+        (
+            Change::Baseline,
+            RunSpec {
+                offset: -600,
+                duration: 101,
+                interface: home_cable,
+                client: cable_address,
+                net: &HOME,
+                fault: Some(Fault {
+                    dead: [&[0, 3, 5, 6, 8], &[2, 4, 7, 9], &[2, 3, 5, 8, 9]],
+                    system_dns: ["oxoxo", "xooxx"],
+                    tcp: "ooxxo",
+                    public_dns: ["xoxoo", "ooxxo"],
+                }),
+            },
+        ),
+        // B: the same fault over Wi-Fi (the S10 run).
+        (Change::ToWifi, RUN_B),
+        // C: run again without a change, but the computer had joined another network.
+        (
+            Change::Repeat,
+            RunSpec {
+                offset: 600,
+                duration: 64,
+                interface: home_wifi,
+                client: None,
+                net: &OTHER,
+                fault: None,
+            },
+        ),
+        // D: back home over Wi-Fi after the router restart: the fault is gone.
+        (
+            Change::RouterRestart,
+            RunSpec {
+                offset: 1500,
+                duration: 66,
+                interface: home_wifi,
+                client: Some(Ipv4Addr::new(192, 168, 50, 23)),
+                net: &HOME,
+                fault: None,
+            },
+        ),
+        // E: over cable again: still gone.
+        (
+            Change::ToCable,
+            RunSpec {
+                offset: 1800,
+                duration: 63,
+                interface: home_cable,
+                client: cable_address,
+                net: &HOME,
+                fault: None,
+            },
+        ),
+    ];
+    Experiment {
+        name: "Lost DNS".into(),
+        runs: runs
+            .into_iter()
+            .map(|(change, spec)| ExperimentRun {
+                change,
+                report: build(&spec),
+            })
+            .collect(),
+    }
+}
+
+/// The Quick scan report of one run.
+fn build(run: &RunSpec) -> ScanReport {
+    let started = if run.offset < 0 {
+        epoch() - Duration::from_secs(run.offset.unsigned_abs())
+    } else {
+        epoch() + Duration::from_secs(run.offset.unsigned_abs())
+    };
+    if let Some(f) = &run.fault {
+        // The traceroutes run over the DNS flow 1 and the ICMP flow 0; the dead-flow path takes
+        // the DNS flow 0 as its dead flow.
+        assert!(f.dead[0].contains(&0) && !f.dead[0].contains(&1) && !f.dead[2].contains(&0));
+    }
+    let ctx = Ctx {
+        started,
+        client: run.client.map(IpAddr::V4),
+    };
+    let net = run.net;
     let targets = targets();
     let primary = targets.primary;
     let second = targets.others[0];
     // The session ran on macOS, so the ICMP flow group is there on every platform.
     let suite = quick_scan_for(&targets, true);
-    let gateway = v4(192, 168, 50, 1);
-    let dns_servers = [v4(192, 0, 2, 1), v4(192, 0, 2, 2)];
+    let gateway = IpAddr::V4(net.gateway);
+    let dns_servers: Vec<IpAddr> = net.dns_servers.iter().map(|a| IpAddr::V4(*a)).collect();
     let dns = Probe::Dns {
         name: targets.dns_name.clone(),
         record_type: DnsRecordType::A,
@@ -247,11 +452,11 @@ pub fn original_session() -> ScanReport {
     let fingerprint = Fingerprint {
         local: LocalFingerprint {
             interface: Some(InterfaceRef {
-                name: "en0".into(),
-                kind: InterfaceKind::WiFi,
+                name: run.interface.0.into(),
+                kind: run.interface.1,
             }),
             gateways: vec![gateway],
-            gateway_mac: Some("00:00:5e:00:53:01".into()),
+            gateway_mac: Some(net.gateway_mac.into()),
             dhcp: Dhcp::Server { address: gateway },
             dns_servers: dns_servers.iter().map(ToString::to_string).collect(),
             vpn: Some(Vpn {
@@ -263,19 +468,19 @@ pub fn original_session() -> ScanReport {
         },
         public: PublicFingerprint {
             address: Lookup::Found {
-                value: v4(203, 0, 113, 45),
+                value: IpAddr::V4(net.public_address),
             },
             origin: Lookup::Found {
                 value: AsOrigin {
-                    asn: 64500,
+                    asn: net.asn,
                     other_asns: Vec::new(),
-                    prefix: "203.0.113.0/24".into(),
+                    prefix: net.prefix.into(),
                     country: "ZZ".into(),
                     registry: "example".into(),
-                    name: Some("ExampleNet".into()),
+                    name: Some(net.name.into()),
                 },
             },
-            first_public_hop: Some(v4(198, 51, 100, 1)),
+            first_public_hop: net.hops[1].map(IpAddr::V4),
         },
     };
 
@@ -291,11 +496,16 @@ pub fn original_session() -> ScanReport {
                 probe,
                 ..
             } => {
-                // DNS "loses" queries: each query has its own source port, about half are dead.
-                let series = vec![
-                    series(dns_servers[0], probe, &pattern("ooxox"), 50_101),
-                    series(dns_servers[1], probe, &pattern("xoxxo"), 50_111),
-                ];
+                // With the fault, DNS "loses" queries: each query has its own source port,
+                // about half are dead.
+                let series = dns_servers
+                    .iter()
+                    .enumerate()
+                    .map(|(i, server)| {
+                        let p = run.fault.as_ref().map_or("ooooo", |f| f.system_dns[i]);
+                        series(ctx, *server, probe, &pattern(p), 50_101 + 10 * i as u16)
+                    })
+                    .collect();
                 (StepStatus::Done, Some(StepResult::Series { series }))
             }
             StepKind::Series {
@@ -303,15 +513,17 @@ pub fn original_session() -> ScanReport {
                 probe,
                 ..
             } => {
-                let p = match (probe, *address) {
-                    // ICMP: one echo identifier per address, so one address is always lost.
-                    (Probe::IcmpEcho, a) if a == second => "xxxxxxxxxx",
-                    (Probe::IcmpEcho, _) => "oooooooooo",
-                    (Probe::TcpConnect { .. }, _) => "oxoox",
-                    (Probe::Dns { .. }, a) if a == primary => "xooxo",
-                    (Probe::Dns { .. }, _) => "oxxoo",
+                let p = match (probe, *address, &run.fault) {
+                    // ICMP: one echo identifier per address, so with the fault one address is
+                    // always lost.
+                    (Probe::IcmpEcho, a, Some(_)) if a == second => "xxxxxxxxxx",
+                    (Probe::IcmpEcho, _, _) => "oooooooooo",
+                    (Probe::TcpConnect { .. }, _, Some(f)) => f.tcp,
+                    (Probe::Dns { .. }, a, Some(f)) if a == primary => f.public_dns[0],
+                    (Probe::Dns { .. }, _, Some(f)) => f.public_dns[1],
+                    (_, _, None) => "ooooo",
                 };
-                let series = vec![series(*address, probe, &pattern(p), 50_201)];
+                let series = vec![series(ctx, *address, probe, &pattern(p), 50_201)];
                 (StepStatus::Done, Some(StepResult::Series { series }))
             }
             StepKind::FlowTest {
@@ -337,8 +549,8 @@ pub fn original_session() -> ScanReport {
                         }
                     })
                     .collect();
-                // Five of ten DNS flows, four of ten TCP flows and five of ten ICMP flows dead.
-                let dead: [&[usize]; 3] = [&[0, 2, 3, 6, 9], &[1, 4, 5, 8], &[1, 3, 4, 7, 9]];
+                let none: [&[usize]; 3] = [&[], &[], &[]];
+                let dead = run.fault.as_ref().map_or(none, |f| f.dead);
                 let report = flow_test(
                     &flow_groups,
                     &dead[..flow_groups.len()],
@@ -360,10 +572,19 @@ pub fn original_session() -> ScanReport {
                 let spec = probe
                     .spec(*address, ms(1000), ms(500))
                     .with_source_port(port);
-                let trace = sweep(spec, *rounds, HOPS.len() + 1, rate_limited_router);
+                let trace = sweep(
+                    net.hops,
+                    spec,
+                    *rounds,
+                    net.hops.len() + 1,
+                    rate_limited_router,
+                );
                 (StepStatus::Done, Some(StepResult::Trace { trace }))
             }
             StepKind::Trace { .. } => unreachable!("the Quick scan traces fixed addresses"),
+            StepKind::DeadFlowPath { .. } if run.fault.is_none() => {
+                (StepStatus::Skipped(SkipReason::NoDeadFlows), None)
+            }
             StepKind::DeadFlowPath { .. } => {
                 // The dead DNS flow 0 next to the live DNS flow 1: the dead one gets no answer
                 // past the router.
@@ -373,8 +594,8 @@ pub fn original_session() -> ScanReport {
                 let alive = dns
                     .spec(primary, ms(1000), ms(500))
                     .with_source_port(49_153);
-                let dead = sweep(dead, 3, 1, rate_limited_router);
-                let alive = sweep(alive, 3, HOPS.len() + 1, rate_limited_router);
+                let dead = sweep(net.hops, dead, 3, 1, rate_limited_router);
+                let alive = sweep(net.hops, alive, 3, net.hops.len() + 1, rate_limited_router);
                 let comparison = compare_paths(&dead.analysis, &alive.analysis);
                 let path = DeadFlowPath {
                     dead,
@@ -385,6 +606,9 @@ pub fn original_session() -> ScanReport {
                     StepStatus::Done,
                     Some(StepResult::DeadFlowPath { group: 0, path }),
                 )
+            }
+            StepKind::LossDirection if run.fault.is_none() => {
+                (StepStatus::Skipped(SkipReason::NoDeadFlows), None)
             }
             StepKind::LossDirection => {
                 // Packets: about 20 per window of background traffic; live flows add one per
@@ -436,8 +660,8 @@ pub fn original_session() -> ScanReport {
     }
     ScanReport {
         suite: suite.id,
-        started_at: epoch(),
-        duration: Duration::from_secs(97),
+        started_at: started,
+        duration: Duration::from_secs(run.duration),
         outcome: ScanOutcome::Completed,
         fingerprint: Some(fingerprint),
         steps,
