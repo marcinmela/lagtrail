@@ -24,7 +24,7 @@ monitors-column-name = Nazwa
 monitors-column-type = Typ
 monitors-column-every = Co
 monitors-column-state = Stan
-monitors-column-last-hour = Ostatnia 1 h
+monitors-column-last-hour = Ost. 1 h
 monitors-sparkline = Ostatnia godzina: { $name }
 monitors-state-ok = OK
 monitors-state-warn = Uwaga
@@ -170,7 +170,7 @@ monitors-template-host = Nazwa hosta firmy
 monitors-template-host-hint = Na przykład serwer VPN lub intranetu.
 monitors-template-missing-bufferbloat = Bufferbloat nie jest jeszcze mierzony; pojawi się w kolejnej wersji.
 monitors-template-missing-weekly-report = Raport tygodniowy pojawi się w kolejnej wersji; monitory już teraz zbierają do niego dane.
-monitors-template-existing = Monitory, które już masz z tymi samymi ustawieniami, nie są dodawane drugi raz. Wszystkie nowe monitory startują od razu.
+monitors-template-existing = Monitor, który już masz dla tego samego celu i z tymi samymi ustawieniami, nie jest dodawany drugi raz, bez względu na interwał i nawet gdy jest wyłączony. Wszystkie nowe monitory startują od razu.
 monitors-template-apply = Dodaj te monitory
 monitors-template-added =
     { $count ->

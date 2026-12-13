@@ -133,12 +133,13 @@ export function ChartsPanel({
     () =>
       shown.flatMap((m, i) => {
         const data = base.data[i];
-        if (!data) return [];
+        // While another monitor's data stands in (the selection just changed), draw nothing.
+        if (!data || data.id !== m.id) return [];
         let rows = chartRows(data.series, m.intervalMs);
         // The finer window, with the window it was read for (an older one while loading).
         const own = fineRequests.findIndex((r) => r.id === m.id);
         const zoomed = own >= 0 ? fine.data[own] : undefined;
-        if (zoomed) {
+        if (zoomed && zoomed.id === m.id) {
           rows = spliceRows(rows, chartRows(zoomed.series, m.intervalMs), zoomed.from, zoomed.to);
         }
         return [

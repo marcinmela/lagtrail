@@ -60,6 +60,8 @@ export interface SeriesRequest {
 
 /** A decoded series with the window it was read for. */
 export interface SeriesData {
+  /** The monitor it belongs to: a placeholder may still be another monitor's. */
+  id: number;
   series: Series;
   from: number;
   to: number;
@@ -83,6 +85,7 @@ export function useSeries(requests: readonly SeriesRequest[], refetchInterval?: 
             resolution: r.resolution,
           }),
         ),
+        id: r.id,
         from: r.from,
         to: r.to,
       }),

@@ -347,3 +347,28 @@ fn the_status_says_when_the_data_is_synthetic() {
     super::seed::seed(&mut m.db.lock(), 1_765_000_000_000, 1).unwrap();
     assert!(m.status().unwrap().synthetic);
 }
+
+/// The exact JSON the Monitors tab sends (`editorForm.ts`, `inputFromForm`) deserializes and
+/// validates: camelCase fields, `enabled` sent, only the kind's fields in `config`.
+#[test]
+fn the_ui_input_shape_is_accepted() {
+    let (m, _rx) = service();
+    let input: MonitorInput = serde_json::from_value(json!({
+        "name": "",
+        "intervalMs": 30_000,
+        "config": {"kind": "dns", "server": "192.0.2.53", "name": "example.com",
+            "recordType": "AAAA", "randomSubdomain": true},
+        "enabled": false
+    }))
+    .unwrap();
+    let v = m.create(&input).unwrap();
+    assert_eq!((v.interval_ms, v.enabled), (30_000, false));
+    let tcp: MonitorInput = serde_json::from_value(json!({
+        "name": "Office",
+        "intervalMs": 10_000,
+        "config": {"kind": "tcp", "target": "example.com", "port": 8443},
+        "enabled": true
+    }))
+    .unwrap();
+    assert_eq!(m.update(v.id, &tcp).unwrap().name, "Office");
+}

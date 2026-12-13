@@ -92,7 +92,8 @@ export function MonitorList({
               </Table.Thead>
               <Table.Tbody>
                 {monitors.map((m, i) => {
-                  const spark = sparks.data[i]?.series;
+                  const own = sparks.data[i];
+                  const spark = own?.id === m.id ? own.series : undefined;
                   const state = monitorState(m, spark, anchor);
                   const name = monitorName(t, m);
                   const isSelected = m.id === selected;
@@ -104,7 +105,7 @@ export function MonitorList({
                       style={{ cursor: 'pointer' }}
                       bg={isSelected ? 'var(--mantine-primary-color-light)' : undefined}
                     >
-                      <Table.Td fw={isSelected ? 600 : undefined} maw={130} title={name}>
+                      <Table.Td fw={isSelected ? 600 : undefined} maw={120} title={name}>
                         <Text inherit truncate="end">
                           {name}
                         </Text>
@@ -133,7 +134,7 @@ export function MonitorList({
                             to={anchor}
                             tone={state === 'warn' ? 'warn' : state === 'down' ? 'down' : 'ok'}
                             label={t('monitors-sparkline', { name })}
-                            width={64}
+                            width={60}
                           />
                         )}
                       </Table.Td>

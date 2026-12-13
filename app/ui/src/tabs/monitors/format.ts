@@ -189,8 +189,9 @@ export type MonitorState = 'ok' | 'warn' | 'down' | 'off' | 'waiting';
 
 /**
  * The list's state (not an alert; alerts with hysteresis are S17): off when disabled; down
- * when the newest probe failed and so did half of the last 5 minutes; warn when more than 2 % of
- * the last 15 minutes failed; waiting with nothing measured yet.
+ * when the newest probe failed and so did half of the last 5 minutes; warn when at least two
+ * probes and more than 2 % of the last 15 minutes failed (one lost probe of a slow monitor is not
+ * a warning); waiting with nothing measured yet.
  */
 export function monitorState(
   monitor: MonitorView,
@@ -203,7 +204,7 @@ export function monitorState(
   const lastFailed = monitor.last.status === 'timeout' || monitor.last.status === 'error';
   if (lastFailed && last5.measured > 0 && last5.failed / last5.measured >= 0.5) return 'down';
   const last15 = recent(spark, now - 15 * 60_000);
-  if (last15.measured > 0 && last15.failed / last15.measured > 0.02) return 'warn';
+  if (last15.failed >= 2 && last15.failed / last15.measured > 0.02) return 'warn';
   if (lastFailed && last15.measured === 0) return 'down';
   return 'ok';
 }

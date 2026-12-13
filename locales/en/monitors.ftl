@@ -170,7 +170,7 @@ monitors-template-host = Company host name
 monitors-template-host-hint = For example your VPN or intranet server.
 monitors-template-missing-bufferbloat = Bufferbloat is not measured yet; it arrives in a later version.
 monitors-template-missing-weekly-report = The weekly report arrives in a later version; the monitors collect its data from now on.
-monitors-template-existing = Monitors you already have with the same settings are not added again. All new monitors start at once.
+monitors-template-existing = A monitor you already have for the same target and settings is not added again, whatever its interval and even if it is off. All new monitors start at once.
 monitors-template-apply = Add these monitors
 monitors-template-added =
     { $count ->

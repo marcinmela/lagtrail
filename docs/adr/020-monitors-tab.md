@@ -42,7 +42,8 @@ Mockup 03's layout:
 - **Off** when the monitor is disabled;
 - **Waiting** until it has a sample;
 - **Down** when the newest probe failed and so did half of the last 5 minutes;
-- **Warn** when more than 2 % of the last 15 minutes failed;
+- **Warn** when at least two probes and more than 2 % of the last 15 minutes failed (one lost
+  probe of a 30 s or 1-minute monitor is not a warning);
 - **OK** otherwise.
 
 It is computed from the 1-minute buckets the sparkline already reads, so the list makes one series
@@ -150,7 +151,8 @@ DESIGN §10.1's four templates are lists of S15 configurations with intervals
 - **`monitors_apply_template(id, param)`:**
   - fills in the host;
   - leaves out monitors whose configuration already exists (same target and settings, whatever the
-    interval);
+    interval, also when that monitor is off). Applying "ISP complaint" after "Basic" therefore
+    keeps the existing 5 s pings instead of adding denser duplicates; the dialog says so;
   - checks the whole remaining set against the 20 packets/s budget before it stores any of them.
     A template is never half-applied.
 - **Tests:** every configuration validates, every template fits the budget alone, and all four
@@ -255,7 +257,7 @@ ADR 006's single band for comparison:
 
 Every pan step stays well within the 16 ms frame. Before decision 4, the maximum was a hidden legend
 entry, and `monitors-week` took 26 ms per pan step (p95 35 ms). `filterMode: 'filter'` instead of
-`'none'` changed nothing measurable. The CI runs of the Spikes workflow (WKWebView, WebView2,
+`'none'` changed nothing measurable; it stays, so the value axis follows the zoomed window. The CI runs of the Spikes workflow (WKWebView, WebView2,
 WebKitGTK on shared VMs) add the other engines; their numbers are in the PR's job summaries.
 
 **Live** (macOS 27, ad-hoc signed debug bundle, its own data folder with the seeded week, about two
@@ -266,5 +268,9 @@ minutes):
 - a wheel zoom shows the zoom button and the synchronized tooltip with the band;
 - the editor shows the selected monitor.
 
-A 1200 px window cut the list's state column at first. The columns are now 6/6 below the `xl`
-breakpoint, and the table scrolls sideways a little at the smallest window size.
+Not checked live: the 7-day range and the seeded DNS incident in the tab itself (the week's
+rendering and zoom were measured in the benchmark above on generated data with the same options).
+
+A 1200 px window (the default size) cut the list's state column at first. The columns are now 6/6
+below the `xl` breakpoint, with a narrower sparkline and name column; a narrower window (the minimum
+is 900 px) scrolls the table sideways instead of cutting it.

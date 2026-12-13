@@ -78,6 +78,13 @@ describe('monitorState', () => {
     expect(monitorState(monitor({ last: null }), undefined, now)).toBe('waiting');
     expect(monitorState(monitor(), spark(Array(15).fill(12), Array(15).fill(0)), now)).toBe('ok');
     const someLost = Array(15).fill(0);
+    // One lost probe of a slow monitor (1 of 15) is not a warning; two are.
+    const slow = monitor({ intervalMs: 60_000 });
+    const one = Array(15).fill(0);
+    one[3] = 1;
+    expect(monitorState(slow, spark(Array(15).fill(1), one), now)).toBe('ok');
+    one[4] = 1;
+    expect(monitorState(slow, spark(Array(15).fill(1), one), now)).toBe('warn');
     someLost[3] = 5; // 5 of 180: above 2 %
     expect(monitorState(monitor(), spark(Array(15).fill(12), someLost), now)).toBe('warn');
     const failing = monitor({ last: { t: now, valueMs: null, status: 'timeout', stalled: false } });
