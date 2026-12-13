@@ -45,8 +45,8 @@ export function MonitorList({
   const sparks = useSeries(requests, REFRESH_MS);
 
   return (
-    <Paper withBorder radius="md" p="md" h="100%">
-      <Stack gap="sm" h="100%">
+    <Paper withBorder radius="md" p="md">
+      <Stack gap="sm">
         <Group justify="space-between">
           <Title order={4}>{t('monitors-list-title')}</Title>
           <Menu position="bottom-end" withinPortal>
@@ -77,67 +77,75 @@ export function MonitorList({
             {t('monitors-list-empty')}
           </Text>
         ) : (
-          <Table highlightOnHover verticalSpacing={6} fz="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('monitors-column-name')}</Table.Th>
-                <Table.Th>{t('monitors-column-type')}</Table.Th>
-                <Table.Th>{t('monitors-column-every')}</Table.Th>
-                <Table.Th>{t('monitors-column-state')}</Table.Th>
-                <Table.Th>{t('monitors-column-last-hour')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {monitors.map((m, i) => {
-                const spark = sparks.data[i]?.series;
-                const state = monitorState(m, spark, anchor);
-                const name = monitorName(t, m);
-                const isSelected = m.id === selected;
-                return (
-                  <Table.Tr
-                    key={m.id}
-                    onClick={() => select(m.id)}
-                    aria-selected={isSelected}
-                    style={{ cursor: 'pointer' }}
-                    bg={isSelected ? 'var(--mantine-primary-color-light)' : undefined}
-                  >
-                    <Table.Td fw={isSelected ? 600 : undefined}>{name}</Table.Td>
-                    <Table.Td c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                      {kindLabel(t, m.config)}
-                    </Table.Td>
-                    <Table.Td c="dimmed" style={{ whiteSpace: 'nowrap' }}>
-                      {intervalText(t, m.intervalMs)}
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        color={STATE_COLORS[state]}
-                        variant="light"
-                        size="sm"
-                        style={{ overflow: 'visible' }}
-                      >
-                        {stateText(t, state)}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      {m.enabled && (
-                        <Sparkline
-                          series={spark}
-                          from={from}
-                          to={anchor}
-                          tone={state === 'warn' ? 'warn' : state === 'down' ? 'down' : 'ok'}
-                          label={t('monitors-sparkline', { name })}
-                          width={96}
-                        />
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
+          <Table.ScrollContainer minWidth={380} type="native">
+            <Table highlightOnHover verticalSpacing={6} horizontalSpacing={6} fz="sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('monitors-column-name')}</Table.Th>
+                  <Table.Th>{t('monitors-column-type')}</Table.Th>
+                  <Table.Th>{t('monitors-column-every')}</Table.Th>
+                  <Table.Th>{t('monitors-column-state')}</Table.Th>
+                  <Table.Th style={{ whiteSpace: 'nowrap' }}>
+                    {t('monitors-column-last-hour')}
+                  </Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {monitors.map((m, i) => {
+                  const spark = sparks.data[i]?.series;
+                  const state = monitorState(m, spark, anchor);
+                  const name = monitorName(t, m);
+                  const isSelected = m.id === selected;
+                  return (
+                    <Table.Tr
+                      key={m.id}
+                      onClick={() => select(m.id)}
+                      aria-selected={isSelected}
+                      style={{ cursor: 'pointer' }}
+                      bg={isSelected ? 'var(--mantine-primary-color-light)' : undefined}
+                    >
+                      <Table.Td fw={isSelected ? 600 : undefined} maw={130} title={name}>
+                        <Text inherit truncate="end">
+                          {name}
+                        </Text>
+                      </Table.Td>
+                      <Table.Td c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                        {kindLabel(t, m.config)}
+                      </Table.Td>
+                      <Table.Td c="dimmed" style={{ whiteSpace: 'nowrap' }}>
+                        {intervalText(t, m.intervalMs)}
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge
+                          color={STATE_COLORS[state]}
+                          variant="light"
+                          size="sm"
+                          styles={{ label: { overflow: 'visible' } }}
+                        >
+                          {stateText(t, state)}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        {m.enabled && (
+                          <Sparkline
+                            series={spark}
+                            from={from}
+                            to={anchor}
+                            tone={state === 'warn' ? 'warn' : state === 'down' ? 'down' : 'ok'}
+                            label={t('monitors-sparkline', { name })}
+                            width={64}
+                          />
+                        )}
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
         {status && (
-          <Stack gap={2} mt="auto">
+          <Stack gap={2} mt="xs">
             <Text size="xs" c="dimmed">
               {t('monitors-budget', {
                 used: Math.round(status.packetsPerSecond * 10) / 10,

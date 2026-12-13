@@ -267,4 +267,4 @@ minutes):
 - the editor shows the selected monitor.
 
 A 1200 px window cut the list's state column at first. The columns are now 6/6 below the `xl`
-breakpoint.
+breakpoint, and the table scrolls sideways a little at the smallest window size.
