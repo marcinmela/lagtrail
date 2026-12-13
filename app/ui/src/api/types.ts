@@ -102,4 +102,5 @@ export interface CommandError {
 export type AppEvent =
   | { kind: 'scanProgress'; runId: RunId; progress: ScanProgress }
   | { kind: 'scanFinished'; runId: RunId; outcome: OutcomeKind; saved: boolean }
-  | { kind: 'navigate'; tab: string };
+  | { kind: 'navigate'; tab: string }
+  | { kind: 'toolUpdated'; runId: number; finished: boolean };

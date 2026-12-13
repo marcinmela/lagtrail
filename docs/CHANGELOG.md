@@ -4,6 +4,35 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S14: Tools tab (2026-12-13)
+
+- The Tools tab has six tools (ADR 018): ping, traceroute/MTR, DNS query, TCP port, HTTP timing
+  and "who is answering me".
+  - Each one is a run on the shared probe engine, with Stop, a time limit (3 h at most) and
+    **Copy results**.
+  - Ping, the TCP port check and the DNS server accept host names.
+- `tools_start`, `tools_stop`, `tools_run`, `tools_runs`, `tools_dns_servers` and
+  `tools_save_monitor`, plus the `toolUpdated` event.
+  - At most 4 runs measure at once.
+  - Runs are kept in memory only (the last 20).
+- New in `mynetdiag-probe`, without changing its existing types:
+  - `dig`: a DNS query over UDP or TCP that keeps every record;
+  - `http_timing`: one HTTP(S) request timed phase by phase (DNS → TCP → TLS → first byte →
+    body) with `hyper`, `rustls` (ring) and the system's certificate verifier.
+  - The app runs HTTP on a thread of its own, so a blocking certificate check cannot delay other
+    probes.
+- MTR reuses S07's sweep and hop verdicts: a silent or rate-limited router is not shown as loss.
+  "Who is answering me" reuses the Quick scan's lookups (Cloudflare `whoami`, Team Cymru).
+- **Turn into a monitor** saves a paused row in the `monitor` table, in S15's monitor format. The
+  default interval follows DESIGN §10.1. A request a monitor cannot repeat is refused with the
+  reason (DNS over TCP, MTR over UDP or TCP, HEAD).
+- Found while testing: a `toolUpdated` event that arrives while a run's first read is still in
+  flight was folded into that read. The tab now cancels the read first, so a quick DNS or HTTP run
+  cannot stay "running".
+- Not verified live in the app: the shared screen was busy. Covered by Rust and Vitest tests.
+- EN and PL texts in `tools.ftl`. DoT, DoH, DoQ, a speed test, a Wi-Fi scan and a subnet
+  calculator are left to later stages (S20–S22).
+
 ### S11: core ↔ UI bridge and application shell (2026-12-13)
 
 - The desktop app runs scans (ADR 015, milestone M2 starts):

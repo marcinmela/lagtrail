@@ -33,6 +33,10 @@ sys-locale = "0.3"
 tauri = { version = "2.13", features = ["tray-icon"] }
 tokio = { version = "1.54", features = ["macros", "net", "rt", "sync", "time"] }
 
+[dev-dependencies]
+# The Tools tab's tests (S14): paused time and loopback servers.
+tokio = { version = "1.54", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "0.3", optional = true, default-features = false, features = [
   "std",

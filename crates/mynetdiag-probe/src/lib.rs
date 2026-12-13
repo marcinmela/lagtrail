@@ -21,10 +21,17 @@
 //! - [`trace`]: traceroute and MTR over one fixed flow (D1, D2), hop classification with silent
 //!   hops and ICMP rate limits (§8.4), the path of a dead flow (D4) and multipath hops (D6);
 //! - [`direction`]: loss direction from interface receive counters (D5).
+//!
+//! For the manual tools of the Tools tab (S14, ADR 018), on the same packet budget:
+//! - [`dig`]: a DNS query over UDP or TCP that keeps every record;
+//! - [`http_timing`]: an HTTP(S) request with a DNS → TCP → TLS → first byte → body breakdown
+//!   (F5), with the system's certificate verifier.
 
+pub mod dig;
 pub mod direction;
 mod engine;
 pub mod flow;
+pub mod http_timing;
 mod limiter;
 mod net;
 pub mod packet;
