@@ -26,6 +26,18 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - Verified by the maintainer: unplugging and plugging back the cable while Wi-Fi stays connected
   is reported as a primary interface change both ways.
 
+### Flaky TCP source-port test (2026-12-13)
+
+- Fixed `tcp_connects_repeatedly_from_the_same_port`, which timed out once on the macOS runner.
+  It reconnected the same flow right after an RST close, which macOS does not do reliably. The
+  closing RST is likely rate-limited, so the server keeps the old connection. Each connection
+  now goes to its own server from the same source port. The test still checks that the port is
+  bound again at once.
+- `free_port` in the probe tests picks the port on the unspecified address, which is what a probe
+  binds. A port picked on loopback could be in use on another local address (`AddrInUse`).
+- ADR 009 records the macOS behaviour and its consequence for the S07 flow test. ADR 004
+  note 6 now points to it.
+
 ### S05: result model and basic probes (2026-12-12)
 
 - `mynetdiag-probe` now has the probes the core will use (ADR 009):
