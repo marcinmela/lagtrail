@@ -2068,6 +2068,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mynetdiag-lab"
+version = "0.1.0"
+dependencies = [
+ "mynetdiag-probe",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "mynetdiag-platform"
 version = "0.1.0"
 dependencies = [

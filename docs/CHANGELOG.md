@@ -31,6 +31,25 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   counts.
 - `mynetdiag-platform` is a dev-dependency (for the example's counters only).
 
+### S09: fault lab in CI (2026-12-13)
+
+- `lab/lab.sh`: four network namespaces (computer, home router with NAT, ISP, internet) on
+  documentation addresses, with `up`, `down`, `apply`, `reset`, `run-host`, `counter`, `status`
+  and `preflight`. `lab/servers/labsrv.py` provides echo, HTTP and DNS servers, the router's
+  intercepting resolver and the captive portal (Python standard library).
+- Scenarios in `lab/scenarios/`: `netem` (delay, jitter, random loss), `dead-flows` (nftables
+  hash of the 5-tuple; up, down or both directions), `icmp-block`, `icmp-ratelimit`,
+  `mtu-blackhole` (with an `--allow-icmp` control), `dns-intercept` and `captive-portal`.
+- New crate `mynetdiag-lab`: `Lab::start(scenario)` builds a fresh lab and removes it on drop;
+  `Lab::probe` runs S05 probes on the lab's computer as an unprivileged user (`lab-probe`
+  binary); `Lab::run_in_host` runs any program there. Every command has a time limit.
+- 11 integration tests, at least one per scenario plus the baseline, each against a control.
+  They are `#[ignore]`d in `cargo test --workspace`, and `lab/run-tests.sh` runs them and
+  checks that every one ran.
+- New workflow `lab.yml` (job `Fault lab (ubuntu-24.04)`) with pinned actions and a read-only
+  token; it also runs `shellcheck`.
+- ADR 012 records the topology, the scenario designs, the per-test lab and what is left for S10.
+
 ### S06: platform adapters for the local connection (2026-12-12)
 
 - `mynetdiag-platform::local`: interfaces and addresses, the default route and other active

@@ -16,3 +16,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [009](009-probe-engine.md)                  | Probe engine: results, packet budget, timeouts             | S05     |
 | [010](010-local-connection-adapters.md)     | Local connection adapters                                  | S06     |
 | [011](011-flow-test-and-paths.md)           | Flow test, path sweeps and loss direction                  | S07     |
+| [012](012-fault-lab.md)                     | Fault lab                                                  | S09     |
