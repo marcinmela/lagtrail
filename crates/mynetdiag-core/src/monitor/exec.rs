@@ -8,7 +8,7 @@
 //! | ICMP | RTT of each request (`seq` 0…) | error code |
 //! | TCP | connect time | error code |
 //! | DNS | answer time | `rcode` when not NOERROR |
-//! | HTTP | total time | `code`, `dns`, `connect`, `tls`, `ttfb` |
+//! | HTTP | total time | `code`, `dns`, `connect`, `tls`, `ttfb`, `body`, `error` |
 //! | MTR | RTT of the destination | `hops`: `[ttl, address, rtt]` per answering hop |
 //! | Flow test | median RTT | `flows`, `dead`, `loss`, `p` |
 //! | Public IP | — | `address`, `asn` |
@@ -20,7 +20,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use mynetdiag_probe::flow::{self, FlowGroup, FlowTestConfig};
 use mynetdiag_probe::trace::{self, HopPacer, TraceConfig};
 use mynetdiag_probe::{
-    CancellationToken, ProbeResult, ProbeSpec, ProbeStatus, Prober, Reply, http, ntp,
+    CancellationToken, ProbeResult, ProbeSpec, ProbeStatus, Prober, Reply, http_timing as http, ntp,
 };
 use mynetdiag_store::SampleStatus;
 use serde_json::{Value, json};
@@ -30,6 +30,8 @@ use super::schedule::Monitor;
 use super::scheduler::{Executor, Measurement, NetworkContext};
 use crate::fingerprint::{self, Lookup};
 
+/// The most body bytes an HTTP monitor reads (it measures the response, not a download).
+const HTTP_MAX_BODY: u64 = 256 * 1024;
 /// Spacing of the requests of one ICMP cycle.
 const ICMP_SPACING: Duration = Duration::from_millis(200);
 
@@ -216,11 +218,17 @@ impl ProbeExecutor {
             MonitorConfig::Http {
                 url, expect_status, ..
             } => {
-                let Ok(url) = http::Url::parse(url) else {
-                    return not_measured("url");
+                let spec = http::HttpSpec {
+                    url: url.clone(),
+                    method: http::HttpMethod::Get,
+                    timeout,
+                    max_body: HTTP_MAX_BODY,
                 };
-                let r = http::get(&self.prober, &url, timeout, cancel).await;
-                vec![http_measurement(&r, *expect_status)]
+                let started = now_ms();
+                match http_off_engine(self.prober.clone(), spec, cancel.clone()).await {
+                    Some(r) => vec![http_measurement(&r, started, *expect_status)],
+                    None => not_measured("http"),
+                }
             }
             MonitorConfig::Mtr { target, max_hops } => {
                 let address = match resolve(target, network).await {
@@ -285,23 +293,26 @@ impl ProbeExecutor {
 
 /// An HTTP request as a measurement: ok when the status code is the expected one (any 2xx or
 /// 3xx when none is set).
-pub fn http_measurement(r: &http::HttpResult, expect: Option<u16>) -> Measurement {
-    let t = r.timing;
+pub fn http_measurement(r: &http::HttpResult, started: i64, expect: Option<u16>) -> Measurement {
+    let t = r.timings;
     let mut meta = json!({});
     for (key, value) in [
         ("dns", t.dns),
         ("connect", t.connect),
         ("tls", t.tls),
-        ("ttfb", t.ttfb),
+        ("ttfb", t.first_byte),
+        ("body", t.body),
     ] {
         if let Some(v) = value {
             meta[key] = json!(ms(v));
         }
     }
-    let status = match r.status {
-        http::HttpStatus::Answered => {
-            let code = r.code.unwrap_or(0);
-            meta["code"] = json!(code);
+    if let Some(code) = r.status {
+        meta["code"] = json!(code);
+    }
+    let status = match &r.error {
+        None => {
+            let code = r.status.unwrap_or(0);
             let ok = expect.map_or((200..400).contains(&code), |e| e == code);
             if ok {
                 SampleStatus::Ok
@@ -309,20 +320,46 @@ pub fn http_measurement(r: &http::HttpResult, expect: Option<u16>) -> Measuremen
                 SampleStatus::Error
             }
         }
-        http::HttpStatus::Timeout => SampleStatus::Timeout,
-        http::HttpStatus::Error(e) => {
-            meta["error"] = json!(e);
-            SampleStatus::Error
+        Some(e) => {
+            meta["error"] = json!({ "phase": e.phase, "kind": e.kind });
+            match e.kind {
+                http::HttpErrorKind::Timeout => SampleStatus::Timeout,
+                http::HttpErrorKind::Cancelled => SampleStatus::Skipped,
+                http::HttpErrorKind::Blocked => SampleStatus::Blocked,
+                _ => SampleStatus::Error,
+            }
         }
-        http::HttpStatus::Cancelled => SampleStatus::Skipped,
     };
     Measurement {
-        t: wall_ms(r.started_at),
+        t: started,
         seq: 0,
-        value_ms: (r.status == http::HttpStatus::Answered).then(|| ms(t.total)),
+        value_ms: r.error.is_none().then(|| ms(t.total)),
         status,
         meta: Some(meta.to_string()),
     }
+}
+
+/// Runs one HTTP request on a blocking thread with its own runtime, as the Tools tab does
+/// (ADR 018): certificate verification can block on macOS, and the engine thread must never
+/// stall. `None` if the thread could not run.
+async fn http_off_engine(
+    prober: Prober,
+    spec: http::HttpSpec,
+    cancel: CancellationToken,
+) -> Option<http::HttpResult> {
+    tokio::task::spawn_blocking(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .ok()?;
+        let result = runtime.block_on(http::request(prober.limiter(), &spec, &cancel));
+        // A stuck `getaddrinfo` is a blocking task of this runtime: leave it behind.
+        runtime.shutdown_background();
+        Some(result)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// One MTR round: the destination's RTT, and the answering hops.
@@ -486,30 +523,58 @@ mod tests {
 
     #[test]
     fn http_results_count_as_ok_only_with_the_expected_code() {
-        let mut r = http::HttpResult {
-            status: http::HttpStatus::Answered,
-            code: Some(503),
-            timing: http::HttpTiming {
-                connect: Some(Duration::from_millis(10)),
-                total: Duration::from_millis(40),
-                ..Default::default()
-            },
-            remote: None,
-            started_at: UNIX_EPOCH + Duration::from_secs(1),
-            body_bytes: 0,
-        };
-        let m = http_measurement(&r, None);
+        let mut r: http::HttpResult = serde_json::from_value(serde_json::json!({
+            "error": null, "address": null, "tls": null, "status": 503, "version": "HTTP/1.1",
+            "location": null, "server": null, "content_type": null, "content_length": null,
+            "body_bytes": 0, "body_truncated": false,
+            "timings": {"dns": null, "connect": {"secs": 0, "nanos": 10_000_000}, "tls": null,
+                        "first_byte": null, "body": null, "total": {"secs": 0, "nanos": 40_000_000}}
+        }))
+        .unwrap();
+        let m = http_measurement(&r, 1000, None);
         assert_eq!(
             (m.status, m.value_ms, m.t),
             (SampleStatus::Error, Some(40.0), 1000)
         );
         assert_eq!(m.meta.as_deref(), Some(r#"{"code":503,"connect":10.0}"#));
-        r.code = Some(301);
-        assert_eq!(http_measurement(&r, None).status, SampleStatus::Ok);
-        assert_eq!(http_measurement(&r, Some(200)).status, SampleStatus::Error);
-        r.status = http::HttpStatus::Timeout;
-        let m = http_measurement(&r, None);
+        r.status = Some(301);
+        assert_eq!(http_measurement(&r, 0, None).status, SampleStatus::Ok);
+        assert_eq!(
+            http_measurement(&r, 0, Some(200)).status,
+            SampleStatus::Error
+        );
+        r.error = Some(http::HttpError {
+            phase: http::HttpPhase::Request,
+            kind: http::HttpErrorKind::Timeout,
+            detail: None,
+        });
+        let m = http_measurement(&r, 0, None);
         assert_eq!((m.status, m.value_ms), (SampleStatus::Timeout, None));
+        assert!(
+            m.meta
+                .unwrap()
+                .contains(r#""error":{"kind":"timeout","phase":"request"}"#)
+        );
+    }
+
+    /// Needs the internet: `cargo test -p mynetdiag-core -- --ignored https_monitor`.
+    #[tokio::test]
+    #[ignore = "needs the internet"]
+    async fn https_monitor_on_a_public_site() {
+        let config =
+            MonitorConfig::from_json(r#"{"kind":"http","url":"https://example.com/"}"#).unwrap();
+        let exec = ProbeExecutor::new(Prober::default());
+        let m = exec
+            .measure(
+                &config,
+                &NetworkContext::default(),
+                &CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].status, SampleStatus::Ok, "{:?}", m[0].meta);
+        assert!(m[0].value_ms.is_some());
+        assert!(m[0].meta.as_deref().unwrap().contains("\"tls\""));
     }
 
     #[test]

@@ -66,31 +66,35 @@ prober's own 100 packets/s on top (ADR 015).
 tag. A target is `gateway` (the current network's), `system` (the system resolver, DNS only), an
 address or a host name (resolved by the system before each run).
 
-| Kind                                     | Default                             | Shortest                    | Value           | `meta`                            |
-| ---------------------------------------- | ----------------------------------- | --------------------------- | --------------- | --------------------------------- |
-| `icmp` (1–10 requests, 200 ms apart)     | 5 s                                 | 1 s (more with `count` > 1) | RTT per request | error code                        |
-| `tcp`                                    | 10 s                                | 1 s                         | connect time    | error code                        |
-| `dns` (UDP; optional random subdomain)   | 10 s                                | 1 s                         | answer time     | `rcode` unless NOERROR            |
-| `http` (GET, HTTP/1.1)                   | 60 s                                | 10 s                        | total time      | status code, dns/connect/tls/ttfb |
-| `mtr` (one ICMP round per run)           | 30 s                                | 10 s                        | destination RTT | answering hops                    |
-| `flowTest` (ICMP echo, or TCP to `port`) | 15 min                              | 5 min                       | —               | flows, dead, mixed, loss, p       |
-| `publicIp` (ADR 013)                     | 1 h, and after every network change | 10 min                      | —               | address, AS number                |
-| `ntp` (SNTP)                             | 1 h                                 | 10 min                      | round trip      | offset, stratum                   |
+| Kind                                     | Default                             | Shortest                    | Value           | `meta`                      |
+| ---------------------------------------- | ----------------------------------- | --------------------------- | --------------- | --------------------------- |
+| `icmp` (1–10 requests, 200 ms apart)     | 5 s                                 | 1 s (more with `count` > 1) | RTT per request | error code                  |
+| `tcp`                                    | 10 s                                | 1 s                         | connect time    | error code                  |
+| `dns` (UDP; optional random subdomain)   | 10 s                                | 1 s                         | answer time     | `rcode` unless NOERROR      |
+| `http` (GET, HTTP/1.1)                   | 60 s                                | 10 s                        | total time      | status code, phases, error  |
+| `mtr` (one ICMP round per run)           | 30 s                                | 10 s                        | destination RTT | answering hops              |
+| `flowTest` (ICMP echo, or TCP to `port`) | 15 min                              | 5 min                       | —               | flows, dead, mixed, loss, p |
+| `publicIp` (ADR 013)                     | 1 h, and after every network change | 10 min                      | —               | address, AS number          |
+| `ntp` (SNTP)                             | 1 h                                 | 10 min                      | round trip      | offset, stratum             |
 
 The longest interval is 24 hours. Wi-Fi (S20), bufferbloat and speed (S22) are not in S15.
 
-- **HTTP(S)** is a new probe, `mynetdiag_probe::http`: one GET with `Connection: close`, redirects
-  not followed (a 3xx is an answer), the body read up to 256 KiB. TLS is **rustls with the `ring`
-  provider and Mozilla's roots (webpki-roots)**. `ring` builds with the C compiler every CI runner
-  has; `aws-lc-rs`, rustls's default, needs CMake and NASM on Windows. rustls marks `ring`'s
-  provider deprecated because it lacks post-quantum key exchange, which timing a request does not
-  need. The system trust store (`rustls-platform-verifier`, for networks with an intercepting
-  proxy) can replace the roots later. A status counts as ok when it equals `expectStatus`, or is
-  2xx/3xx without one. S14's HTTP tool can use the same probe.
+- **HTTP(S)** uses S14's `mynetdiag_probe::http_timing` (ADR 018): one GET, redirects not
+  followed (a 3xx is an answer), the body read up to 256 KiB, with the dns/connect/tls/first
+  byte/body breakdown. It verifies certificates with the **system's trust store**
+  (`rustls-platform-verifier`), so a network whose intercepting proxy the system trusts does not
+  make the monitor fail while the browser works. As in the Tools tab, each request runs on a
+  blocking thread with its own runtime (certificate verification can block on macOS), so the
+  engine thread never stalls. A status counts as ok when it equals `expectStatus`, or is 2xx/3xx
+  without one; a timeout is a timeout, a refused or failed request an error with its phase.
+  - _Rejected:_ S15's own client (rustls with Mozilla's roots, written in parallel with S14's).
+    Two HTTP clients with two trust stores would answer the same URL differently; the maintainer
+    kept S14's.
 - **NTP** is a new probe, `mynetdiag_probe::ntp`: one SNTP request whose answer must echo our
   transmit time; offset `((T2 − T1) + (T3 − T4)) / 2`, round trip on the monotonic clock minus the
   server's processing time. A kiss-o'-death answer is an error.
-- Both use their own sockets and take one packet from the prober's budget, like every probe.
+- NTP and HTTP use their own sockets and take one packet from the prober's budget, like every
+  probe.
 
 ### 4. Pauses and gaps: "no measurement ≠ loss"
 
@@ -230,8 +234,9 @@ pasted into a pull request.
 
 - **S16** builds the Monitors tab on these commands: the binary series, gaps as their own band,
   `stalled` samples marked, templates on top of `MonitorConfig`.
-- **S14**'s "turn into a monitor" stores a `MonitorConfig` through `monitors_create` (or the same
-  JSON); its HTTP tool can use `mynetdiag_probe::http`.
+- **S14**'s "turn into a monitor" (`tools_save_monitor`) stores a paused monitor through
+  `Store::create_monitor`; a test checks that every row it writes parses as a `MonitorConfig`
+  within its interval limits.
 - **S17** (alerts, history) reads samples, aggregates and gaps; a gap is never an outage.
 - **S18** compares networks by `network_id`.
 - **S12** names networks; its rows and the monitors' rows are the same table, matched by the same
@@ -261,8 +266,8 @@ Automated (all synthetic):
   - a 2.5 s stall: one run flagged as stalled, no burst, not taken for a sleep;
   - metered, offline and the user's pause as gaps, in order;
   - a monitor removed during a run writes nothing.
-- `mynetdiag-probe`: HTTP on loopback (timing, timeout, cancel, garbage), URL parsing, NTP on
-  loopback (offset, timeout). One ignored test reaches `https://example.com`.
+- `mynetdiag-probe`: NTP on loopback (offset, timeout). Core: an HTTP result maps to a sample
+  (expected code, timeouts, errors with their phase).
 - `mynetdiag-platform`: the metered reader answers on macOS within 2 s.
 - App: commands' logic (defaults, refusals, the budget, enabling, deleting, the binary series,
   the soak set) and the instance lock.

@@ -288,7 +288,7 @@ impl MonitorConfig {
             MonitorConfig::Http {
                 url, timeout_ms, ..
             } => {
-                mynetdiag_probe::http::Url::parse(url).map_err(|_| ConfigError::Url)?;
+                mynetdiag_probe::http_timing::parse_url(url).ok_or(ConfigError::Url)?;
                 if !timeout_ok(timeout_ms) {
                     return Err(ConfigError::Timeout);
                 }

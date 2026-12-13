@@ -8,9 +8,9 @@
 //! over TCP, an MTR over UDP, a HEAD request, …) is refused with the reason, rather than saved
 //! as something else.
 //!
-//! The query lives here, through `Store::connection()`, so this session and S15 (which owns the
-//! monitors' store API) did not both add a store module; once both are merged it can use S15's
-//! types and `create_monitor`.
+//! The row goes through `Store::create_monitor` (S15), named after its kind until the Monitors
+//! tab (S16) lets the user rename it. The scheduler starts it once it is turned on with
+//! `monitors_set_enabled`.
 
 use std::time::Duration;
 
@@ -133,13 +133,19 @@ pub fn save(
     let (kind, config, default) = monitor_for(request).map_err(SaveError::Unsupported)?;
     let interval = interval.unwrap_or(default);
     let interval_ms = i64::try_from(interval.as_millis()).unwrap_or(i64::MAX);
-    let conn = store.connection();
-    conn.execute(
-        "INSERT INTO monitor (kind, config, interval_ms, enabled) VALUES (?1, ?2, ?3, 0)",
-        (kind, config.to_string(), interval_ms),
-    )
-    .map_err(SaveError::Storage)?;
-    Ok(conn.last_insert_rowid())
+    let row = store
+        .create_monitor(
+            &mynetdiag_store::NewMonitor {
+                name: kind,
+                kind,
+                config: &config.to_string(),
+                interval_ms,
+                enabled: false,
+            },
+            crate::monitors::now_ms(),
+        )
+        .map_err(SaveError::Storage)?;
+    Ok(row.id)
 }
 
 #[cfg(test)]
@@ -270,6 +276,15 @@ mod tests {
         assert_eq!(config["kind"], "dns");
         let (kind, _, interval, _) = row(second);
         assert_eq!((kind.as_str(), interval), ("publicIp", 600_000));
+        // The scheduler can read what was saved, with its kind and interval limits (S15).
+        for m in store.monitors().unwrap() {
+            let config = mynetdiag_core::monitor::MonitorConfig::from_json(&m.config).unwrap();
+            assert_eq!(config.kind(), m.kind);
+            assert_eq!(m.name, m.kind);
+            config
+                .check_interval(Duration::from_millis(m.interval_ms as u64))
+                .unwrap();
+        }
         assert!(matches!(
             save(&store, &dns("192.0.2.53", Transport::Tcp), None),
             Err(SaveError::Unsupported(_))

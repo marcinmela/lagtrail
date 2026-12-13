@@ -19,8 +19,9 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
     flight across it are discarded), network path changes (with a new `network_id` and an
     immediate public-IP run), metered connections, offline, the user's pause, and the app not
     running.
-- New probes in `mynetdiag-probe`: `http` (GET with a dns/connect/tls/ttfb breakdown; rustls with
-  `ring` and Mozilla's roots) and `ntp` (SNTP offset and round trip).
+- A new probe in `mynetdiag-probe`: `ntp` (SNTP offset and round trip). The HTTP monitor uses
+  S14's `http_timing` (system trust store), on a blocking thread so the engine never stalls.
+- `tools_save_monitor` (S14) writes through `Store::create_monitor`, with the kind as the name.
 - `mynetdiag-platform`: `local::metered` (macOS Network.framework path monitor, Windows connection
   cost, Linux NetworkManager).
 - `mynetdiag-store`, migration 0002: `sample` recreated `WITHOUT ROWID` with `seq` and `late_ms`;
