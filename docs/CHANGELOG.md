@@ -4,6 +4,46 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S15: scheduler, monitors and storage (2026-12-13)
+
+- Continuous monitoring in the core (ADR 019, milestone M3 starts): `mynetdiag_core::monitor`.
+  - One scheduler loop on the engine thread, on the app's one prober: a staggered grid per
+    monitor, missed runs skipped (never a burst; a late run is followed by the first grid point at
+    least half an interval later), each run's lateness stored and runs > 100 ms late flagged
+    (ADR 006).
+  - The monitors' budget of 20 packets/s: checked when a monitor is saved, and a token bucket
+    with 10 s of burst at run time.
+  - Eight monitor types: ICMP, TCP, DNS, HTTP(S), MTR, flow test, public IP and NTP, with
+    DESIGN §10.1's default intervals and a shortest interval per type.
+  - Pauses recorded as gaps, never as loss: sleep (wall clock against monotonic clock; runs in
+    flight across it are discarded), network path changes (with a new `network_id` and an
+    immediate public-IP run), metered connections, offline, the user's pause, and the app not
+    running.
+- A new probe in `mynetdiag-probe`: `ntp` (SNTP offset and round trip). The HTTP monitor uses
+  S14's `http_timing` (system trust store), on a blocking thread so the engine never stalls.
+- `tools_save_monitor` (S14) writes through `Store::create_monitor`, with the kind as the name.
+- `mynetdiag-platform`: `local::metered` (macOS Network.framework path monitor, Windows connection
+  cost, Linux NetworkManager).
+- `mynetdiag-store`, migration 0002: `sample` recreated `WITHOUT ROWID` with `seq` and `late_ms`;
+  5-minute and hourly aggregates next to the 1-minute ones, all from raw samples; gaps;
+  `network.last_seen`; retention (raw 14 days, 1 minute 180 days, 5 minutes a year, hourly
+  forever); range queries that pick raw samples or a level by ADR 006's limits, with the live tail
+  computed on the fly.
+- Network identity: samples carry the id of the network they were measured on, recognized by
+  comparing fingerprints with S12's rule (ADR 016 §1: same gateway; MAC, DHCP server and AS must
+  agree when both sides know them; cable and Wi-Fi to one router are one network).
+- App: the monitors service (scheduler job, a writer thread that batches writes and aggregates
+  once a minute, network changes, the App Nap activity while monitors are enabled) and ten
+  commands in `commands/monitors.rs`, including a binary series for charts (ADR 006). New error
+  codes `monitor-invalid`, `monitor-over-budget`, `monitor-not-found` (EN and PL).
+- One app per database: a lock file next to the database; a second process on it exits (ADR 015
+  had deferred this).
+- `--monitors-soak` creates ten monitors for the 24-hour run, and `tools/monitors-soak/check.py`
+  checks it from the database by counts only.
+- Verified by a simulated day on a real database file (10 monitors, a two-hour sleep, a network
+  change): 3.95 MiB, every interval on the grid, the sleep a gap with no timeout stored. The real
+  24-hour run with a sleep of the Mac is pending (ADR 019).
+
 ### S12: Overview and Connection tabs (2026-12-13)
 
 - **Overview** after mockup 01 (ADR 016), fed from the newest stored scan until monitors exist:

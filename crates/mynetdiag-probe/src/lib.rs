@@ -25,7 +25,10 @@
 //! For the manual tools of the Tools tab (S14, ADR 018), on the same packet budget:
 //! - [`dig`]: a DNS query over UDP or TCP that keeps every record;
 //! - [`http_timing`]: an HTTP(S) request with a DNS → TCP → TLS → first byte → body breakdown
-//!   (F5), with the system's certificate verifier.
+//!   (F5), with the system's certificate verifier. The HTTP monitor uses it too (S15).
+//!
+//! For the monitors (S15, ADR 019): [`ntp`], one SNTP query on its own socket, taking one packet
+//! from the prober's budget.
 
 pub mod dig;
 pub mod direction;
@@ -34,6 +37,7 @@ pub mod flow;
 pub mod http_timing;
 mod limiter;
 mod net;
+pub mod ntp;
 pub mod packet;
 mod probes;
 mod result;

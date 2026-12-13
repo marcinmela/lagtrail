@@ -78,7 +78,8 @@ impl Store {
             .optional()
     }
 
-    /// Records a network. An empty label is stored as none.
+    /// Records a network. An empty label is stored as none. It counts as seen at `first_seen`
+    /// (`last_seen`, migration 0002).
     pub fn add_network(
         &mut self,
         label: Option<&str>,
@@ -86,7 +87,7 @@ impl Store {
         first_seen: i64,
     ) -> Result<NetworkId> {
         self.conn.execute(
-            "INSERT INTO network (label, fingerprint, first_seen) VALUES (?1, ?2, ?3)",
+            "INSERT INTO network (label, fingerprint, first_seen, last_seen) VALUES (?1, ?2, ?3, ?3)",
             params![clean(label), fingerprint, first_seen],
         )?;
         Ok(self.conn.last_insert_rowid())

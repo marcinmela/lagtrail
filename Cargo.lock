@@ -2098,6 +2098,7 @@ version = "0.1.0"
 dependencies = [
  "mynetdiag-platform",
  "mynetdiag-probe",
+ "mynetdiag-store",
  "serde",
  "serde_json",
  "tokio",
@@ -2144,6 +2145,8 @@ dependencies = [
 name = "mynetdiag-platform"
 version = "0.1.0"
 dependencies = [
+ "block2",
+ "dispatch2",
  "libc",
  "netdev",
  "objc2",

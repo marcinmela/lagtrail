@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-status"
+description = "Enables the monitors_status command without any pre-configured scope."
+commands.allow = ["monitors_status"]
+
+[[permission]]
+identifier = "deny-monitors-status"
+description = "Denies the monitors_status command without any pre-configured scope."
+commands.deny = ["monitors_status"]

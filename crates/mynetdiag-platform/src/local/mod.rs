@@ -21,6 +21,7 @@ pub mod dhcp;
 pub mod dns;
 pub mod events;
 pub mod interfaces;
+pub mod metered;
 pub mod proxy;
 pub mod routes;
 pub mod rtmsg;

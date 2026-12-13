@@ -21,6 +21,12 @@ export function errorText(t: ReturnType<typeof useT>, error: unknown): string {
       return t('shell-error-open-failed');
     case 'check-failed':
       return t('shell-error-check-failed');
+    case 'monitor-invalid':
+      return t('shell-error-monitor-invalid');
+    case 'monitor-over-budget':
+      return t('shell-error-monitor-over-budget');
+    case 'monitor-not-found':
+      return t('shell-error-monitor-not-found');
     default:
       return t('shell-error-unknown');
   }
