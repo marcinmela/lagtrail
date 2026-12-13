@@ -92,6 +92,7 @@ Notes:
    ping sockets). Desktop Ubuntu, Fedora, Arch and Flatpak sandboxes were **not checked**.
 6. Once (in about 10 runs of 3 connections), an immediate reconnect from the same source port to
    1.1.1.1:443 after an RST close timed out on macOS (`tcp-fixed-port` 2/3); the cause is unknown.
+   (Later: probably macOS RST rate limiting on a reused flow; see ADR 009.)
 
 ## Decision
 
@@ -118,6 +119,7 @@ Notes:
 - **Flow test rules** that follow from the results:
   - TCP probes close with RST (`SO_LINGER` 0) so that the same source port can be reused at once,
     without `SO_REUSEADDR` and without TIME_WAIT; TTL-limited TCP probes set `SO_REUSEADDR`.
+    (Later: the port, but on macOS not the same flow; see ADR 009.)
   - A single failed probe does not decide a flow's verdict (note 6): "always works" or "always
     fails" is judged over several probes.
   - Time Exceeded from a hop is rate-limited by the router: a silent hop is "unknown", not "loss",
