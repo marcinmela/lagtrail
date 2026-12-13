@@ -30,3 +30,16 @@ permissions-local-network-inconclusive = Nie udało się sprawdzić dostępu do 
 
 permissions-test-blocked = Zablokowane przez uprawnienie systemowe
     .body = Ten test nie został uruchomiony, bo zablokował go system operacyjny. To nie jest usterka sieci.
+
+## Stany na ekranie „Stan uprawnień” (S11)
+
+permissions-state-granted = Dozwolone
+permissions-state-denied = Zablokowane
+permissions-state-not-determined = Jeszcze nie zdecydowano
+permissions-state-restricted = Ograniczone przez zasady
+permissions-state-service-disabled = Wyłączone w całym systemie
+permissions-state-not-required = Niepotrzebne w tym systemie
+permissions-state-unknown = Nieznany
+
+permissions-icmp-denied-linux = Ping wymaga ustawienia systemowego
+    .body = Linux pozwala wysyłać ping bez uprawnień administratora tylko niektórym grupom użytkowników (ustawienie net.ipv4.ping_group_range). Dopóki nie obejmuje ono Twojej grupy, { -app-name } mierzy za pomocą TCP i UDP.

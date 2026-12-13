@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { fakeBackend } from './api';
 import { bundledCatalog } from './i18n/bundled';
 import { messageIds, type CatalogSource } from './i18n';
 import { Root } from './Root';
@@ -58,23 +59,23 @@ describe('sidebar', () => {
   });
 
   it('shows English labels on an English system', async () => {
-    render(<Root source={source(['en-US'])} />);
+    render(<Root source={source(['en-US'])} backend={fakeBackend()} />);
     expect(await navLabels()).toEqual(EN);
     expect(document.documentElement.lang).toBe('en');
   });
 
   it('shows Polish labels on a Polish system', async () => {
-    render(<Root source={source(['pl-PL'])} />);
+    render(<Root source={source(['pl-PL'])} backend={fakeBackend()} />);
     expect(await navLabels()).toEqual(PL);
   });
 
   it('falls back to English on a system language without translation', async () => {
-    render(<Root source={source(['ja-JP'])} />);
+    render(<Root source={source(['ja-JP'])} backend={fakeBackend()} />);
     expect(await navLabels()).toEqual(EN);
   });
 
   it('switches language in Settings without reloading and remembers it', async () => {
-    render(<Root source={source(['en-US'])} />);
+    render(<Root source={source(['en-US'])} backend={fakeBackend()} />);
     const nav = await screen.findByRole('navigation');
     fireEvent.click(within(nav).getByRole('button', { name: 'Settings' }));
 

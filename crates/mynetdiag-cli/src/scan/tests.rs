@@ -11,7 +11,7 @@ use mynetdiag_core::scan::{
 };
 use mynetdiag_core::suite::{SuiteId, quick_scan};
 use mynetdiag_i18n::Catalog;
-use mynetdiag_platform::local::events::InterfaceRef;
+use mynetdiag_platform::local::events::{Change, InterfaceRef};
 use mynetdiag_platform::local::interfaces::InterfaceKind;
 use mynetdiag_platform::permissions::PermissionState;
 use mynetdiag_probe::flow::{Attempt, FlowGroup, FlowTestReport};

@@ -24,9 +24,11 @@ appearance.
   `font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none';`
   `form-action 'none'; frame-src 'none'`. **Scripts without exceptions** (no `unsafe-inline`
   and no `unsafe-eval`); the only exception is for styles (option 1).
-- `freezePrototype: true`.
+- `freezePrototype: true`. **Amended in S11 ([ADR 015](015-ui-bridge-and-app-shell.md) §9): off**,
+  because ECharts 6 cannot load with a frozen `Object.prototype` (ADR 006). The CSP is unchanged.
 - **Permissions:** `build.rs` declares the app's commands (`AppManifest::commands`), so every
-  command requires an explicit `allow-<name>` in `capabilities/default.json`. The `main` window has
+  command requires an explicit `allow-<name>` in `capabilities/default.json` (since S11: in
+  `capabilities/<module>.json`, and `build.rs` finds the commands itself; ADR 015 §2). The `main` window has
   only `allow-i18n-catalog`; **no** `core:*` or plugin permissions (the UI does not use them).
 - No `devCsp`: in `tauri dev` mode the page comes from the Vite server. The CSP is checked on the
   built app (`npm run tauri build -- --debug`).

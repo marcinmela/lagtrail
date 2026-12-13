@@ -7,10 +7,12 @@
 //! - [`suite`] (S08): declarative test suites and the "Quick scan" suite (with its targets as a
 //!   parameter since S10, so the fault lab can run it).
 //! - [`scan`] (S08): running a suite, and invalidating the run when the network changes.
+//! - [`changes`] (S11): the network change watcher bridged into a run, for the CLI and the app.
 //!
 //! Results are measurements and statuses (enums and numbers); findings and evidence levels are
 //! the diagnosis engine's job (`mynetdiag-diagnosis`, ADR 014). The scheduler arrives in S15.
 
+pub mod changes;
 pub mod fingerprint;
 pub mod scan;
 pub mod suite;

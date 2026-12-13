@@ -149,11 +149,10 @@ pub fn setup<R: tauri::Runtime>(app: &mut App<R>, mode: Mode) -> Result<(), Stri
 
 /// The app's commands plus the spike commands.
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![
-        crate::commands::i18n::i18n_catalog,
+    crate::commands::app_commands!(
         charts_bench::spike_bench_write,
         charts_bench::spike_bench_exit,
-    ]
+    )
 }
 
 #[cfg(test)]

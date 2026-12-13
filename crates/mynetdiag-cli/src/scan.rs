@@ -12,13 +12,10 @@
 //! 4 the local network state could not be read, 130 interrupted (Ctrl+C).
 
 use std::process::ExitCode;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::RecvTimeoutError;
-use std::thread::JoinHandle;
 use std::time::Duration;
 
 use fluent_bundle::{FluentArgs, FluentValue};
+use mynetdiag_core::changes;
 use mynetdiag_core::fingerprint::{Dhcp, Fingerprint, FingerprintField, Lookup};
 use mynetdiag_core::scan::{
     self, Invalidation, Progress, ScanOptions, ScanOutcome, ScanReport, Series, SkipReason,
@@ -27,7 +24,6 @@ use mynetdiag_core::scan::{
 use mynetdiag_core::suite::{self, Probe, StepKind, Target};
 use mynetdiag_diagnosis::{Diagnosis, Finding, Kind, Value, messages as diag};
 use mynetdiag_i18n::Localizer;
-use mynetdiag_platform::local::events::{Change, Watcher};
 use mynetdiag_probe::direction::{LossDirection, RxInconclusive, RxVerdict};
 use mynetdiag_probe::flow::{GroupReport, GroupVerdict};
 use mynetdiag_probe::trace::{DeadFlowPath, HopVerdict, PathTrace};
@@ -35,7 +31,7 @@ use mynetdiag_probe::{
     CancellationToken, ErrorCode, Feature, Permission, ProbeKind, ProbeSpec, ProbeStatus, Prober,
 };
 use serde::Serialize;
-use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::unbounded_channel;
 
 use crate::local::{interface, join, msg, render_change, state};
 
@@ -70,50 +66,6 @@ pub fn exit_status(outcome: &ScanOutcome) -> u8 {
     }
 }
 
-/// Forwards the watcher's changes into the run until stopped. Dropping it stops the thread
-/// (and the watcher) within [`BRIDGE_POLL`].
-struct Bridge {
-    stop: Arc<AtomicBool>,
-    thread: Option<JoinHandle<()>>,
-}
-
-const BRIDGE_POLL: Duration = Duration::from_millis(200);
-
-impl Bridge {
-    fn start(watcher: Watcher, tx: UnboundedSender<Change>) -> std::io::Result<Self> {
-        let stop = Arc::new(AtomicBool::new(false));
-        let flag = stop.clone();
-        let thread = std::thread::Builder::new()
-            .name("scan-network-events".into())
-            .spawn(move || {
-                while !flag.load(Ordering::Relaxed) {
-                    match watcher.recv_timeout(BRIDGE_POLL) {
-                        Ok(event) => {
-                            if tx.send(event.change).is_err() {
-                                break;
-                            }
-                        }
-                        Err(RecvTimeoutError::Timeout) => {}
-                        Err(RecvTimeoutError::Disconnected) => break,
-                    }
-                }
-            })?;
-        Ok(Bridge {
-            stop,
-            thread: Some(thread),
-        })
-    }
-}
-
-impl Drop for Bridge {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
-}
-
 pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -130,9 +82,8 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
     };
     // The watcher reads its first state before the fingerprint, so a change while the
     // fingerprint is read is caught.
-    let (tx, rx) = unbounded_channel();
-    let bridge = match Watcher::start().and_then(|w| Bridge::start(w, tx)) {
-        Ok(bridge) => Some(bridge),
+    let (bridge, rx) = match changes::watch() {
+        Ok((bridge, rx)) => (Some(bridge), rx),
         Err(e) => {
             eprintln!(
                 "{}",
@@ -142,7 +93,8 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
                     &[("error", e.to_string())]
                 )
             );
-            None
+            // No sender: the run waits for no change.
+            (None, unbounded_channel().1)
         }
     };
     let suite = suite::quick_scan();

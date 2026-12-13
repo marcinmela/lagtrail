@@ -19,7 +19,8 @@ pub struct I18nCatalog {
     pack_issues: Vec<PackIssue>,
 }
 
-fn builtin() -> &'static Catalog {
+/// The languages built into the app (without packs).
+pub fn builtin() -> &'static Catalog {
     static BUILTIN: OnceLock<Catalog> = OnceLock::new();
     BUILTIN.get_or_init(|| Catalog::builtin().expect("embedded languages.toml is valid"))
 }
