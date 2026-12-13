@@ -69,16 +69,19 @@ def main():
 
     # 1. Size.
     days = span / DAY_MS
-    per_day = size / max(days, 1 / 24)
-    print(f"database: {size / 1048576:.2f} MiB (+ WAL {wal_size / 1048576:.2f} MiB), "
-          f"{per_day / 1048576:.2f} MiB per 24 h")
+    # The database's own size, WAL frames included (the WAL file itself is reused after each
+    # checkpoint, so its size says little).
+    pages = q("PRAGMA page_count").fetchone()[0] * q("PRAGMA page_size").fetchone()[0]
+    per_day = pages / max(days, 1 / 24)
+    print(f"database: {pages / 1048576:.2f} MiB (files: {size / 1048576:.2f} MiB "
+          f"+ WAL {wal_size / 1048576:.2f} MiB), {per_day / 1048576:.2f} MiB per 24 h")
     counts = {t: q(f"SELECT count(*) FROM {t}").fetchone()[0]
               for t in ("monitor", "sample", "agg_1m", "agg_5m", "agg_1h", "gap", "network")}
     print("rows: " + ", ".join(f"{t} {n}" for t, n in counts.items()))
     raw_days = 14
     print(f"projection with retention: ~{per_day * raw_days / 1048576:.0f} MiB of raw samples "
           f"after {raw_days} days, plus aggregates")
-    if days >= 0.9 and size > SIZE_BUDGET_PER_DAY * days:
+    if days >= 0.9 and pages > SIZE_BUDGET_PER_DAY * days:
         failures.append("size")
 
     # 2. Intervals.

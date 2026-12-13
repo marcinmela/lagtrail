@@ -248,6 +248,13 @@ Automated (all synthetic):
 - App: commands' logic (defaults, refusals, the budget, enabling, deleting, the binary series,
   the soak set) and the instance lock.
 
+Live, briefly (macOS 27, ad-hoc signed debug bundle, opened hidden with `open -n -g -j` on its
+own data folder with `--monitors-soak`, about 5 minutes): the ten monitors were created and every
+type measured on the real network: 169 samples, all `ok`, no stalled tick, every monitor exactly
+on its interval, one network recognized. `check.py` (counts only): `PASS`. A second process
+started on the same data folder printed "already running" and exited. Not verified live: a sleep,
+a network change, a metered connection, App Nap over hours.
+
 ## Pending: the 24-hour soak run
 
 The simulated day cannot show App Nap, real sleep and wake, or real network behaviour. This run
