@@ -2,7 +2,8 @@
 //!
 //! ADR 009: a prober binds its ICMP listener to the runtime that first uses it, and its packet
 //! budget is global. So every measurement of the app (a scan, a tool of the Tools tab, later the
-//! monitors) runs here, on the same prober, and shares the 20 packets/s budget. Jobs are
+//! monitors) runs here, on the same prober, and shares one packet budget: the prober's default,
+//! 100 packets/s as in the CLI (the monitors' 20 packets/s of DESIGN §10.2 is S15's). Jobs are
 //! `spawn_local`ed, so their futures need not be `Send`.
 //!
 //! Tauri's own async runtime is for commands; it never sends probes.

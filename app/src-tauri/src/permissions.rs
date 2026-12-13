@@ -62,6 +62,9 @@ pub enum SettingsPane {
 pub fn settings_url(pane: SettingsPane) -> Option<&'static str> {
     if cfg!(target_os = "macos") {
         Some(match pane {
+            // macOS 27 ignores this anchor (checked in S11; the newer
+            // `com.apple.settings.PrivacySecurity.extension` form too) and shows Privacy &
+            // Security, one click from Local Network; the message names that path.
             SettingsPane::LocalNetwork => {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
             }

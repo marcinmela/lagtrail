@@ -40,10 +40,12 @@ fn main() {
     let builder = tauri::Builder::default()
         .setup(move |app| {
             commands::i18n::prepare_translations_dir(app.handle());
-            let data_dir = app.path().app_data_dir().ok();
-            app.manage(state::AppState::new(data_dir.as_deref())?);
+            app.manage(state::AppState::new(db::data_dir(app.handle()).as_deref())?);
             commands::setup(app)?;
-            tray::create(app.handle())?;
+            // Without a tray (some Linux desktops), closing the window quits instead.
+            if let Err(e) = tray::create(app.handle()) {
+                eprintln!("tray: {e}");
+            }
             #[cfg(feature = "wifi-spike")]
             spike::start(app.handle());
             #[cfg(feature = "spikes")]
@@ -54,6 +56,7 @@ fn main() {
             // The main window hides to the tray; monitoring continues (DESIGN §5.4).
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == "main"
+                && tray::available()
             {
                 api.prevent_close();
                 let _ = window.hide();

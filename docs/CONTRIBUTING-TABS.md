@@ -125,6 +125,20 @@ does not depend on `mynetdiag-core`: it takes and returns rows, and JSON columns
 The real database (`mynetdiag.sqlite3` in the app's data folder) holds the user's network data.
 Never commit it, a copy of it or anything read from it.
 
+## Run the app
+
+Build the bundle and open it with its own database, so another session's newer schema does not
+lock you out (ADR 015 §10):
+
+```bash
+APPLE_SIGNING_IDENTITY=- npm run tauri -- build --debug --bundles app
+open -n --env MYNETDIAG_DATA_DIR="$PWD/target/dev-data" target/debug/bundle/macos/MyNetDiag.app
+```
+
+Use `open` (not the binary), so macOS attributes permissions to the app (ADR 005). All builds share
+one bundle id and there is no single-instance guard yet: quit other MyNetDiag instances first.
+The database holds real network data; `target/` is not committed.
+
 ## Charts
 
 `freezePrototype` is off (ECharts 6 needs it; ADR 003, ADR 006). Use the limits of ADR 006:

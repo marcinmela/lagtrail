@@ -49,7 +49,7 @@ pub(crate) fn apply(conn: &mut Connection) -> Result<()> {
         return Err(Error::SqliteFailure(
             ffi::Error::new(ffi::SQLITE_CANTOPEN),
             Some(format!(
-                "database schema {current} is newer than this app's ({})",
+                "{NEWER_SCHEMA} {current}, this app knows {}",
                 latest()
             )),
         ));
@@ -79,7 +79,13 @@ fn annotate(error: Error, migration: &Migration) -> Error {
     }
 }
 
+const NEWER_SCHEMA: &str = "the database schema is newer than this app:";
+
 /// Whether `error` means "the schema is newer than this app" (see [`apply`]).
 pub fn is_newer_schema(error: &Error) -> bool {
-    matches!(error, Error::SqliteFailure(e, _) if e.code == ErrorCode::CannotOpen)
+    matches!(
+        error,
+        Error::SqliteFailure(e, Some(message))
+            if e.code == ErrorCode::CannotOpen && message.starts_with(NEWER_SCHEMA)
+    )
 }

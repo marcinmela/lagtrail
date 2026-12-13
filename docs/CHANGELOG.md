@@ -32,6 +32,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   language. Closing the window hides it; the Dock icon shows it again.
 - `freezePrototype` is off for ECharts (ADR 006; ADR 003 amended); the CSP is unchanged.
 - The network change bridge moved from the CLI to `mynetdiag_core::changes`.
+- `MYNETDIAG_DATA_DIR` gives a development build its own database, so parallel sessions' schemas
+  do not collide.
 - EN and PL texts in `shell.ftl`, `diagnostics.ftl`, `settings.ftl` and `permissions.ftl`.
 - Verified on macOS with the ad-hoc signed bundle: a scan from the window with live progress, and
   its results listed again after quitting and relaunching (ADR 015, "Verification").

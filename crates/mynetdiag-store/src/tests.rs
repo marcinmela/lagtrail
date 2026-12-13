@@ -113,6 +113,9 @@ fn a_newer_schema_is_refused() {
     }
     let error = Store::open(&path).unwrap_err();
     assert!(migrations::is_newer_schema(&error), "{error}");
+    // Another failure to open is not mistaken for it.
+    let missing = Store::open(&dir.join("no-such-folder").join("x.sqlite3")).unwrap_err();
+    assert!(!migrations::is_newer_schema(&missing), "{missing}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

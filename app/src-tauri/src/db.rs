@@ -9,6 +9,19 @@ use serde::Serialize;
 
 pub const FILE_NAME: &str = "mynetdiag.sqlite3";
 
+/// Overrides the folder of the database. For development: each session's build gets its own
+/// database, so a newer schema in one does not lock out the others (docs/CONTRIBUTING-TABS.md).
+pub const DATA_DIR_ENV: &str = "MYNETDIAG_DATA_DIR";
+
+/// The folder of the database: [`DATA_DIR_ENV`] if set, else the app's data folder.
+pub fn data_dir<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<std::path::PathBuf> {
+    use tauri::Manager;
+    match std::env::var_os(DATA_DIR_ENV) {
+        Some(dir) if !dir.is_empty() => Some(dir.into()),
+        _ => app.path().app_data_dir().ok(),
+    }
+}
+
 /// Why results are not saved, for the banner in the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]

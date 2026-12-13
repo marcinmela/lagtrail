@@ -24,8 +24,9 @@ All probes of the app run on one thread (`app/src-tauri/src/engine.rs`). It has 
 current-thread `tokio` runtime and a `LocalSet`, and owns the app's only `Prober`.
 
 - ADR 009: a prober binds its ICMP listener to the runtime that first uses it, and its packet
-  budget and watchdog are meant to be global. One prober means one 20 packets/s budget for scans,
-  tools (S14) and monitors (S15).
+  budget and watchdog are meant to be global. One prober means one packet budget for scans,
+  tools (S14) and monitors (S15). It is the prober's default, 100 packets/s in bursts of 10, as in
+  the CLI. DESIGN §10.2's 20 packets/s is the monitors' budget, which S15 sets.
 - Jobs are `spawn_local`ed (`engine.spawn(|prober| async move { … })`), so their futures need not
   be `Send`. Tauri's own runtime runs the commands and never sends probes.
 - _Rejected:_ a runtime per scan, as in the CLI: several budgets at once. Running probes on Tauri's
@@ -173,8 +174,10 @@ Each problem shows the ADR 005 message (`.body`) and, where the user can fix it,
 
 - `permissions_open_settings` takes an enum (`local-network`, `location`), never a URL. Rust maps
   it to a fixed URL:
-  - macOS: `x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork` and
-    `?Privacy_LocationServices`;
+  - macOS: `x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices`
+    opens Location Services. `…?Privacy_LocalNetwork` opens only Privacy & Security on macOS 27,
+    one click from Local Network; the newer `com.apple.settings.PrivacySecurity.extension` form
+    does the same. The message already names the path, so the button stays;
   - Windows: `ms-settings:privacy-location`;
   - Linux: none (`not-supported`).
 - No opener or shell plugin is involved.
@@ -187,6 +190,20 @@ Each problem shows the ADR 005 message (`.body`) and, where the user can fix it,
   `shell_set_language`, or the system language until then.
 - Closing the main window hides it (DESIGN §5.4). The app keeps running until "Quit" in the tray or
   the app menu (⌘Q). On macOS a click on the Dock icon shows the window again (`RunEvent::Reopen`).
+- If the tray cannot be created (a Linux desktop without a tray host), the app starts anyway and
+  closing the window quits it.
+- **No single-instance guard yet.** A second process (`open -n`, or the binary run twice) opens
+  the same database and marks the first one's running scan as interrupted. The
+  `tauri-plugin-single-instance` plugin, or a lock file next to the database, is for a later
+  session (S25 at the latest).
+
+### 10. A database per development build
+
+`MYNETDIAG_DATA_DIR` overrides the database folder. All development builds share one bundle id
+and so one data folder; once one session's build applies a newer migration, the others would
+refuse that database and fall back to memory. Each session runs its build with its own folder
+(docs/CONTRIBUTING-TABS.md). The variable changes only where the database lives: translation
+packs stay in the app data folder.
 
 ### 9. CSP and `freezePrototype` (amends ADR 003)
 
@@ -222,17 +239,27 @@ to `'self'`, with no `unsafe-inline` or `unsafe-eval`.
 - In the window: Diagnostics → "Run quick scan". The phase text and bar moved from "Reading the
   network fingerprint" through "Stage 1 of 3", also in the sidebar. The run was listed as "In
   progress", then "Completed" (29 s) with its main finding and level. Closing the window during the
-  scan hid it; the scan finished in the background, and reopening from the Dock showed the result.
+  scan hid it; the scan finished in the background. `open` on the running bundle, which macOS
+  delivers as a Dock reopen, showed the window with the result.
 - **Restart:** Quit (app menu), `open` again. The stored run was listed again, read from the
   database (`run` state `finished`, 15 `result` rows, 3 `finding` rows; only counts were read).
 - A scan cut short by Quit was `interrupted` after the next start.
 - **Permission status:** Local Network "Allowed" (from the scan, then from "Check now");
   Location "Not decided yet", with the explanation and "Continue" (not clicked); ping "Allowed".
+- **Language:** switching to English in Settings relabels the UI at once and calls
+  `shell_set_language`, which rebuilds the tray menu; the window stayed responsive. Then back to
+  the system language.
+- **Settings URLs**, opened by hand with `open`: Location Services, and Privacy & Security for
+  Local Network (decision 7).
+- **Data folder:** `open -n --env MYNETDIAG_DATA_DIR=…` created the database in that folder.
+- **One blank first window.** The very first launch of the first build showed an empty window for
+  more than 5 s, with no Rust error. It did not come back in nine later launches, three of them
+  cold on fresh data folders. Unexplained; possibly the first-launch check of a newly signed
+  bundle. A later session that sees it should read the WebView console (Safari → Develop).
 - **Not verified:**
-  - clicking the tray menu (its creation is part of startup, which fails if the tray cannot be
-    built);
-  - the Location prompt and the settings buttons from the screen (their fixed URLs are
-    unit-tested);
+  - clicking the tray menu (open, run a quick scan, quit) and its tooltip;
+  - the Location prompt ("Continue") and the settings buttons on the screen. They appear only
+    when a permission is missing; their URLs were checked by hand;
   - Windows and Linux at run time.
 - Automated tests:
   - `mynetdiag-store`: migrations, newer schema, the run life cycle, interrupted runs;

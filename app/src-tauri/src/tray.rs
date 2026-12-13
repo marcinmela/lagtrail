@@ -6,6 +6,7 @@
 //! UI reports with `shell_set_language` (the system language until then).
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use mynetdiag_i18n::Localizer;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -16,6 +17,13 @@ use crate::events::AppEvent;
 use crate::state::AppState;
 
 const TRAY_ID: &str = "main";
+
+static AVAILABLE: AtomicBool = AtomicBool::new(false);
+
+/// Whether the tray icon exists; closing the window hides it only then.
+pub fn available() -> bool {
+    AVAILABLE.load(Ordering::Relaxed)
+}
 const OPEN: &str = "open";
 const SCAN: &str = "scan";
 const QUIT: &str = "quit";
@@ -101,6 +109,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     builder.build(app)?;
+    AVAILABLE.store(true, Ordering::Relaxed);
 
     let handle = app.clone();
     state.bus.subscribe(
