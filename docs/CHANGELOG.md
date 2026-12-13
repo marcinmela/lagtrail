@@ -4,6 +4,33 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S07: traceroute, flow test, loss direction (2026-12-13)
+
+- `mynetdiag-probe` gets three modules on top of the S05 engine (ADR 011). They are generic over
+  the new `ProbeRunner` trait, which `Prober` implements:
+  - `flow`: the flow test (D3). N source ports × M attempts per probe template, at least 1 s
+    between attempts on one flow (this settles ADR 009's macOS TCP reuse question by spacing).
+    A group may spread its flows over several targets (ICMP to several addresses).
+    Statistics: per-flow verdicts, the share of dead flows, consistency, and an exact
+    conditional p-value against random loss, stratified by group. Groups where every flow is
+    dead (a protocol blocked at the target) are counted apart and do not make the run "lossy".
+  - `trace`: traceroute and MTR over one fixed flow (D1, D2), paced per TTL across sweeps.
+    Hops are classified as responding, silent, rate limited, lossy, destination or beyond
+    reach (§8.4). Also the dead-flow path against a live control flow (D4) and multipath hops
+    across flows (D6).
+  - `direction`: loss direction from interface receive counters with idle, dead and good
+    windows and a noise check (D5), combined with the dead-flow path into `on_this_computer`,
+    `replies_lost`, `path_ends_after`, `before_this_computer` or `undetermined`.
+- One engine change on macOS: a TTL-limited UDP or TCP probe whose socket reports
+  `EHOSTUNREACH` waits up to 100 ms for the ICMP listener's report, so a Time Exceeded keeps
+  its type and router. Found in the first real run; ADR 004 note 7.
+- Unit tests on synthetic data and on a simulated network on paused time: "50 % dead flows"
+  gives 50 % dead flows, consistency 100 % and p < 10⁻⁶ in 500 of 500 runs; "50 % random loss"
+  is judged flow-dependent in 1 of 1000 runs, as expected at α = 10⁻³.
+- `examples/paths.rs` runs everything against 1.1.1.1 and 9.9.9.9 and prints only verdicts and
+  counts.
+- `mynetdiag-platform` is a dev-dependency (for the example's counters only).
+
 ### S09: fault lab in CI (2026-12-13)
 
 - `lab/lab.sh`: four network namespaces (computer, home router with NAT, ISP, internet) on

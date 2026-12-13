@@ -2098,6 +2098,7 @@ name = "mynetdiag-probe"
 version = "0.1.0"
 dependencies = [
  "hickory-proto",
+ "mynetdiag-platform",
  "nix",
  "serde",
  "serde_json",
