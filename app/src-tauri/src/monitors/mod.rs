@@ -540,6 +540,9 @@ impl Monitors {
                         .map(|i| (i, *interval))
                 })
                 .ok_or_else(|| CommandError::new("monitor-not-found"))?;
+            if updates.contains(&index) {
+                continue;
+            }
             let row = &mut existing[index];
             row.interval_ms = interval.as_millis() as i64;
             row.enabled = true;

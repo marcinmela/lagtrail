@@ -378,7 +378,9 @@ fn a_template_updates_only_the_existing_monitors_it_is_told_to() {
 
     // Asked to: the template's interval, turned on, the name kept.
     while rx.try_recv().is_ok() {}
-    let result = m.apply_template("basic", None, &[gateway.id]).unwrap();
+    let result = m
+        .apply_template("basic", None, &[gateway.id, gateway.id])
+        .unwrap();
     assert!(result.created.is_empty());
     assert_eq!(result.updated.len(), 1);
     let v = &result.updated[0];
