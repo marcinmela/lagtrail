@@ -13,6 +13,9 @@
     "allow-monitors-run-now",
     "allow-monitors-status",
     "allow-monitors-gaps",
-    "allow-monitors-series"
+    "allow-monitors-series",
+    "allow-monitors-templates",
+    "allow-monitors-template-plan",
+    "allow-monitors-apply-template"
   ]
 }

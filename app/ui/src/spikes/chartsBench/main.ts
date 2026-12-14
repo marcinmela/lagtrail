@@ -6,8 +6,15 @@
 // writes results.json, results.md and the exported images through `spike_bench_write`
 // and quits. Hard-coded English labels: a developer tool, exempt from translations.
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { HeatmapChart, LineChart } from 'echarts/charts';
-import { DataZoomComponent, GridComponent, VisualMapComponent } from 'echarts/components';
+import { BarChart, HeatmapChart, LineChart, ScatterChart } from 'echarts/charts';
+import {
+  DataZoomComponent,
+  GridComponent,
+  LegendComponent,
+  MarkAreaComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers';
 import {
@@ -22,9 +29,15 @@ import { type Scenario, prepareData, scenarios } from './scenarios';
 echarts.use([
   LineChart,
   HeatmapChart,
+  BarChart,
+  ScatterChart,
   GridComponent,
   DataZoomComponent,
   VisualMapComponent,
+  // The Monitors tab's options (S16).
+  LegendComponent,
+  TooltipComponent,
+  MarkAreaComponent,
   CanvasRenderer,
   SVGRenderer,
 ]);

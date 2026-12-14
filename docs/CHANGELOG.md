@@ -4,6 +4,36 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S16: Monitors tab (2026-12-13)
+
+- The Monitors tab follows mockup 03 (ADR 020):
+  - the list of monitors with type, interval, a state (OK, Warn, Down, Off, Waiting; not an alert)
+    and a sparkline of the last hour, the packet budget in use and the database size;
+  - the SmokePing chart of the selected monitor, compared with the enabled monitors of its type:
+    its p10–p90 band and median from aggregates (the compared monitors as median lines), the
+    bucket maximum (off by default, the switch remembered between runs), stalled
+    ticks marked, gaps (sleep, network change, …) as a grey band, never as loss;
+  - the timeouts-and-errors chart below it on the same time axis, zoomed and hovered together
+    (`echarts.connect`);
+  - ranges of 1 h, 6 h, 24 h and 7 days; a zoom reads its window again at a finer resolution once it
+    settles, so a week never loads raw samples;
+  - the monitor editor (every S15 type with its fields, interval, on/off, run now, delete), with a
+    refusal shown at the field it concerns;
+  - the four templates of DESIGN §10.1 (Basic, Gaming / video, Remote work, ISP complaint), applied
+    all or nothing against the 20 packets/s budget; what S15 cannot measure yet is named. Where you
+    already have a monitor with another interval or turned off, the dialog keeps it unless you tick
+    it to take the template's settings.
+- Monitor names: an empty name means "automatic", and the tab names the monitor after what it
+  measures, in the user's language. S15's service and S14's "turn into a monitor" no longer store
+  the kind as the name; rows saved that way read as automatic.
+- New commands `monitors_templates`, `monitors_template_plan` and `monitors_apply_template`;
+  `monitors_status` says whether the data is synthetic.
+- `--monitors-seed-week` (with `MYNETDIAG_DATA_DIR`): fills an empty database with a generated week
+  of ten monitors (documentation addresses, a sleep, a network change, a DNS incident), aggregates
+  it, prints query times and exits. A seeded database never runs its monitors.
+- The S04 chart benchmark measures the tab's own chart options (`monitors-week*`).
+- EN and PL texts in `monitors.ftl`.
+
 ### S15: 24-hour soak run (2026-12-14)
 
 - The ten soak monitors ran for 24.5 hours on a Mac (ADR 019, "The 24-hour soak run"):

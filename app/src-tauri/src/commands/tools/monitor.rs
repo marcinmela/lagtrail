@@ -8,9 +8,9 @@
 //! over TCP, an MTR over UDP, a HEAD request, …) is refused with the reason, rather than saved
 //! as something else.
 //!
-//! The row goes through `Store::create_monitor` (S15), named after its kind until the Monitors
-//! tab (S16) lets the user rename it. The scheduler starts it once it is turned on with
-//! `monitors_set_enabled`.
+//! The row goes through `Store::create_monitor` (S15) with an empty name: the Monitors tab
+//! names it after its type and target until the user renames it (ADR 020). The scheduler starts
+//! it once it is turned on with `monitors_set_enabled`.
 
 use std::time::Duration;
 
@@ -136,7 +136,7 @@ pub fn save(
     let row = store
         .create_monitor(
             &mynetdiag_store::NewMonitor {
-                name: kind,
+                name: "",
                 kind,
                 config: &config.to_string(),
                 interval_ms,
@@ -280,7 +280,7 @@ mod tests {
         for m in store.monitors().unwrap() {
             let config = mynetdiag_core::monitor::MonitorConfig::from_json(&m.config).unwrap();
             assert_eq!(config.kind(), m.kind);
-            assert_eq!(m.name, m.kind);
+            assert!(m.name.is_empty(), "named automatically by the Monitors tab");
             config
                 .check_interval(Duration::from_millis(m.interval_ms as u64))
                 .unwrap();

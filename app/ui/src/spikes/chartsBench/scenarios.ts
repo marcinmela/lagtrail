@@ -1,7 +1,22 @@
 // SPIKE (S04, risk R6): benchmark scenarios. Each builds an ECharts option from prepared
 // synthetic data; sizes are chosen to bracket the real use cases (DESIGN §5.5, §12.1).
 import type { EChartsCoreOption } from 'echarts/core';
-import { type Aggregates, aggregate, generateLatency, heatmapCells, interleave } from './data';
+import {
+  type ChartLabels,
+  type ChartSeries,
+  failuresOption,
+  latencyOption,
+  PALETTE,
+} from '../../tabs/monitors/chartOption';
+import { type AggSeries, chartRows, spliceRows, type RawSeries } from '../../tabs/monitors/series';
+import {
+  type Aggregates,
+  aggregate,
+  generateLatency,
+  heatmapCells,
+  interleave,
+  SERIES_START_MS,
+} from './data';
 
 type Sampling = 'lttb' | 'minmax' | 'average' | undefined;
 
@@ -27,6 +42,8 @@ export interface BenchData {
   aggWeek5m: Aggregates;
   /** Per-minute aggregates of `raw1m` (~16 700 buckets). */
   agg1m: Aggregates;
+  /** Three more weeks at 10 s (S16: the Monitors tab compares monitors of one type). */
+  monitorWeeks: Float64Array[];
   ms: Record<string, number>;
 }
 
@@ -43,7 +60,10 @@ export function prepareData(): BenchData {
   const aggWeek = time('aggregate week → 1 min', () => aggregate(week10s, 60_000));
   const aggWeek5m = time('aggregate week → 5 min', () => aggregate(week10s, 300_000));
   const agg1m = time('aggregate 1M → 1 min', () => aggregate(raw1m, 60_000));
-  return { raw1m, week10s, aggWeek, aggWeek5m, agg1m, ms };
+  const monitorWeeks = time('generate 3 weeks@10s', () =>
+    [11, 12, 13].map((seed) => generateLatency(60_480, 10_000, seed)),
+  );
+  return { raw1m, week10s, aggWeek, aggWeek5m, agg1m, monitorWeeks, ms };
 }
 
 const timeAxes = {
@@ -166,6 +186,84 @@ const calendar = (progressive: number | null) =>
     100,
     progressive,
   );
+
+const WEEK_MS = 7 * 86_400_000;
+const monitorLabels: ChartLabels = {
+  ms: 'ms',
+  max: 'Maximum',
+  stalled: 'Late tick',
+  gaps: 'No measurement',
+  percent: '%',
+  lost: 'timeouts',
+  errors: 'errors',
+  formatTime: (ms) => new Date(ms).toISOString(),
+};
+
+/** Spike aggregates as the tab's decoded series (no errors in the generator). */
+function asAggSeries(a: Aggregates): AggSeries {
+  return {
+    resolution: '5m',
+    t: a.t,
+    n: Float64Array.from(a.n),
+    lost: Float64Array.from(a.lost),
+    errors: new Float64Array(a.t.length),
+    p10: a.p10,
+    p50: a.p50,
+    p90: a.p90,
+    max: a.max,
+  };
+}
+
+/** Raw samples of an interleaved spike series in `[from, to)`, as the tab decodes them. */
+function asRawSeries(series: Float64Array, from: number, to: number): RawSeries {
+  const t: number[] = [];
+  const value: number[] = [];
+  for (let i = 0; i < series.length; i += 2) {
+    if (series[i]! < from || series[i]! >= to) continue;
+    t.push(series[i]!);
+    value.push(series[i + 1]!);
+  }
+  return {
+    resolution: 'raw',
+    t: Float64Array.from(t),
+    value: Float64Array.from(value),
+    status: Float64Array.from(value, (v) => (Number.isNaN(v) ? 1 : 0)),
+    late: Float64Array.from(value, () => 2),
+    seq: new Float64Array(t.length),
+  };
+}
+
+/**
+ * The Monitors tab's charts (S16, ADR 020) built by the tab's own option functions: three
+ * 10 s monitors over a week in 5-minute buckets, with a sleep and a network change as gaps.
+ * `zoomed`: the state after zooming to six hours, raw samples spliced into the week.
+ */
+function monitorCharts(
+  d: BenchData,
+  chart: 'latency' | 'failures',
+  zoomed = false,
+  maximum = false,
+) {
+  const from = SERIES_START_MS;
+  const range = { from, to: from + WEEK_MS };
+  const window = { from: from + 3 * 86_400_000, to: from + 3 * 86_400_000 + 6 * 3_600_000 };
+  const names = ['DNS 192.0.2.53', 'DNS router', 'DNS 203.0.113.53'];
+  const series: ChartSeries[] = d.monitorWeeks.map((week, i) => {
+    let rows = chartRows(asAggSeries(aggregate(week, 300_000)), 10_000);
+    if (zoomed) {
+      const raw = chartRows(asRawSeries(week, window.from, window.to), 10_000);
+      rows = spliceRows(rows, raw, window.from, window.to);
+    }
+    return { id: i + 1, name: names[i]!, color: PALETTE[i]!, rows, primary: i === 0 };
+  });
+  const gaps = [
+    { start: from + 2 * 86_400_000, end: from + 2 * 86_400_000 + 6.5 * 3_600_000, label: 'Sleep' },
+    { start: from + 5 * 86_400_000, end: from + 5 * 86_400_000 + 40_000, label: 'Network change' },
+  ];
+  return chart === 'latency'
+    ? latencyOption(series, gaps, range, monitorLabels, maximum)
+    : failuresOption(series, gaps, range, monitorLabels);
+}
 
 export function scenarios(d: BenchData): Scenario[] {
   const raw100k = d.raw1m.subarray(0, 200_000);
@@ -295,6 +393,44 @@ export function scenarios(d: BenchData): Scenario[] {
       zoom: false,
       exports: [],
       repeats: 2,
+    },
+    {
+      id: 'monitors-week',
+      description:
+        'S16 Monitors tab latency chart: 3 monitors × one week in 5-minute buckets (band and median of the selected one, medians of two compared), gaps',
+      points: 2016 * 5,
+      option: () => monitorCharts(d, 'latency'),
+      zoom: true,
+      exports: ['png'],
+      repeats: 3,
+    },
+    {
+      id: 'monitors-week-max',
+      description: 'as `monitors-week` with the selected monitor’s bucket maximum shown',
+      points: 2016 * 5 + 2016,
+      option: () => monitorCharts(d, 'latency', false, true),
+      zoom: true,
+      exports: [],
+      repeats: 3,
+    },
+    {
+      id: 'monitors-week-zoomed',
+      description: 'as `monitors-week` after a zoom: six hours of raw samples spliced in',
+      points: (2016 + 2160) * 5,
+      option: () => monitorCharts(d, 'latency', true),
+      zoom: true,
+      exports: [],
+      repeats: 3,
+    },
+    {
+      id: 'monitors-week-failures',
+      description:
+        'S16 Monitors tab failures chart: 3 monitors × one week, bars only where probes were lost',
+      points: 3 * 2016,
+      option: () => monitorCharts(d, 'failures'),
+      zoom: true,
+      exports: [],
+      repeats: 3,
     },
   ];
 }

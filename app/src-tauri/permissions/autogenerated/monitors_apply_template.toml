@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-apply-template"
+description = "Enables the monitors_apply_template command without any pre-configured scope."
+commands.allow = ["monitors_apply_template"]
+
+[[permission]]
+identifier = "deny-monitors-apply-template"
+description = "Denies the monitors_apply_template command without any pre-configured scope."
+commands.deny = ["monitors_apply_template"]

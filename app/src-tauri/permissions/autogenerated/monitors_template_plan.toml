@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-template-plan"
+description = "Enables the monitors_template_plan command without any pre-configured scope."
+commands.allow = ["monitors_template_plan"]
+
+[[permission]]
+identifier = "deny-monitors-template-plan"
+description = "Denies the monitors_template_plan command without any pre-configured scope."
+commands.deny = ["monitors_template_plan"]

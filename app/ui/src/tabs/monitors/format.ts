@@ -1,0 +1,240 @@
+// Names and texts of the Monitors tab. Message ids are literals, so `cargo xtask i18n check`
+// sees them (docs/CONTRIBUTING-TABS.md).
+import type { useT } from '../../i18n';
+import { recent, type Series } from './series';
+import type { GapReason, MonitorConfig, MonitorKind, MonitorView, TemplateId } from './types';
+
+type T = ReturnType<typeof useT>;
+
+function hostOfUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.pathname === '/' ? u.host : `${u.host}${u.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * The automatic name of an unnamed monitor (ADR 020): what it measures, in the UI's language.
+ * The type column says how ("Gateway" + ICMP, "example.com:443" + TCP, "DNS 192.0.2.53" + DNS).
+ */
+export function autoName(t: T, config: MonitorConfig): string {
+  const target = (value: string) => (value === 'gateway' ? t('monitors-name-gateway') : value);
+  switch (config.kind) {
+    case 'icmp':
+    case 'mtr':
+    case 'flowTest':
+      return target(config.target);
+    case 'tcp':
+      return `${target(config.target)}:${config.port}`;
+    case 'dns':
+      if (config.server === 'system') return t('monitors-name-dns-system');
+      if (config.server === 'gateway') return t('monitors-name-dns-gateway');
+      return t('monitors-name-dns', { server: config.server });
+    case 'http':
+      return hostOfUrl(config.url);
+    case 'publicIp':
+      return t('monitors-name-public-ip');
+    case 'ntp':
+      return config.server;
+  }
+}
+
+export function monitorName(t: T, monitor: Pick<MonitorView, 'name' | 'config'>): string {
+  return monitor.name.trim() || autoName(t, monitor.config);
+}
+
+/** The type column. */
+export function kindLabel(t: T, config: MonitorConfig): string {
+  switch (config.kind) {
+    case 'icmp':
+      return t('monitors-kind-icmp');
+    case 'tcp':
+      return t('monitors-kind-tcp');
+    case 'dns':
+      return t('monitors-kind-dns');
+    case 'http':
+      return config.url.toLowerCase().startsWith('https:')
+        ? t('monitors-kind-https')
+        : t('monitors-kind-http');
+    case 'mtr':
+      return t('monitors-kind-mtr');
+    case 'flowTest':
+      return t('monitors-kind-flow-test');
+    case 'publicIp':
+      return t('monitors-kind-public-ip');
+    case 'ntp':
+      return t('monitors-kind-ntp');
+  }
+}
+
+/** The kind's name in the editor's type picker. */
+export function kindOption(t: T, kind: MonitorKind): string {
+  switch (kind) {
+    case 'icmp':
+      return t('monitors-type-icmp');
+    case 'tcp':
+      return t('monitors-type-tcp');
+    case 'dns':
+      return t('monitors-type-dns');
+    case 'http':
+      return t('monitors-type-http');
+    case 'mtr':
+      return t('monitors-type-mtr');
+    case 'flowTest':
+      return t('monitors-type-flow-test');
+    case 'publicIp':
+      return t('monitors-type-public-ip');
+    case 'ntp':
+      return t('monitors-type-ntp');
+  }
+}
+
+/** "5 s", "15 min", "1 h". */
+export function intervalText(t: T, ms: number): string {
+  if (ms % 3_600_000 === 0) return t('monitors-every-hours', { n: ms / 3_600_000 });
+  if (ms % 60_000 === 0) return t('monitors-every-minutes', { n: ms / 60_000 });
+  return t('monitors-every-seconds', { n: Math.round(ms / 100) / 10 });
+}
+
+/** Kinds that store a time series value (the others only succeed or fail). */
+export function hasValue(kind: MonitorKind): boolean {
+  return kind !== 'flowTest' && kind !== 'publicIp';
+}
+
+/** Samples one run writes (ICMP `count`), for choosing a resolution. */
+export function samplesPerRun(config: MonitorConfig): number {
+  return config.kind === 'icmp' ? (config.count ?? 1) : 1;
+}
+
+/** Title of the latency chart for a kind. */
+export function chartTitle(t: T, kind: MonitorKind): string {
+  switch (kind) {
+    case 'icmp':
+      return t('monitors-chart-icmp');
+    case 'tcp':
+      return t('monitors-chart-tcp');
+    case 'dns':
+      return t('monitors-chart-dns');
+    case 'http':
+      return t('monitors-chart-http');
+    case 'mtr':
+      return t('monitors-chart-mtr');
+    case 'ntp':
+      return t('monitors-chart-ntp');
+    case 'flowTest':
+    case 'publicIp':
+      return t('monitors-chart-runs');
+  }
+}
+
+/** "per minute", "per 5 minutes", "per hour". */
+export function bucketText(t: T, ms: number): string {
+  if (ms >= 3_600_000) return t('monitors-per-hour');
+  if (ms >= 300_000) return t('monitors-per-5-minutes');
+  return t('monitors-per-minute');
+}
+
+export function gapText(t: T, reason: GapReason): string {
+  switch (reason) {
+    case 'sleep':
+      return t('monitors-gap-sleep');
+    case 'network-change':
+      return t('monitors-gap-network-change');
+    case 'metered':
+      return t('monitors-gap-metered');
+    case 'offline':
+      return t('monitors-gap-offline');
+    case 'paused':
+      return t('monitors-gap-paused');
+    case 'not-running':
+      return t('monitors-gap-not-running');
+  }
+}
+
+export function templateName(t: T, id: TemplateId): string {
+  switch (id) {
+    case 'basic':
+      return t('monitors-template-basic');
+    case 'gaming':
+      return t('monitors-template-gaming');
+    case 'remoteWork':
+      return t('monitors-template-remote-work');
+    case 'ispComplaint':
+      return t('monitors-template-isp-complaint');
+  }
+}
+
+export function templateDescription(t: T, id: TemplateId): string {
+  switch (id) {
+    case 'basic':
+      return t('monitors-template-basic-description');
+    case 'gaming':
+      return t('monitors-template-gaming-description');
+    case 'remoteWork':
+      return t('monitors-template-remote-work-description');
+    case 'ispComplaint':
+      return t('monitors-template-isp-complaint-description');
+  }
+}
+
+export function missingText(t: T, missing: 'bufferbloat' | 'weeklyReport'): string {
+  return missing === 'bufferbloat'
+    ? t('monitors-template-missing-bufferbloat')
+    : t('monitors-template-missing-weekly-report');
+}
+
+export type MonitorState = 'ok' | 'warn' | 'down' | 'off' | 'waiting';
+
+/**
+ * The list's state (not an alert; alerts with hysteresis are S17): off when disabled; down
+ * when the newest probe failed and so did half of the last 5 minutes; warn when at least two
+ * probes and more than 2 % of the last 15 minutes failed (one lost probe of a slow monitor is not
+ * a warning); waiting with nothing measured yet.
+ */
+export function monitorState(
+  monitor: MonitorView,
+  spark: Series | undefined,
+  now: number,
+): MonitorState {
+  if (!monitor.enabled) return 'off';
+  if (!monitor.last) return 'waiting';
+  const last5 = recent(spark, now - 5 * 60_000);
+  const lastFailed = monitor.last.status === 'timeout' || monitor.last.status === 'error';
+  if (lastFailed && last5.measured > 0 && last5.failed / last5.measured >= 0.5) return 'down';
+  const last15 = recent(spark, now - 15 * 60_000);
+  if (last15.failed >= 2 && last15.failed / last15.measured > 0.02) return 'warn';
+  if (lastFailed && last15.measured === 0) return 'down';
+  return 'ok';
+}
+
+export function stateText(t: T, state: MonitorState): string {
+  switch (state) {
+    case 'ok':
+      return t('monitors-state-ok');
+    case 'warn':
+      return t('monitors-state-warn');
+    case 'down':
+      return t('monitors-state-down');
+    case 'off':
+      return t('monitors-state-off');
+    case 'waiting':
+      return t('monitors-state-waiting');
+  }
+}
+
+export const STATE_COLORS: Record<MonitorState, string> = {
+  ok: 'green',
+  warn: 'yellow',
+  down: 'red',
+  off: 'gray',
+  waiting: 'gray',
+};
+
+/** "38 MB". */
+export function sizeText(t: T, bytes: number): string {
+  if (bytes >= 1_000_000_000) return t('monitors-size-gb', { n: Math.round(bytes / 1e8) / 10 });
+  if (bytes >= 1_000_000) return t('monitors-size-mb', { n: Math.round(bytes / 1e5) / 10 });
+  return t('monitors-size-kb', { n: Math.max(1, Math.round(bytes / 1e3)) });
+}
