@@ -99,7 +99,8 @@ export function ChartsPanel({
   const key = `${selected}:${rangeId}`;
   const [zoom, setZoom] = useState<{ key: string; end: number; view: Range } | null>(null);
   const [resets, setResets] = useState(0);
-  const [showMax, setShowMax] = useState(false);
+  const showMax = useMonitorsStore((s) => s.showMax);
+  const setShowMax = useMonitorsStore((s) => s.setShowMax);
   const active = zoom?.key === key ? zoom : null;
   const view = active?.view ?? null;
   const end = active?.end ?? anchor;

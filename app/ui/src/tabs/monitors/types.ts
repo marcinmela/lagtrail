@@ -99,6 +99,21 @@ export interface TemplateMonitor {
   intervalMs: number;
 }
 
+/** `monitors_template_plan`: a template's monitor and the one you already have, if any. */
+export interface TemplatePlanItem {
+  config: MonitorConfig;
+  intervalMs: number;
+  /** Same configuration; its interval and on/off state may differ from the template's. */
+  existing: MonitorView | null;
+}
+
+/** `monitors_apply_template`. */
+export interface TemplateResult {
+  created: MonitorView[];
+  /** Existing monitors given the template's interval and turned on. */
+  updated: MonitorView[];
+}
+
 export type TemplateId = 'basic' | 'gaming' | 'remoteWork' | 'ispComplaint';
 
 export interface Template {

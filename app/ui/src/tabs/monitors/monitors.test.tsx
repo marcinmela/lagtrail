@@ -6,7 +6,7 @@ import type { CatalogSource } from '../../i18n';
 import { bundledCatalog } from '../../i18n/bundled';
 import { Root } from '../../Root';
 import { useMonitorsStore } from './store';
-import type { MonitorsStatus, MonitorView, Template } from './types';
+import type { MonitorsStatus, MonitorView, Template, TemplatePlanItem } from './types';
 
 const source = (locales = ['en-US']): CatalogSource => ({
   kind: 'bundled',
@@ -99,6 +99,17 @@ const templates: Template[] = [
   },
 ];
 
+/** A template's monitors with the host filled in, none of them there yet. */
+function plan(id: string, param: string | null): TemplatePlanItem[] {
+  return templates
+    .find((x) => x.id === id)!
+    .monitors.map((m) => ({
+      config: JSON.parse(JSON.stringify(m.config).replaceAll('{host}', param ?? '')) as never,
+      intervalMs: m.intervalMs,
+      existing: null,
+    }));
+}
+
 function backendWith(handlers: Record<string, (args: Record<string, unknown>) => unknown> = {}) {
   return fakeBackend({
     monitors_list: () => monitors,
@@ -106,6 +117,7 @@ function backendWith(handlers: Record<string, (args: Record<string, unknown>) =>
     monitors_series: (a) => aggregates(a.from as number, a.to as number, 12),
     monitors_gaps: () => [],
     monitors_templates: () => templates,
+    monitors_template_plan: (a) => plan(a.id as string, a.param as string | null),
     ...handlers,
   });
 }
@@ -120,7 +132,13 @@ async function openMonitors() {
 }
 
 beforeEach(() => {
-  useMonitorsStore.setState({ selected: null, range: '6h', editing: { mode: 'none' } });
+  localStorage.removeItem('mynetdiag.monitors');
+  useMonitorsStore.setState({
+    selected: null,
+    range: '6h',
+    editing: { mode: 'none' },
+    showMax: false,
+  });
 });
 
 describe('Monitors tab', () => {
@@ -208,7 +226,10 @@ describe('Monitors tab', () => {
 
   it('adds a template', async () => {
     const backend = backendWith({
-      monitors_apply_template: (a) => (a.id === 'basic' ? [monitors[0], monitors[0]] : []),
+      monitors_apply_template: (a) => ({
+        created: a.id === 'basic' ? [monitors[0], monitors[0]] : [],
+        updated: [],
+      }),
     });
     render(<Root source={source()} backend={backend} />);
     await openMonitors();
@@ -221,13 +242,16 @@ describe('Monitors tab', () => {
     expect(called(backend, 'monitors_apply_template')[0]!.args).toEqual({
       id: 'basic',
       param: null,
+      update: [],
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('asks the remote work template for the company host', async () => {
-    const backend = backendWith({ monitors_apply_template: () => [] });
+    const backend = backendWith({
+      monitors_apply_template: () => ({ created: [], updated: [] }),
+    });
     render(<Root source={source()} backend={backend} />);
     await openMonitors();
     fireEvent.click(await screen.findByRole('button', { name: 'Add monitor' }));
@@ -244,9 +268,67 @@ describe('Monitors tab', () => {
       expect(called(backend, 'monitors_apply_template')[0]!.args).toEqual({
         id: 'remoteWork',
         param: 'intranet.example.com',
+        update: [],
       }),
     );
     expect(await within(remote).findByText('You already have all of these monitors.')).toBeTruthy();
+  });
+
+  it('keeps a monitor you already have unless you tick it', async () => {
+    const mine: MonitorView = {
+      ...monitors[0]!,
+      name: 'Router',
+      intervalMs: 30_000,
+      enabled: false,
+    };
+    const same: MonitorView = {
+      ...monitors[0]!,
+      id: 3,
+      config: { kind: 'icmp', target: '1.1.1.1' },
+    };
+    const backend = backendWith({
+      monitors_template_plan: () => [
+        { config: { kind: 'icmp', target: 'gateway' }, intervalMs: 5_000, existing: mine },
+        { config: { kind: 'icmp', target: '1.1.1.1' }, intervalMs: 5_000, existing: same },
+      ],
+      monitors_apply_template: () => ({
+        created: [],
+        updated: [{ ...mine, intervalMs: 5_000, enabled: true }],
+      }),
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openMonitors();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add monitor' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Basic' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('You have it every 30 s, turned off.')).toBeTruthy();
+    expect(within(dialog).getByText('already there')).toBeTruthy();
+    const change = within(dialog).getByRole('checkbox', {
+      name: 'Change it to every 5 s and turn it on',
+    });
+    expect((change as HTMLInputElement).checked).toBe(false);
+    // Only the monitor that differs offers a choice.
+    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
+    fireEvent.click(change);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add these monitors' }));
+    expect(await within(dialog).findByText('Changed one existing monitor.')).toBeTruthy();
+    expect(called(backend, 'monitors_apply_template')[0]!.args).toEqual({
+      id: 'basic',
+      param: null,
+      update: [1],
+    });
+  });
+
+  it('remembers the maximum switch', async () => {
+    render(<Root source={source()} backend={backendWith()} />);
+    await openMonitors();
+    const max = await screen.findByRole('switch', { name: 'Maximum' });
+    expect((max as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(max);
+    await waitFor(() => expect((max as HTMLInputElement).checked).toBe(true));
+    expect(JSON.parse(localStorage.getItem('mynetdiag.monitors')!).state).toEqual({
+      showMax: true,
+    });
   });
 
   it('says when the data is synthetic and offers no pause', async () => {

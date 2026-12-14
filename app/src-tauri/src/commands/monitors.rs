@@ -11,7 +11,8 @@ use tauri::{Manager, State};
 use super::{CommandError, CommandResult};
 use crate::monitors::templates::{self, Template};
 use crate::monitors::{
-    GapView, MonitorInput, MonitorView, Monitors, MonitorsStatus, SOAK_FLAG, seed,
+    GapView, MonitorInput, MonitorView, Monitors, MonitorsStatus, SOAK_FLAG, TemplatePlanItem,
+    TemplateResult, seed,
 };
 use crate::state::AppState;
 
@@ -152,13 +153,29 @@ pub fn monitors_templates() -> Vec<Template> {
     templates::templates()
 }
 
-/// Creates the monitors of a template that are not there yet, all or none (the budget is
-/// checked for the whole set). `param` is the host name the "remote work" template asks for.
+/// What a template would add, and which of its monitors are there already
+/// (`param` as for `monitors_apply_template`).
+#[tauri::command]
+pub async fn monitors_template_plan(
+    service: Service<'_>,
+    id: String,
+    param: Option<String>,
+) -> CommandResult<Vec<TemplatePlanItem>> {
+    blocking(&service, move |m| m.template_plan(&id, param.as_deref())).await
+}
+
+/// Creates the monitors of a template that are not there yet, and gives the existing monitors
+/// in `update` the template's interval, all or none (the budget is checked for the whole
+/// result). `param` is the host name the "remote work" template asks for.
 #[tauri::command]
 pub async fn monitors_apply_template(
     service: Service<'_>,
     id: String,
     param: Option<String>,
-) -> CommandResult<Vec<MonitorView>> {
-    blocking(&service, move |m| m.apply_template(&id, param.as_deref())).await
+    update: Option<Vec<MonitorId>>,
+) -> CommandResult<TemplateResult> {
+    blocking(&service, move |m| {
+        m.apply_template(&id, param.as_deref(), &update.unwrap_or_default())
+    })
+    .await
 }

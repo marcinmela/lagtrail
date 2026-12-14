@@ -11,7 +11,7 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
     and a sparkline of the last hour, the packet budget in use and the database size;
   - the SmokePing chart of the selected monitor, compared with the enabled monitors of its type:
     its p10–p90 band and median from aggregates (the compared monitors as median lines), the
-    bucket maximum (off by default), stalled
+    bucket maximum (off by default, the switch remembered between runs), stalled
     ticks marked, gaps (sleep, network change, …) as a grey band, never as loss;
   - the timeouts-and-errors chart below it on the same time axis, zoomed and hovered together
     (`echarts.connect`);
@@ -20,12 +20,14 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   - the monitor editor (every S15 type with its fields, interval, on/off, run now, delete), with a
     refusal shown at the field it concerns;
   - the four templates of DESIGN §10.1 (Basic, Gaming / video, Remote work, ISP complaint), applied
-    all or nothing against the 20 packets/s budget; what S15 cannot measure yet is named.
+    all or nothing against the 20 packets/s budget; what S15 cannot measure yet is named. Where you
+    already have a monitor with another interval or turned off, the dialog keeps it unless you tick
+    it to take the template's settings.
 - Monitor names: an empty name means "automatic", and the tab names the monitor after what it
   measures, in the user's language. S15's service and S14's "turn into a monitor" no longer store
   the kind as the name; rows saved that way read as automatic.
-- New commands `monitors_templates` and `monitors_apply_template`; `monitors_status` says whether
-  the data is synthetic.
+- New commands `monitors_templates`, `monitors_template_plan` and `monitors_apply_template`;
+  `monitors_status` says whether the data is synthetic.
 - `--monitors-seed-week` (with `MYNETDIAG_DATA_DIR`): fills an empty database with a generated week
   of ten monitors (documentation addresses, a sleep, a network change, a DNS incident), aggregates
   it, prints query times and exits. A seeded database never runs its monitors.

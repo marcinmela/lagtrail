@@ -8,6 +8,8 @@ import type {
   MonitorsStatus,
   Template,
   TemplateId,
+  TemplatePlanItem,
+  TemplateResult,
 } from './types';
 
 /** Query keys of the tab. */
@@ -16,6 +18,8 @@ export const monitorKeys = {
   list: ['monitors', 'list'] as const,
   status: ['monitors', 'status'] as const,
   templates: ['monitors', 'templates'] as const,
+  templatePlan: (id: TemplateId, param: string | null) =>
+    ['monitors', 'template-plan', id, param] as const,
   series: (id: number, from: number, to: number, resolution: Resolution) =>
     ['monitors', 'series', id, from, to, resolution] as const,
   gaps: (from: number, to: number) => ['monitors', 'gaps', from, to] as const,
@@ -48,6 +52,18 @@ export function useTemplates() {
     queryKey: monitorKeys.templates,
     queryFn: () => backend.invoke<Template[]>('monitors_templates'),
     staleTime: Infinity,
+  });
+}
+
+/** What a template would add and which of its monitors you have already. Not read until the
+ *  template's parameter looks complete (`ready`). */
+export function useTemplatePlan(id: TemplateId, param: string | null, ready: boolean) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: monitorKeys.templatePlan(id, param),
+    queryFn: () => backend.invoke<TemplatePlanItem[]>('monitors_template_plan', { id, param }),
+    enabled: ready,
+    retry: false,
   });
 }
 
@@ -168,8 +184,15 @@ export function useApplyTemplate() {
   const backend = useBackend();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, param }: { id: TemplateId; param: string | null }) =>
-      backend.invoke<MonitorView[]>('monitors_apply_template', { id, param }),
+    mutationFn: ({
+      id,
+      param,
+      update,
+    }: {
+      id: TemplateId;
+      param: string | null;
+      update: number[];
+    }) => backend.invoke<TemplateResult>('monitors_apply_template', { id, param, update }),
     onSuccess: invalidate,
   });
 }

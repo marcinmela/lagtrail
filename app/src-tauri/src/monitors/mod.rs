@@ -220,6 +220,57 @@ fn display_name(row: &MonitorRow) -> String {
     }
 }
 
+/// One monitor of a template (`monitors_template_plan`), with its parameter filled in.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplatePlanItem {
+    pub config: serde_json::Value,
+    pub interval_ms: u64,
+    /// The monitor already there with the same configuration (its interval and on/off state
+    /// aside). The template does not add another one.
+    pub existing: Option<MonitorView>,
+}
+
+/// What `monitors_apply_template` did.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateResult {
+    pub created: Vec<MonitorView>,
+    /// Existing monitors given the template's interval and turned on, as asked.
+    pub updated: Vec<MonitorView>,
+}
+
+/// A template's monitors, checked against their type's limits, each with the index in
+/// `existing` of the monitor that has the same configuration.
+fn plan_template(
+    id: &str,
+    param: Option<&str>,
+    existing: &[MonitorRow],
+) -> Result<Vec<(MonitorConfig, Duration, Option<usize>)>, CommandError> {
+    let wanted = templates::instantiate(id, param).map_err(|e| match e {
+        templates::TemplateError::Unknown => CommandError::new("monitor-not-found"),
+        templates::TemplateError::Param => CommandError::with_detail("monitor-invalid", "target"),
+    })?;
+    let parsed: Vec<Option<Monitor>> = existing.iter().map(parse).collect();
+    wanted
+        .into_iter()
+        .map(|t| {
+            let input = MonitorInput {
+                name: String::new(),
+                interval_ms: Some(t.interval_ms),
+                config: t.config,
+                // The budget is checked for the whole result when applying.
+                enabled: false,
+            };
+            let (config, interval, _) = validate(&input, &[])?;
+            let matched = parsed
+                .iter()
+                .position(|m| m.as_ref().is_some_and(|m| m.config == config));
+            Ok((config, interval, matched))
+        })
+        .collect()
+}
+
 /// The monitors service, shared by the commands.
 pub struct Monitors {
     db: Arc<Db>,
@@ -449,40 +500,64 @@ impl Monitors {
 
     /// Creates the monitors of a template that do not exist yet (same configuration), all or
     /// none: the whole set is validated and checked against the budget first.
+    /// The template's monitors, each with the monitor already there that measures the same
+    /// thing, if any (`monitors_template_plan`). The dialog asks about those that differ.
+    pub fn template_plan(
+        &self,
+        id: &str,
+        param: Option<&str>,
+    ) -> Result<Vec<TemplatePlanItem>, CommandError> {
+        let existing = self.db.lock().monitors().map_err(storage)?;
+        Ok(plan_template(id, param, &existing)?
+            .into_iter()
+            .map(|(config, interval, matched)| TemplatePlanItem {
+                config: serde_json::to_value(&config).unwrap_or(serde_json::Value::Null),
+                interval_ms: interval.as_millis() as u64,
+                existing: matched.map(|i| Monitors::view(&existing[i], None)),
+            })
+            .collect())
+    }
+
+    /// Creates the template's monitors that are not there yet, and gives the existing monitors
+    /// listed in `update` the template's interval and turns them on. All or nothing: the whole
+    /// result is checked against the budget before anything is stored.
     pub fn apply_template(
         &self,
         id: &str,
         param: Option<&str>,
-    ) -> Result<Vec<MonitorView>, CommandError> {
-        let wanted = templates::instantiate(id, param).map_err(|e| match e {
-            templates::TemplateError::Unknown => CommandError::new("monitor-not-found"),
-            templates::TemplateError::Param => {
-                CommandError::with_detail("monitor-invalid", "target")
-            }
-        })?;
+        update: &[MonitorId],
+    ) -> Result<TemplateResult, CommandError> {
         let store = self.db.lock();
         let mut existing = store.monitors().map_err(storage)?;
+        let plan = plan_template(id, param, &existing)?;
+        let mut updates = Vec::new();
+        for &wanted in update {
+            let (index, interval) = plan
+                .iter()
+                .find_map(|(_, interval, matched)| {
+                    matched
+                        .filter(|&i| existing[i].id == wanted)
+                        .map(|i| (i, *interval))
+                })
+                .ok_or_else(|| CommandError::new("monitor-not-found"))?;
+            let row = &mut existing[index];
+            row.interval_ms = interval.as_millis() as i64;
+            row.enabled = true;
+            updates.push(index);
+        }
         let mut configs: Vec<MonitorConfig> = existing
             .iter()
             .filter_map(parse)
             .map(|m| m.config)
             .collect();
         let mut planned = Vec::new();
-        for t in wanted {
-            let input = MonitorInput {
-                name: String::new(),
-                interval_ms: Some(t.interval_ms),
-                config: t.config,
-                enabled: true,
-            };
-            let (config, interval, name) = validate(&input, &existing)?;
-            if configs.contains(&config) {
+        for (config, interval, matched) in plan {
+            if matched.is_some() || configs.contains(&config) {
                 continue;
             }
-            // The next one is checked together with this one.
             existing.push(MonitorRow {
                 id: -1,
-                name: name.clone(),
+                name: String::new(),
                 kind: config.kind().to_owned(),
                 config: config.to_json(),
                 interval_ms: interval.as_millis() as i64,
@@ -491,15 +566,42 @@ impl Monitors {
                 updated: 0,
             });
             configs.push(config.clone());
-            planned.push((config, interval, name));
+            planned.push((config, interval));
+        }
+        if !planned.is_empty() || !updates.is_empty() {
+            let enabled: Vec<Monitor> = existing
+                .iter()
+                .filter(|m| m.enabled)
+                .filter_map(parse)
+                .collect();
+            check_budget(enabled.iter().map(|m| (&m.config, m.interval))).map_err(invalid)?;
         }
         let now = now_ms();
+        let mut updated = Vec::new();
+        for index in updates {
+            let row = &existing[index];
+            let row = store
+                .update_monitor(
+                    row.id,
+                    &NewMonitor {
+                        name: &row.name,
+                        kind: &row.kind,
+                        config: &row.config,
+                        interval_ms: row.interval_ms,
+                        enabled: true,
+                    },
+                    now,
+                )
+                .map_err(storage)?
+                .ok_or_else(|| CommandError::new("monitor-not-found"))?;
+            updated.push(row);
+        }
         let mut created = Vec::new();
-        for (config, interval, name) in planned {
+        for (config, interval) in planned {
             let row = store
                 .create_monitor(
                     &NewMonitor {
-                        name: &name,
+                        name: "",
                         kind: config.kind(),
                         config: &config.to_json(),
                         interval_ms: interval.as_millis() as i64,
@@ -511,10 +613,14 @@ impl Monitors {
             created.push(row);
         }
         drop(store);
-        for row in &created {
+        for row in updated.iter().chain(&created) {
             self.tell(row);
         }
-        Ok(created.iter().map(|r| Monitors::view(r, None)).collect())
+        let views = |rows: &[MonitorRow]| rows.iter().map(|r| Monitors::view(r, None)).collect();
+        Ok(TemplateResult {
+            created: views(&created),
+            updated: views(&updated),
+        })
     }
 
     pub fn gaps(&self, from: i64, to: i64) -> Result<Vec<GapView>, CommandError> {

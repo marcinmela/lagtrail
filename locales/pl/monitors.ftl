@@ -170,12 +170,29 @@ monitors-template-host = Nazwa hosta firmy
 monitors-template-host-hint = Na przykład serwer VPN lub intranetu.
 monitors-template-missing-bufferbloat = Bufferbloat nie jest jeszcze mierzony; pojawi się w kolejnej wersji.
 monitors-template-missing-weekly-report = Raport tygodniowy pojawi się w kolejnej wersji; monitory już teraz zbierają do niego dane.
-monitors-template-existing = Monitor, który już masz dla tego samego celu i z tymi samymi ustawieniami, nie jest dodawany drugi raz, bez względu na interwał i nawet gdy jest wyłączony. Wszystkie nowe monitory startują od razu.
+monitors-template-existing = Monitor, który już masz dla tego samego celu i z tymi samymi ustawieniami, nie jest dodawany drugi raz. Jeśli Twój działa z innym interwałem albo jest wyłączony, zostaje bez zmian, chyba że zaznaczysz go poniżej. Wszystkie nowe monitory startują od razu.
+monitors-template-have = już jest
+monitors-template-yours =
+    { $enabled ->
+        [on] Masz go co { $interval }.
+       *[off] Masz go co { $interval }, wyłączony.
+    }
+monitors-template-adopt =
+    { $enabled ->
+        [on] Zmień na co { $interval }
+       *[off] Zmień na co { $interval } i włącz
+    }
 monitors-template-apply = Dodaj te monitory
 monitors-template-added =
     { $count ->
         [one] Dodano jeden monitor.
         [few] Dodano { $count } monitory.
        *[many] Dodano { $count } monitorów.
+    }
+monitors-template-updated =
+    { $count ->
+        [one] Zmieniono jeden istniejący monitor.
+        [few] Zmieniono { $count } istniejące monitory.
+       *[many] Zmieniono { $count } istniejących monitorów.
     }
 monitors-template-nothing = Masz już wszystkie te monitory.

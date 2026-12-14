@@ -1,6 +1,6 @@
 # ADR 020: Monitors tab
 
-- **Status:** accepted (S16, 2026-12-13)
+- **Status:** accepted (S16, 2026-12-13; the open choices settled with the maintainer on 2026-12-14)
 - **Relates to:** DESIGN §10.1 (monitor types and templates), §11.1, §12.1 (percentile band);
   mockup 03; ADR 006 (charts and timer limits), ADR 015 (bridge, one tab = one folder), ADR 018
   (Tools tab, "turn into a monitor"), ADR 019 (scheduler, monitors and storage); PLAN.md S16
@@ -120,7 +120,10 @@ While zoomed, the range stops following "now"; "Zoomed · show all" resets it.
 - **Bucket maximum.** The selected monitor's maximum is a switch, off by default, and it adds the
   series only when it is on. A series hidden through the legend was not free. In WKWebView, on the
   week below, it made each pan step 26 ms instead of 4.7 ms (see Verification). The maximum also
-  widens the axis to every spike, while the band is the view.
+  widens the axis to every spike, while the band is the view. The switch is remembered between
+  runs (`localStorage`, key `mynetdiag.monitors`), so someone hunting short spikes turns it on
+  once. _Rejected:_ on by default. It flattens the band, and on the CI runners it made the first
+  render of a week 89–110 ms, over ADR 006's ~100 ms.
 
 ### 5. Names: empty means automatic
 
@@ -151,13 +154,26 @@ DESIGN §10.1's four templates are lists of S15 configurations with intervals
 
 - **Not measurable yet:** bufferbloat (S22) and the weekly report (S19). The template lists them
   as `missing`, and the dialog names them.
-- **`monitors_apply_template(id, param)`:**
+- **`monitors_template_plan(id, param)`** lists the template's monitors with the host filled in,
+  each with the monitor you already have for the same configuration (same target and settings;
+  its interval and on/off state aside).
+- **The dialog asks about monitors that differ.** Where yours runs at another interval or is off,
+  the row shows your settings and a checkbox "change it to every … (and turn it on)", unticked by
+  default. Nothing you have changes unless you tick it. A monitor with the template's settings
+  already is marked "already there".
+- **`monitors_apply_template(id, param, update)`:**
   - fills in the host;
-  - leaves out monitors whose configuration already exists (same target and settings, whatever the
-    interval, also when that monitor is off). Applying "ISP complaint" after "Basic" therefore
-    keeps the existing 5 s pings instead of adding denser duplicates; the dialog says so;
-  - checks the whole remaining set against the 20 packets/s budget before it stores any of them.
-    A template is never half-applied.
+  - leaves out monitors whose configuration already exists. Applying "ISP complaint" after
+    "Basic" keeps the existing 5 s pings unless they are ticked;
+  - gives the monitors listed in `update` the template's interval and turns them on, keeping their
+    names. An id the template does not match is refused;
+  - checks the whole result, new and changed monitors, against the 20 packets/s budget before it
+    stores anything. A template is never half-applied.
+- _Rejected:_
+  - skipping existing monitors without asking (the first version). The template's denser
+    sampling, the point of "ISP complaint", was then silently missing;
+  - always changing them. A template would quietly rewrite settings you chose, and the denser
+    interval could push the whole template over the budget.
 - **Tests:** every configuration validates, every template fits the budget alone, and all four
   together still fit.
 - _Rejected:_ templates in TypeScript. Created one by one, they could stop halfway at the budget,
@@ -211,7 +227,8 @@ Safety:
 ## Verification
 
 - **Rust:**
-  - templates (validity, budget, the host parameter, all-or-nothing, existing monitors skipped);
+  - templates (validity, budget, the host parameter, all-or-nothing, existing monitors skipped
+    unless asked, then changed with their name kept, and the change checked against the budget);
   - automatic names (new and older rows);
   - the synthetic flag;
   - the seed: a day has samples and aggregates, nothing inside gaps, the DNS incident's timeouts,
@@ -226,8 +243,9 @@ Safety:
   - the editor's form (only the kind's fields, `enabled` always sent, refusals at their field);
   - the chart options (no animation, typed arrays, no `lttb`, gaps, same zoom ids, the maximum
     only on request);
-  - the page on a fake backend (list, selection, save, create over budget, both templates, pause,
-    synthetic banner, Polish).
+  - the page on a fake backend (list, selection, save, create over budget, both templates, an
+    existing monitor kept unless ticked, the remembered maximum switch, pause, synthetic banner,
+    Polish).
 
 **The synthetic week** (debug build, M4 Pro): 494 985 samples, 21 MiB, seeded in 3.4 s. Times of
 `Monitors::series` (query and binary encoding), over the eight monitors with a value:

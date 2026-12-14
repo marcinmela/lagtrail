@@ -299,7 +299,7 @@ fn a_template_creates_what_is_missing_all_or_nothing() {
     m.create(&input(json!({"kind": "icmp", "target": "gateway"})))
         .unwrap();
     let _ = rx.try_recv();
-    let created = m.apply_template("basic", None).unwrap();
+    let created = m.apply_template("basic", None, &[]).unwrap().created;
     // The gateway monitor is there already (same configuration).
     assert_eq!(created.len(), 3);
     assert!(created.iter().all(|v| v.enabled && v.name.is_empty()));
@@ -308,17 +308,18 @@ fn a_template_creates_what_is_missing_all_or_nothing() {
         told += 1;
     }
     assert_eq!(told, 3);
-    assert!(m.apply_template("basic", None).unwrap().is_empty());
+    let again = m.apply_template("basic", None, &[]).unwrap();
+    assert!(again.created.is_empty() && again.updated.is_empty());
 
     assert_eq!(
-        m.apply_template("remoteWork", Some(""))
+        m.apply_template("remoteWork", Some(""), &[])
             .unwrap_err()
             .detail
             .as_deref(),
         Some("target")
     );
     assert_eq!(
-        m.apply_template("nope", None).unwrap_err().code,
+        m.apply_template("nope", None, &[]).unwrap_err().code,
         "monitor-not-found"
     );
 
@@ -334,10 +335,98 @@ fn a_template_creates_what_is_missing_all_or_nothing() {
     // (same target, another interval) are not added again.
     let before = m.list().unwrap().len();
     assert_eq!(
-        m.apply_template("ispComplaint", None).unwrap_err().code,
+        m.apply_template("ispComplaint", None, &[])
+            .unwrap_err()
+            .code,
         "monitor-over-budget"
     );
     assert_eq!(m.list().unwrap().len(), before);
+}
+
+#[test]
+fn a_template_updates_only_the_existing_monitors_it_is_told_to() {
+    let (m, mut rx) = service();
+    let mut slow = input(json!({"kind": "icmp", "target": "gateway"}));
+    slow.interval_ms = Some(30_000);
+    slow.enabled = false;
+    slow.name = "Router".into();
+    let gateway = m.create(&slow).unwrap();
+    let _ = rx.try_recv();
+
+    let plan = m.template_plan("basic", None).unwrap();
+    assert_eq!(plan.len(), 4);
+    let matched: Vec<_> = plan.iter().filter_map(|p| p.existing.as_ref()).collect();
+    assert_eq!(matched.len(), 1);
+    assert_eq!(matched[0].id, gateway.id);
+    let wanted = plan
+        .iter()
+        .find(|p| p.existing.is_some())
+        .unwrap()
+        .interval_ms;
+    assert_ne!(wanted, 30_000);
+
+    // Not asked to: the existing monitor keeps its settings.
+    let result = m.apply_template("basic", None, &[]).unwrap();
+    assert_eq!((result.created.len(), result.updated.len()), (3, 0));
+    let kept = m
+        .list()
+        .unwrap()
+        .into_iter()
+        .find(|v| v.id == gateway.id)
+        .unwrap();
+    assert_eq!((kept.interval_ms, kept.enabled), (30_000, false));
+
+    // Asked to: the template's interval, turned on, the name kept.
+    while rx.try_recv().is_ok() {}
+    let result = m.apply_template("basic", None, &[gateway.id]).unwrap();
+    assert!(result.created.is_empty());
+    assert_eq!(result.updated.len(), 1);
+    let v = &result.updated[0];
+    assert_eq!(
+        (v.interval_ms, v.enabled, v.name.as_str()),
+        (wanted as i64, true, "Router")
+    );
+    assert!(matches!(rx.try_recv(), Ok(Control::Upsert(_))));
+
+    // A monitor the template does not contain cannot be updated through it.
+    let other = m
+        .create(&input(json!({"kind": "icmp", "target": "192.0.2.7"})))
+        .unwrap();
+    assert_eq!(
+        m.apply_template("basic", None, &[other.id])
+            .unwrap_err()
+            .code,
+        "monitor-not-found"
+    );
+}
+
+#[test]
+fn updating_through_a_template_is_checked_against_the_budget() {
+    let (m, _rx) = service();
+    let mut slow = input(json!({"kind": "icmp", "target": "gateway"}));
+    slow.interval_ms = Some(60_000);
+    let gateway = m.create(&slow).unwrap();
+    m.apply_template("basic", None, &[]).unwrap();
+    let mut busy = input(json!({"kind": "icmp", "target": "192.0.2.1", "count": 10}));
+    busy.interval_ms = Some(4_000); // 2.5 packets/s each
+    let mut enough = 0;
+    while m.create(&busy).is_ok() {
+        enough += 1;
+    }
+    assert!(enough > 0);
+    // Then fill what is left with 1-minute pings (1/60 packet/s each).
+    let mut tiny = input(json!({"kind": "icmp", "target": "192.0.2.2"}));
+    tiny.interval_ms = Some(60_000);
+    while m.create(&tiny).is_ok() {}
+    let before = m.list().unwrap();
+    // Bringing the 1-minute gateway ping to the template's interval no longer fits.
+    assert_eq!(
+        m.apply_template("basic", None, &[gateway.id])
+            .unwrap_err()
+            .code,
+        "monitor-over-budget"
+    );
+    assert_eq!(m.list().unwrap(), before);
 }
 
 #[test]
