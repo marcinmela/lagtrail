@@ -1,7 +1,7 @@
 # ADR 019: Scheduler, monitors and storage
 
-- **Status:** accepted (S15, 2026-12-13). The real 24-hour run with a sleep of the Mac is pending;
-  see [Pending: the 24-hour soak run](#pending-the-24-hour-soak-run).
+- **Status:** accepted (S15, 2026-12-13). The real 24-hour run with sleeps of the Mac passed on
+  2026-12-14; see [The 24-hour soak run](#the-24-hour-soak-run).
 - **Relates to:** DESIGN §5.3, §5.5, §10.1, §10.2, §15; ADR 006 (charts and timer rules), ADR 009
   (probe engine), ADR 010 (network changes, App Nap), ADR 011 (flow test, MTR), ADR 013 (public
   address, network identity), ADR 015 (engine thread, store, single instance); PLAN.md S15
@@ -279,12 +279,69 @@ on its interval, one network recognized. `check.py` (counts only): `PASS`. A sec
 started on the same data folder printed "already running" and exited. Not verified live: a sleep,
 a network change, a metered connection, App Nap over hours.
 
-## Pending: the 24-hour soak run
+## The 24-hour soak run
 
 The simulated day cannot show App Nap, real sleep and wake, or real network behaviour. This run
-needs the user's Mac for a day; the PR does not wait for it.
+needs the user's Mac for a day; the S15 PR did not wait for it.
 
-**Build once** (repository root, macOS; until the PR is merged, on its branch):
+### Result (2026-12-13 22:15 to 2026-12-14 22:43)
+
+macOS 27 on a laptop on AC power, a debug bundle built from the S15 merge, started as below and
+left in the tray with the window closed. Another MyNetDiag build ran on its own data folder for
+part of the day. The Mac slept on its own overnight and in the evening, and was in use in between.
+
+```text
+covered: 24.5 h since the soak started, 1.99 h of it in gaps
+database: 3.38 MiB (files: 3.37 MiB + WAL 3.99 MiB), 3.31 MiB per 24 h
+rows: monitor 10, sample 69052, agg_1m 9668, agg_5m 2104, agg_1h 238, gap 20, network 2
+projection with retention: ~46 MiB of raw samples after 14 days, plus aggregates
+
+monitor            interval  runs  expected  ok  timeout  error  skipped  stalled  min-gap  missing
+icmp                     5s 16215     16211 16214        0      1        0        0     4.9s        0
+icmp                     5s 16213     16211 16213        0      0        0        0     5.0s        0
+icmp                     5s 16211     16211 16211        0      0        0        0     5.0s        0
+tcp                     10s  8110      8105 8110        0      0        0        0     9.9s        0
+dns                     10s  8106      8105 8106        0      0        0        0     9.9s        0
+http                    60s  1351      1350 1351        0      0        0        0    60.0s        0
+mtr                     30s  2704      2701 2704        0      0        0        0    30.0s        0
+flowTest               900s    91        90  91        0      0        0        0   900.0s        0
+publicIp              3600s    28        22  28        0      0        0        0     7.5s        0
+ntp                   3600s    23        22  23        0      0        0        0  3600.0s        0
+
+gaps by reason:
+  network-change     5 gaps,      0.4 min
+  sleep             15 gaps,    118.8 min
+samples inside gaps: 0; minute buckets inside gaps: 0; timeouts/errors in the minute after a sleep: 1
+
+PASS
+```
+
+What it shows:
+
+- **Size.** 3.31 MiB per 24 hours, against the limit of 10 MiB (the simulated day: 3.95 MiB). The
+  WAL file stays near 4 MiB, SQLite's checkpoint size, and does not grow with the database.
+- **Sleep is a gap, not loss.** On AC power macOS sleeps in pieces of about 15 minutes (the
+  longest was 16.7 minutes) and wakes briefly in between, so the night gave many short sleeps
+  instead of one long one: 15 `sleep` gaps, 119 minutes in all, each detected, with no sample and
+  no minute bucket inside any of them. That covers the "half an hour or more" asked for below.
+- **Network changes.** 5, each a gap of a few seconds. Around some wakes the Mac moved briefly to
+  a second network (another interface and gateway) and back: the 6 samples taken there carry its
+  own network id, and the first network was recognized again afterwards, so the table holds 2.
+- **Timers.** Every monitor ran on its interval with nothing missing, skipped or stalled, over a
+  day with the window closed (App Nap held off as decision 8 intends). The single error is an ICMP
+  run at the moment the network came back after a wake, one second before the change was
+  detected: a real failure, not one carried across the sleep.
+- **Expected differences from `expected`.** The grid runs on the monotonic clock, which stops
+  during sleep on macOS, so after a sleep the hourly monitors run later by the time asleep rather
+  than on the wall-clock hour. Public-IP runs also follow each wake and network change at once
+  (decision 4), hence 28 runs for 22 hours awake; its 7.5 s `min-gap` is a wake followed by a
+  network change.
+
+Not verified live: a metered connection (a phone hotspot or Low Data Mode).
+
+### Procedure
+
+**Build once** (repository root, macOS):
 
 ```bash
 npm ci
