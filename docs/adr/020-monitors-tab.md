@@ -122,8 +122,8 @@ While zoomed, the range stops following "now"; "Zoomed · show all" resets it.
   week below, it made each pan step 26 ms instead of 4.7 ms (see Verification). The maximum also
   widens the axis to every spike, while the band is the view. The switch is remembered between
   runs (`localStorage`, key `mynetdiag.monitors`), so someone hunting short spikes turns it on
-  once. _Rejected:_ on by default. It flattens the band, and on the CI runners it made the first
-  render of a week 89–110 ms, over ADR 006's ~100 ms.
+  once. _Rejected:_ on by default. It flattens the band, and on the CI runners it makes rendering a
+  week 2.5–3.6× slower (30–77 ms, see Verification).
 
 ### 5. Names: empty means automatic
 
@@ -290,8 +290,22 @@ budget: run 49175371744, work in ms:
 
 Hence decision 4's "band for the selected monitor only". It halves the area series and brings the
 week below the single band's cost on the M4 Pro (3.4 ms against 3.9 ms; 4.7 ms with three bands).
-The Spikes runs of the PR's last commit hold the CI numbers after the change (job summaries and
-the `spike-results-*` artifacts).
+After the change, on the same runners (Spikes run 49412612150, commit 11c1346), work in ms:
+
+| Engine (CI) | Baseline pan mean / p95 | `monitors-week` pan mean / p95 | `monitors-week` render | `monitors-week-max` pan p95 / render |
+| ----------- | ----------------------: | -----------------------------: | ---------------------: | -----------------------------------: |
+| WebView2    |               5.0 / 5.7 |                      5.2 / 6.1 |                     12 |                             7.9 / 30 |
+| WebKitGTK   |                9.4 / 10 |                        12 / 14 |                     22 |                              25 / 77 |
+| WKWebView   |               4.8 / 6.0 |                      4.4 / 5.0 |                    8.5 |                             8.0 / 31 |
+
+- **The default week now fits the 16 ms frame on every engine**, with the slowest p95 at 14 ms
+  on WebKitGTK.
+- **Compare each row with its own baseline.** Shared runners differ from run to run: the macOS
+  runner's baseline went from 11 to 4.8 ms. Against its baseline, the week's pan went from 1.5–1.7×
+  to 0.9–1.3×.
+- **With the maximum on**, panning on WebKitGTK reaches 25 ms at p95, and a render (median)
+  takes 30–77 ms against 8.5–22 ms without it. This is a further reason to keep the maximum off by
+  default.
 
 Every pan step on the M4 Pro stays well within the 16 ms frame. An earlier version kept the maximum
 as a series hidden through the legend; then `monitors-week` took 26 ms per pan step (p95 35 ms).
