@@ -185,6 +185,8 @@ describe('chart options', () => {
     expect(withMax.series.map((x) => x.id)).toContain('4:max');
     expect(withMax.series.map((x) => x.id)).not.toContain('5:max');
     expect(option.xAxis).toMatchObject({ type: 'time', min: 0, max: 180_000 });
+    // One legend line, so it never covers the time axis's labels.
+    expect(option.legend).toMatchObject({ type: 'scroll' });
   });
 
   it('zooms both charts with the same components; bars only where probes failed', () => {

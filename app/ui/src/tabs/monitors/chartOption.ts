@@ -116,9 +116,12 @@ const LINE = {
   emphasis: { disabled: true },
 };
 
-/** The legend's series: medians and the gap band (the band series share their monitor's name). */
+/** The legend's series: medians and the gap band (the band series share their monitor's name).
+ *  One line that scrolls: wrapped onto a second line, four monitors with the maximum covered the
+ *  time axis's labels. */
 function legend(series: readonly ChartSeries[], extra: string[]) {
   return {
+    type: 'scroll',
     bottom: 0,
     left: 'center',
     itemWidth: 14,

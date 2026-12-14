@@ -306,8 +306,20 @@ minutes):
 - a wheel zoom shows the zoom button and the synchronized tooltip with the band;
 - the editor shows the selected monitor.
 
-Not checked live: the 7-day range and the seeded DNS incident in the tab itself (the week's
-rendering and zoom were measured in the benchmark above on generated data with the same options).
+A second live look (2026-12-14, the same way, after the choices above):
+
+- the 7-day range in 5-minute buckets shows the sleep as a grey band and the seeded DNS incident at
+  the end: the router's DNS median jumps to about 43 ms, and timeouts reach about 55 % of a bucket;
+- with the maximum on, the axis grows to about 400 ms and the band flattens, which is why it is
+  off by default;
+- "ISP complaint" over the seeded monitors: the gateway ping (5 s against the template's 1 s) is
+  offered with its checkbox unticked, the others are new or "already there"; ticked and applied,
+  the dialog reports five monitors added and one changed, and the list shows the gateway at 1 s;
+- after quitting and starting the app again, the maximum switch is still on.
+
+That look also found the legend wrapping onto a second line over the time axis's labels with four
+monitors and the maximum. The legend is now one line that scrolls; this is checked by a unit test,
+not live.
 
 A 1200 px window (the default size) cut the list's state column at first. The columns are now 6/6
 below the `xl` breakpoint, with a narrower sparkline and name column; a narrower window (the minimum
