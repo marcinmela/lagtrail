@@ -4,6 +4,15 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S15: 24-hour soak run (2026-12-14)
+
+- The ten soak monitors ran for 24.5 hours on a Mac (ADR 019, "The 24-hour soak run"):
+  `check.py` gives `PASS`. 3.31 MiB per 24 hours against the 10 MiB limit. 69,052 samples, one
+  error and no stalled, skipped or missing runs.
+- 15 sleeps (119 minutes) and 5 network changes, each a gap with no samples or buckets inside.
+  The Mac moved briefly to a second network and back, and was recognized again.
+- Not verified live: a metered connection.
+
 ### S18: experiments and comparison matrix (2026-12-13)
 
 - Guided experiments (DESIGN §9.2, ADR 021, milestone M4 starts): an experiment is a named series
