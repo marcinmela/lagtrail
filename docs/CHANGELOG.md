@@ -4,6 +4,16 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### Test coverage report (2026-12-15)
+
+- New CI job `Coverage (macos-latest, report only)` (ADR 024): `npm run test:coverage` (Vitest with
+  `@vitest/coverage-v8`) and `cargo llvm-cov --workspace`, totals and per-file tables in the job
+  summary, LCOV and HTML in the `coverage` artifact. No threshold, not a required check, no hosted
+  service.
+- Baseline on `main` (8137c76, macOS): Rust 84.5 % of lines, UI 82.3 % of lines (every file in
+  `app/ui/src` except the S04 benchmark page).
+- README: how to measure coverage locally.
+
 ### S16: Monitors tab (2026-12-13)
 
 - The Monitors tab follows mockup 03 (ADR 020):
