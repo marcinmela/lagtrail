@@ -82,7 +82,7 @@ function BlockView({ block, label }: { block: Block; label: string }) {
         >
           <Text fw={600} size="sm">
             {block.title}{' '}
-            <Badge variant="light" color="gray" size="sm">
+            <Badge variant="light" color="gray" size="sm" tt="none">
               {block.level}
             </Badge>
           </Text>
