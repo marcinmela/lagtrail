@@ -2,7 +2,7 @@
 // picture, Rust takes the web view's snapshot of the tab's area (`export_capture`), and the page
 // is put back:
 //
-// - a stamp at the top with the date, the network's name and "MyNetDiag";
+// - a stamp in the corner with the date, the tab, the network's name and "MyNetDiag";
 // - with "hide addresses", every IP and MAC address in the page's text and inputs is replaced
 //   (charts redraw with masked names through `useCaptureStore`).
 import { maskIdentifiers } from './mask';
@@ -46,28 +46,39 @@ export function maskPage(root: HTMLElement): Restore {
   };
 }
 
-/** Puts the stamp at the top of `root`. */
-export function addStamp(root: HTMLElement, stamp: Stamp): Restore {
+/** Puts the stamp in the bottom right corner of `rect` (the visible part of the tab), above the
+ *  content, so it is in the picture wherever the tab is scrolled. */
+export function addStamp(rect: CaptureRect, stamp: Stamp): Restore {
   const banner = document.createElement('div');
   banner.setAttribute('data-capture-stamp', '');
   banner.style.cssText =
-    'display:flex;justify-content:space-between;gap:16px;padding:6px 10px;margin-bottom:12px;' +
-    'border-radius:6px;font-size:12px;font-weight:600;' +
-    'background:var(--mantine-color-default-hover);color:var(--mantine-color-dimmed)';
-  const title = document.createElement('span');
-  title.textContent = stamp.title;
-  banner.append(title);
-  if (stamp.network) {
-    const network = document.createElement('span');
-    network.textContent = stamp.network;
-    banner.append(network);
+    'position:fixed;z-index:10000;display:flex;flex-direction:column;align-items:flex-end;' +
+    'gap:2px;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600;' +
+    'pointer-events:none;opacity:0.92;' +
+    'background:var(--mantine-color-body);color:var(--mantine-color-dimmed);' +
+    'border:1px solid var(--mantine-color-default-border)';
+  banner.style.right = `${window.innerWidth - (rect.x + rect.width) + 12}px`;
+  banner.style.bottom = `${window.innerHeight - (rect.y + rect.height) + 12}px`;
+  for (const line of [stamp.title, stamp.network]) {
+    if (!line) continue;
+    const span = document.createElement('span');
+    span.textContent = line;
+    banner.append(span);
   }
-  root.prepend(banner);
+  document.body.append(banner);
   return () => banner.remove();
 }
 
+/** A part of the window in CSS pixels from its top left corner. */
+export interface CaptureRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** The visible part of `element`, in CSS pixels from the window's top left corner. */
-export function visibleRect(element: HTMLElement) {
+export function visibleRect(element: HTMLElement): CaptureRect {
   const r = element.getBoundingClientRect();
   const x = Math.max(0, r.left);
   const y = Math.max(0, r.top);

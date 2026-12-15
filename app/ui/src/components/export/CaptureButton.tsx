@@ -11,8 +11,7 @@ import { useCaptureStore } from './captureStore';
 import type { Saved } from './ExportMenu';
 
 interface Captured {
-  saved: Saved | null;
-  copied: boolean;
+  png: string;
   width: number;
   height: number;
 }
@@ -39,8 +38,8 @@ export function CaptureButton() {
 
   const capture = useMutation({
     mutationFn: async (target: 'file' | 'clipboard') => {
-      const main = document.querySelector<HTMLElement>('main');
-      if (!main) throw { code: 'not-supported' };
+      const root = document.querySelector<HTMLElement>('[data-capture-root]');
+      if (!root) throw { code: 'not-supported' };
       const summary = await client
         .fetchQuery({
           queryKey: ['overview', 'summary'],
@@ -51,37 +50,44 @@ export function CaptureButton() {
       const label = summary?.network?.label ?? null;
       const tab = TABS.find((x) => x.id === activeTab);
       const restore: (() => void)[] = [];
+      let shot: Captured;
       try {
         if (hide) setMasking(true);
         await nextPaint();
+        const rect = visibleRect(root);
         restore.push(
-          addStamp(main, {
+          addStamp(rect, {
             title: [
-              t('shell-capture-watermark', { date: formatTime(Date.now()) }),
               tab ? t(tab.labelId) : '',
+              t('shell-capture-watermark', { date: formatTime(Date.now()) }),
             ]
               .filter(Boolean)
               .join(' · '),
             network: label ? t('shell-capture-network', { network: label }) : null,
           }),
         );
-        if (hide) restore.push(maskPage(main));
+        if (hide) restore.push(maskPage(root));
         await nextPaint();
-        return await backend.invoke<Captured>('export_capture', {
-          rect: visibleRect(main),
-          target,
-          name: `screenshot-${activeTab}`,
-        });
+        shot = await backend.invoke<Captured>('export_capture', { rect });
       } finally {
+        // The page is put back before the save dialog opens.
         for (const undo of restore.reverse()) undo();
         setMasking(false);
       }
+      if (target === 'clipboard') {
+        await backend.invoke<null>('export_copy_image', { png: shot.png });
+        return { shot, saved: null };
+      }
+      const saved = await backend.invoke<Saved | null>('export_save_image', {
+        image: { name: `screenshot-${activeTab}`, png: shot.png },
+      });
+      return { shot, saved };
     },
-    onSuccess: (result) => {
-      if (result.copied) {
-        setMessage(t('shell-capture-copied', { width: result.width, height: result.height }));
-      } else if (result.saved) {
-        setMessage(t('shell-export-saved', { file: result.saved.fileName }));
+    onSuccess: ({ shot, saved }, target) => {
+      if (target === 'clipboard') {
+        setMessage(t('shell-capture-copied', { width: shot.width, height: shot.height }));
+      } else if (saved) {
+        setMessage(t('shell-export-saved', { file: saved.fileName }));
       }
     },
     onError: (error) => setMessage(errorText(t, error)),

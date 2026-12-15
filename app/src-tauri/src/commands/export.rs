@@ -296,62 +296,30 @@ pub struct CaptureRect {
     pub height: f64,
 }
 
-/// Where a capture goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum CaptureTarget {
-    File,
-    Clipboard,
-}
-
-/// What `export_capture` did.
+/// A screenshot (`export_capture`), as base64 PNG for `export_save_image` or
+/// `export_copy_image`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Captured {
-    /// The file, when saved (`null` when copied or the dialog was cancelled).
-    pub saved: Option<Saved>,
-    pub copied: bool,
+    pub png: String,
     pub width: u32,
     pub height: u32,
 }
 
 /// A screenshot of part of the window, as the web view draws it (DESIGN §12.3: "a screenshot of
-/// a whole tab"). The UI prepares the page first (the date, network name and watermark, and
-/// addresses hidden if asked) and restores it afterwards. macOS only for now (WKWebView's
-/// snapshot); other systems return `not-supported` until stage 7.
+/// a whole tab"). The UI prepares the page first (the stamp with the date, network and
+/// "MyNetDiag", and addresses hidden if asked), puts it back as soon as this returns, and then
+/// saves or copies the picture. macOS only for now (WKWebView's snapshot); other systems return
+/// `not-supported` until stage 7.
 #[tauri::command]
-pub async fn export_capture(
-    app: AppHandle,
-    window: WebviewWindow,
-    rect: CaptureRect,
-    target: CaptureTarget,
-    name: String,
-) -> CommandResult<Captured> {
+pub async fn export_capture(window: WebviewWindow, rect: CaptureRect) -> CommandResult<Captured> {
     let png = snapshot::take(&window, rect).await?;
     let (width, height) = png_size(&png).unwrap_or((0, 0));
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut result = Captured {
-            saved: None,
-            copied: false,
-            width,
-            height,
-        };
-        match target {
-            CaptureTarget::Clipboard => {
-                copy_png(&app, &png)?;
-                result.copied = true;
-            }
-            CaptureTarget::File => {
-                if let Some(path) = ask_path(&app, &file_name(&clean_name(&name), "png"), "png") {
-                    std::fs::write(&path, &png).map_err(failed)?;
-                    result.saved = Some(saved(&path, 1));
-                }
-            }
-        }
-        Ok(result)
+    Ok(Captured {
+        png: base64::engine::general_purpose::STANDARD.encode(&png),
+        width,
+        height,
     })
-    .await
-    .map_err(failed)?
 }
 
 /// Width and height from a PNG's header.

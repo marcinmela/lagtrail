@@ -68,6 +68,8 @@ export function calendarOption(calendar: Calendar, labels: CalendarLabels): ECha
     visualMap: {
       type: 'piecewise',
       seriesIndex: 0,
+      // The percentage; the default (the last value of a data item) is the failure count.
+      dimension: 2,
       orient: 'horizontal',
       left: 'center',
       bottom: 0,

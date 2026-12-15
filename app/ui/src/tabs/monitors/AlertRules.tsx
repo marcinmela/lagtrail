@@ -187,7 +187,7 @@ export function AlertRules({ monitor }: { monitor: MonitorView | null }) {
           <RuleForm key={rule.id} initial={editing} onDone={() => setEditing(null)} />
         ) : (
           <Group key={rule.id} justify="space-between" wrap="nowrap" gap="xs">
-            <Stack gap={0}>
+            <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
               <Text size="xs">{ruleSummary(t, rule)}</Text>
               {isActive(rule.phase) && rule.since !== null && (
                 <Text size="xs" c="red">
@@ -195,7 +195,7 @@ export function AlertRules({ monitor }: { monitor: MonitorView | null }) {
                 </Text>
               )}
             </Stack>
-            <Group gap={4} wrap="nowrap">
+            <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
               <Badge size="xs" variant="light" color={PHASE_COLORS[rule.phase]}>
                 {phaseText(t, rule.phase)}
               </Badge>

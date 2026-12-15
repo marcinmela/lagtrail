@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use tauri::State;
 
 use super::{CommandError, CommandResult};
+use crate::monitors::notify::number;
 use crate::monitors::{Monitors, now_ms};
 use crate::scan::MainFinding;
 use crate::state::AppState;
@@ -171,8 +172,8 @@ pub fn describe(l10n: &Localizer, e: &TimelineEntry) -> String {
     let mut args = FluentArgs::new();
     match e.kind.as_str() {
         "alert" => {
-            args.set("threshold", num("threshold"));
-            args.set("peak", (num("peak") * 10.0).round() / 10.0);
+            args.set("threshold", number(l10n, num("threshold")));
+            args.set("peak", number(l10n, num("peak")));
             args.set("minutes", num("trigger"));
             l10n.format(metric_id(&text("metric")), Some(&args))
         }

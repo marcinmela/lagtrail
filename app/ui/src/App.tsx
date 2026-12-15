@@ -64,7 +64,10 @@ export function App() {
       </AppShell.Navbar>
       <AppShell.Main>
         <StorageBanner />
-        <active.Page />
+        {/* The part of the window a tab screenshot takes (S17). */}
+        <div data-capture-root="">
+          <active.Page />
+        </div>
       </AppShell.Main>
     </AppShell>
   );

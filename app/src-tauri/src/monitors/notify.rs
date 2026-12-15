@@ -93,12 +93,21 @@ pub fn plain_name(l10n: &Localizer, row: &MonitorRow) -> String {
         .to_owned()
 }
 
-/// Rounded for a notification: whole numbers above 10, one decimal below.
-fn round(v: f64) -> f64 {
-    if v.abs() >= 10.0 {
+/// A number for a text made in Rust: whole above 10, one decimal below, with the decimal
+/// separator of the UI's language (Fluent in Rust does not localise numbers).
+pub fn number(l10n: &Localizer, v: f64) -> String {
+    let rounded = if v.abs() >= 10.0 {
         v.round()
     } else {
         (v * 10.0).round() / 10.0
+    };
+    let text = format!("{rounded}");
+    if mynetdiag_core::export::CsvDialect::for_language(l10n.language())
+        == mynetdiag_core::export::CsvDialect::Semicolon
+    {
+        text.replace('.', ",")
+    } else {
+        text
     }
 }
 
@@ -115,8 +124,8 @@ pub fn texts(
     );
     let mut args = FluentArgs::new();
     args.set("monitor", name);
-    args.set("threshold", round(notice.threshold));
-    args.set("peak", round(notice.peak));
+    args.set("threshold", number(l10n, notice.threshold));
+    args.set("peak", number(l10n, notice.peak));
     let minutes = (notice.end.unwrap_or_else(now_ms) - notice.start).max(0) / 60_000;
     args.set("minutes", minutes);
     if !notice.raised {
@@ -181,11 +190,13 @@ mod tests {
         assert_eq!(title, "Alert: DNS 192.168.50.1");
         assert!(body.starts_with("Timeouts and errors above 5 %"), "{body}");
         assert!(body.contains("47 %"), "{body}");
+        assert_eq!(number(&en, 2.46), "2.5");
         assert!(body.ends_with("Full diagnostics started."), "{body}");
         let pl = Localizer::new(builtin(), "pl");
         let (title, body) = texts(&pl, &notice(false), Some(&router()), false);
         assert_eq!(title, "Rozwiązane: DNS 192.168.50.1");
         assert!(body.contains("12 min"), "{body}");
+        assert_eq!(number(&pl, 2.46), "2,5");
     }
 
     #[test]

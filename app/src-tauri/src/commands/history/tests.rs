@@ -106,7 +106,7 @@ fn entries_are_described_in_the_ui_language() {
     let pl = Localizer::new(builtin(), "pl");
     let alert = describe(&pl, &t.entries[0]);
     assert!(alert.contains("5"), "{alert}");
-    assert!(alert.contains("47,3") || alert.contains("47.3"), "{alert}");
+    assert!(alert.contains("47 %"), "{alert}");
     assert_eq!(describe(&pl, &t.entries[2]), "Restart routera");
     let en = Localizer::new(builtin(), "en");
     assert_eq!(describe(&en, &t.entries[3]), "The computer was asleep");
