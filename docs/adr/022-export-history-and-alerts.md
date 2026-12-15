@@ -73,9 +73,18 @@ annotations as events (editing JSON text in place).
   (`closedBy`), without a notification.
 - **Side effects** run on the writer thread after the database is unlocked
   (`monitors::notify`): an `AlertChanged` event to the UI, a system notification if the rule asks
-  for it, and on a raise with `diagnose` a Quick scan through the shared `Scans` (never next to a
+  for it (on a thread of its own, see below), and on a raise with `diagnose` a Quick scan through the shared `Scans` (never next to a
   running scan, at most once per 30 minutes). The scan's id goes into the alert's data.
 - **A synthetic database** (`--monitors-seed-week`) runs no writer, so it never notifies or scans.
+
+**System notifications on macOS use `UNUserNotificationCenter`**
+(`mynetdiag_platform::notify`), not `tauri-plugin-notification`. On macOS the plugin goes through
+the deprecated `NSUserNotification` (`mac-notification-sys`) and drops its result: on macOS 27 no
+banner appeared and nothing reported an error. `UNUserNotificationCenter` asks for permission on
+the first alert (the system's prompt), and a delegate asks for banners also while the app is in
+front. The prompt can wait for the user, so a notification is posted on its own thread and never
+holds the database writer. A refusal is logged. Windows and Linux still use the plugin. Like
+the snapshot, this is Objective-C behind `unsafe`, kept in the platform crate's own allowed module.
 
 The list's state of ADR 020 now starts with **Alert** when one of the monitor's rules is raised or
 clearing; otherwise it is S16's quick look at the last minutes.
@@ -131,8 +140,8 @@ is about half a million rows, 32 MB of CSV).
 ### 4. Files and the clipboard go through Rust; three official plugins, Rust side only
 
 A web view cannot save files (ADR 006, decision 7). The app uses `tauri-plugin-dialog` (the save
-dialog), `tauri-plugin-clipboard-manager` (images) and `tauri-plugin-notification`, **from Rust
-only**: the UI gets no plugin permission (ADR 003 unchanged). Their commands are in a shared module
+dialog), `tauri-plugin-clipboard-manager` (images) and `tauri-plugin-notification` (Windows and
+Linux only, see decision 2), **from Rust only**: the UI gets no plugin permission (ADR 003 unchanged). Their commands are in a shared module
 `commands/export.rs` (`export_data`, `export_save_image`, `export_copy_image`, `export_capture`),
 granted by `capabilities/export.json`. A cancelled dialog returns `null`.
 
@@ -246,8 +255,8 @@ so opening in Excel itself is **not verified**. What is verified:
   Probes began at 07:41:56; the alert was written at 07:43:56 with the problem starting at 07:41:00
   (two bad minutes, evaluated 30 s after the second ended, at the next maintenance pass), and the
   Quick scan it started (`runId` in the alert) finished in 41 s. A second run without diagnostics
-  raised again two minutes after its start. The notification call returned no error; the banner
-  itself was **not looked at** (it may need the user's permission on a first run).
+  raised again two minutes after its start. Those two notifications went through the plugin and
+  never appeared (see the third pass).
 
 **Second live pass** (same build, dark theme):
 
@@ -261,9 +270,11 @@ so opening in Excel itself is **not verified**. What is verified:
   title and the **canvas legend** is replaced. Two DNS monitors that differ only by their address
   then had the same name, and ECharts merged their legend entries; masked names are now numbered
   (`DNS •••.•••.•••.••• (1)`, `(2)`).
-- **The notification banner** was not seen: macOS asked for permission on the first alert (the
-  user answered it), and the screenshots of this setup leave out system windows. A third live alert
-  was raised at 08:04 with notifications on.
+- **The notification banner** did not appear through the plugin: a live alert at 08:09 showed
+  nothing, and the plugin had reported no error.
+
+**Third live pass** (`UNUserNotificationCenter`): with the same monitor and rule, the alert was
+written at 08:16:22, and the user saw the banner "Alert: Dead end (192.0.2.1)" on the screen.
 
 **Limits to know:**
 

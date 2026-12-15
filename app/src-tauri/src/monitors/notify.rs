@@ -1,5 +1,5 @@
 //! What happens when an alert changes (S17, ADR 022): an event to the UI, a system notification
-//! if the rule asks for one, and, when raised, a full diagnostics run if the rule asks for that,
+//! if the rule asks for one (macOS: `UNUserNotificationCenter`, see [`show`]), and, when raised, a full diagnostics run if the rule asks for that,
 //! so the run captures the problem while it lasts (DESIGN §10.3).
 //!
 //! Automatic diagnostics run at most once per [`DIAGNOSE_COOLDOWN_MS`] and never next to a scan
@@ -9,6 +9,7 @@ use std::sync::Mutex;
 
 use mynetdiag_core::monitor::alerts::{AlertNotice, Metric};
 use mynetdiag_i18n::{FluentArgs, Localizer};
+use mynetdiag_platform::notify::NotifyError;
 use mynetdiag_store::MonitorRow;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_notification::NotificationExt;
@@ -51,10 +52,36 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, notices: Vec<AlertNotice>) {
         if notice.notify {
             let monitor = state.db.lock().monitor(notice.monitor_id).ok().flatten();
             let (title, body) = texts(&state.localizer(), &notice, monitor.as_ref(), diagnosing);
-            if let Err(e) = app.notification().builder().title(title).body(body).show() {
-                eprintln!("alerts: notification: {e}");
-            }
+            show(app, notice.event_id, title, body);
         }
+    }
+}
+
+/// How long a notification may wait for the system (the first one waits for the user's answer to
+/// the permission prompt).
+const NOTIFY_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Shows a system notification on a thread of its own, so a permission prompt never holds the
+/// database writer. macOS: `UNUserNotificationCenter` (`mynetdiag_platform::notify`); elsewhere
+/// the notification plugin.
+fn show<R: Runtime>(app: &AppHandle<R>, event_id: i64, title: String, body: String) {
+    let app = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("alert-notification".into())
+        .spawn(move || {
+            let id = format!("mynetdiag-alert-{event_id}");
+            match mynetdiag_platform::notify::post(&id, &title, &body, NOTIFY_WAIT) {
+                Ok(()) => {}
+                Err(NotifyError::Unsupported) => {
+                    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+                        eprintln!("alerts: notification: {e}");
+                    }
+                }
+                Err(e) => eprintln!("alerts: notification: {e:?}"),
+            }
+        });
+    if let Err(e) = spawned {
+        eprintln!("alerts: notification thread: {e}");
     }
 }
 

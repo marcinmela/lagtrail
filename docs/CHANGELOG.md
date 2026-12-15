@@ -30,7 +30,9 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   `history_timeline`, `history_availability`, `history_add_annotation`,
   `history_update_annotation`, `history_delete_annotation`, `export_data`, `export_save_image`,
   `export_copy_image`, `export_capture`; event `alertChanged`. Plugins dialog, clipboard manager and
-  notification, used from Rust only.
+  notification (Windows and Linux), used from Rust only. On macOS, notifications go through
+  `UNUserNotificationCenter` (`mynetdiag_platform::notify`): the plugin's older macOS API showed
+  nothing on macOS 27.
 - `--monitors-seed-week` also seeds alert rules, notes and public addresses, and prints the alert
   acceptance table: 166 and 366 alerts without hysteresis against 1 and 1 with it.
 - `CLAUDE.md`: screenshots that are committed or used in docs show the UI in English.

@@ -38,8 +38,21 @@ objc2-core-wlan = { version = "0.3.2", default-features = false, features = [
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
   "std",
   "NSData",
+  "NSError",
   "NSProcessInfo",
   "NSString",
+] }
+# System notifications for alerts (S17, ADR 022).
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "bitflags",
+  "block2",
+  "UNNotification",
+  "UNNotificationContent",
+  "UNNotificationRequest",
+  "UNNotificationSound",
+  "UNNotificationTrigger",
+  "UNUserNotificationCenter",
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
