@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-copy-image"
+description = "Enables the export_copy_image command without any pre-configured scope."
+commands.allow = ["export_copy_image"]
+
+[[permission]]
+identifier = "deny-export-copy-image"
+description = "Denies the export_copy_image command without any pre-configured scope."
+commands.deny = ["export_copy_image"]

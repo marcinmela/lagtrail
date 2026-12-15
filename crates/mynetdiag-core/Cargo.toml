@@ -8,6 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Local times in CSV exports (S17); already in the tree through Tauri.
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 mynetdiag-platform = { path = "../mynetdiag-platform" }
 mynetdiag-probe = { path = "../mynetdiag-probe" }
 # The scheduler writes rows of the store (ADR 015: core → store, never the reverse).

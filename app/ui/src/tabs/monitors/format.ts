@@ -2,7 +2,16 @@
 // sees them (docs/CONTRIBUTING-TABS.md).
 import type { useT } from '../../i18n';
 import { recent, type Series } from './series';
-import type { GapReason, MonitorConfig, MonitorKind, MonitorView, TemplateId } from './types';
+import type {
+  AlertMetric,
+  AlertPhase,
+  AlertRuleView,
+  GapReason,
+  MonitorConfig,
+  MonitorKind,
+  MonitorView,
+  TemplateId,
+} from './types';
 
 type T = ReturnType<typeof useT>;
 
@@ -185,10 +194,11 @@ export function missingText(t: T, missing: 'bufferbloat' | 'weeklyReport'): stri
     : t('monitors-template-missing-weekly-report');
 }
 
-export type MonitorState = 'ok' | 'warn' | 'down' | 'off' | 'waiting';
+export type MonitorState = 'alert' | 'ok' | 'warn' | 'down' | 'off' | 'waiting';
 
 /**
- * The list's state (not an alert; alerts with hysteresis are S17): off when disabled; down
+ * The list's state. An alert raised by one of the monitor's rules comes first (S17, ADR 022);
+ * without one, S16's quick look at the last minutes (ADR 020): off when disabled; down
  * when the newest probe failed and so did half of the last 5 minutes; warn when at least two
  * probes and more than 2 % of the last 15 minutes failed (one lost probe of a slow monitor is not
  * a warning); waiting with nothing measured yet.
@@ -197,8 +207,10 @@ export function monitorState(
   monitor: MonitorView,
   spark: Series | undefined,
   now: number,
+  rules: readonly AlertRuleView[] = [],
 ): MonitorState {
   if (!monitor.enabled) return 'off';
+  if (rules.some((r) => r.monitorId === monitor.id && isActive(r.phase))) return 'alert';
   if (!monitor.last) return 'waiting';
   const last5 = recent(spark, now - 5 * 60_000);
   const lastFailed = monitor.last.status === 'timeout' || monitor.last.status === 'error';
@@ -211,6 +223,8 @@ export function monitorState(
 
 export function stateText(t: T, state: MonitorState): string {
   switch (state) {
+    case 'alert':
+      return t('monitors-state-alert');
     case 'ok':
       return t('monitors-state-ok');
     case 'warn':
@@ -225,6 +239,7 @@ export function stateText(t: T, state: MonitorState): string {
 }
 
 export const STATE_COLORS: Record<MonitorState, string> = {
+  alert: 'red',
   ok: 'green',
   warn: 'yellow',
   down: 'red',
@@ -238,3 +253,66 @@ export function sizeText(t: T, bytes: number): string {
   if (bytes >= 1_000_000) return t('monitors-size-mb', { n: Math.round(bytes / 1e5) / 10 });
   return t('monitors-size-kb', { n: Math.max(1, Math.round(bytes / 1e3)) });
 }
+
+/** Raised, or raised and waiting for its clear minutes. */
+export function isActive(phase: AlertPhase): boolean {
+  return phase === 'raised' || phase === 'clearing';
+}
+
+export function metricText(t: T, metric: AlertMetric): string {
+  switch (metric) {
+    case 'failures':
+      return t('monitors-alert-metric-failures');
+    case 'latency-p50':
+      return t('monitors-alert-metric-latency-p50');
+    case 'latency-p95':
+      return t('monitors-alert-metric-latency-p95');
+  }
+}
+
+/** The unit of a metric's threshold. */
+export function metricUnit(t: T, metric: AlertMetric): string {
+  return metric === 'failures' ? '%' : t('monitors-chart-ms');
+}
+
+/** Mockup 03: "timeouts > 5 % for 3 min → system notification". */
+export function ruleSummary(
+  t: T,
+  rule: Pick<
+    AlertRuleView,
+    'metric' | 'threshold' | 'triggerMin' | 'clearMin' | 'notify' | 'diagnose'
+  >,
+): string {
+  const actions = [
+    rule.notify ? t('monitors-alert-action-notify') : null,
+    rule.diagnose ? t('monitors-alert-action-diagnose') : null,
+  ].filter((a): a is string => a !== null);
+  return t('monitors-alert-summary', {
+    metric: metricText(t, rule.metric),
+    threshold: rule.threshold,
+    unit: metricUnit(t, rule.metric),
+    trigger: rule.triggerMin,
+    clear: rule.clearMin,
+    actions: actions.length > 0 ? actions.join(', ') : t('monitors-alert-action-timeline'),
+  });
+}
+
+export function phaseText(t: T, phase: AlertPhase): string {
+  switch (phase) {
+    case 'ok':
+      return t('monitors-alert-phase-ok');
+    case 'pending':
+      return t('monitors-alert-phase-pending');
+    case 'raised':
+      return t('monitors-alert-phase-raised');
+    case 'clearing':
+      return t('monitors-alert-phase-clearing');
+  }
+}
+
+export const PHASE_COLORS: Record<AlertPhase, string> = {
+  ok: 'green',
+  pending: 'yellow',
+  raised: 'red',
+  clearing: 'orange',
+};

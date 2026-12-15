@@ -41,4 +41,67 @@ shell-error-check-failed = Nie udało się przeprowadzić sprawdzenia.
 shell-error-monitor-invalid = Ustawienia monitora są nieprawidłowe.
 shell-error-monitor-over-budget = Monitory wysyłałyby więcej niż 20 pakietów na sekundę. Wydłuż odstęp albo wyłącz któryś monitor.
 shell-error-monitor-not-found = Ten monitor już nie istnieje.
+shell-error-alert-invalid = Reguła alertu jest nieprawidłowa.
+shell-error-alert-not-found = Ta reguła alertu już nie istnieje.
+shell-error-annotation-invalid = Notatka musi mieć tekst o długości najwyżej 500 znaków, a jej koniec nie może być przed początkiem.
+shell-error-annotation-not-found = Ta notatka już nie istnieje.
+shell-error-export-failed = Nie udało się zapisać pliku.
 shell-error-unknown = Coś poszło nie tak.
+
+## Eksport i zrzuty ekranu (S17, ADR 022)
+
+shell-export-menu = Eksportuj
+shell-export-png = Obraz (PNG, 2×)
+shell-export-svg = Obraz wektorowy (SVG)
+shell-export-copy = Kopiuj obraz
+shell-export-csv = Dane (CSV do arkusza)
+shell-export-ndjson = Dane (NDJSON)
+shell-export-json = Dane (JSON)
+shell-export-saved = Zapisano { $file }.
+shell-export-saved-records =
+    { $count ->
+        [one] Zapisano { $file } (jeden wiersz).
+        [few] Zapisano { $file } ({ $count } wiersze).
+       *[other] Zapisano { $file } ({ $count } wierszy).
+    }
+shell-export-copied = Skopiowano do schowka.
+shell-capture = Zrzut ekranu tej karty
+shell-capture-title = Zrzut ekranu karty
+shell-capture-hide = Ukryj adresy IP i MAC
+shell-capture-hide-hint = Adresy zostaną na obrazie zastąpione kropkami: rozmycie da się czasem odwrócić, zastąpienia nie.
+shell-capture-save = Zapisz jako PNG
+shell-capture-copy = Kopiuj
+shell-capture-copied = Skopiowano zrzut ekranu ({ $width } × { $height }).
+shell-capture-watermark = { -app-name } · { $date }
+shell-capture-network = Sieć: { $network }
+
+# Nagłówki kolumn w eksporcie CSV.
+shell-export-column-time = Czas
+shell-export-column-unix-ms = Czas uniksowy (ms)
+shell-export-column-monitor = Monitor
+shell-export-column-monitor-id = ID monitora
+shell-export-column-seq = Próba w cyklu
+shell-export-column-value-ms = Wartość (ms)
+shell-export-column-status = Stan
+shell-export-column-late-ms = Opóźnienie taktu (ms)
+shell-export-column-network-id = ID sieci
+shell-export-column-meta = Szczegóły (JSON)
+shell-export-column-bucket = Przedział
+shell-export-column-probes = Próby
+shell-export-column-timeouts = Przekroczenia czasu
+shell-export-column-errors = Błędy
+shell-export-column-p10-ms = p10 (ms)
+shell-export-column-p50-ms = Mediana (ms)
+shell-export-column-p90-ms = p90 (ms)
+shell-export-column-max-ms = Maksimum (ms)
+shell-export-column-run-id = ID przebiegu
+shell-export-column-suite = Zestaw
+shell-export-column-state = Stan przebiegu
+shell-export-column-duration-ms = Czas trwania (ms)
+shell-export-column-label = Etykieta
+shell-export-column-main-finding = Główny wniosek
+shell-export-column-evidence-level = Poziom pewności
+shell-export-column-end-time = Koniec
+shell-export-column-end-unix-ms = Koniec, czas uniksowy (ms)
+shell-export-column-kind = Rodzaj
+shell-export-column-description = Opis

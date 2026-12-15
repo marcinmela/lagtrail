@@ -203,6 +203,17 @@ impl Store {
         stmt.query_map([limit], summary)?.collect()
     }
 
+    /// Runs that started in `[from, to)`, oldest first (S17: the History tab's timeline).
+    pub fn runs_between(&self, from: i64, to: i64) -> Result<Vec<RunSummary>> {
+        let sql = format!(
+            "SELECT {SUMMARY_COLUMNS} FROM run r \
+             LEFT JOIN finding f ON f.run_id = r.id AND f.main = 1 \
+             WHERE r.started >= ?1 AND r.started < ?2 ORDER BY r.started, r.id"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        stmt.query_map([from, to], summary)?.collect()
+    }
+
     /// One run with its results and findings.
     pub fn run(&self, id: RunId) -> Result<Option<StoredRun>> {
         let sql = format!(

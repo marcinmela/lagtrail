@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "history",
+  "description": "Commands of src/commands/history.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-history-timeline",
+    "allow-history-availability",
+    "allow-history-add-annotation",
+    "allow-history-update-annotation",
+    "allow-history-delete-annotation"
+  ]
+}

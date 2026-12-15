@@ -27,6 +27,16 @@ export function errorText(t: ReturnType<typeof useT>, error: unknown): string {
       return t('shell-error-monitor-over-budget');
     case 'monitor-not-found':
       return t('shell-error-monitor-not-found');
+    case 'alert-invalid':
+      return t('shell-error-alert-invalid');
+    case 'alert-not-found':
+      return t('shell-error-alert-not-found');
+    case 'annotation-invalid':
+      return t('shell-error-annotation-invalid');
+    case 'annotation-not-found':
+      return t('shell-error-annotation-not-found');
+    case 'export-failed':
+      return t('shell-error-export-failed');
     default:
       return t('shell-error-unknown');
   }

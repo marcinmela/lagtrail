@@ -13,7 +13,10 @@
 //! - **App Nap:** while at least one monitor is enabled, the engine thread holds
 //!   `mynetdiag_platform::activity::Activity` (ADR 006, decision 4).
 
+pub mod alert_rules;
+pub mod notify;
 pub mod seed;
+pub mod seed_history;
 pub mod series;
 pub mod templates;
 
@@ -21,6 +24,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use mynetdiag_core::monitor::alerts::{self, AlertNotice};
 use mynetdiag_core::monitor::config::{ConfigError, check_budget, packets_per_second};
 use mynetdiag_core::monitor::exec::ProbeExecutor;
 use mynetdiag_core::monitor::scheduler::{self, StoreWriter, record_downtime};
@@ -44,7 +48,11 @@ pub const SOAK_FLAG: &str = "--monitors-soak";
 /// `kv` key: when the soak monitors were created (Unix ms), for the check script.
 pub const SOAK_KEY: &str = "soak.started";
 
-/// How often the writer aggregates and applies retention.
+/// What the app does when alerts change (notifications, automatic diagnostics, an event to the
+/// UI). Called on the writer thread, with the database unlocked.
+pub type AlertHook = Arc<dyn Fn(Vec<AlertNotice>) + Send + Sync>;
+
+/// How often the writer aggregates, applies retention and evaluates alerts.
 const MAINTENANCE_EVERY: Duration = Duration::from_secs(60);
 /// Longest name of a monitor.
 const MAX_NAME: usize = 100;
@@ -281,7 +289,7 @@ pub struct Monitors {
 impl Monitors {
     /// Starts monitoring: records the downtime since the last run, creates the soak monitors
     /// if asked, and starts the writer, the scheduler, the change watcher and the activity.
-    pub fn start(db: Arc<Db>, engine: &Engine, soak: bool) -> Monitors {
+    pub fn start(db: Arc<Db>, engine: &Engine, soak: bool, on_alerts: AlertHook) -> Monitors {
         let (monitors, rx) = Monitors::detached(db.clone());
         {
             let store = db.lock();
@@ -295,7 +303,7 @@ impl Monitors {
         for m in monitors.enabled() {
             let _ = monitors.control.send(Control::Upsert(m));
         }
-        let sink = start_writer(db.clone());
+        let sink = start_writer(db.clone(), on_alerts);
         let env = AppEnv { db: db.clone() };
         let status = monitors.status.clone();
         engine.spawn(move |prober| async move {
@@ -435,6 +443,11 @@ impl Monitors {
         store
             .set_monitor_enabled(id, enabled, now_ms())
             .map_err(storage)?;
+        drop(store);
+        if !enabled {
+            self.close_alerts_of(id, alerts::ClosedBy::Disabled)?;
+        }
+        let store = self.db.lock();
         let row = store
             .monitor(id)
             .map_err(storage)?
@@ -445,6 +458,8 @@ impl Monitors {
     }
 
     pub fn delete(&self, id: MonitorId) -> Result<bool, CommandError> {
+        // Its alerts stay on the timeline, closed.
+        self.close_alerts_of(id, alerts::ClosedBy::RuleChanged)?;
         let deleted = self.db.lock().delete_monitor(id).map_err(storage)?;
         let _ = self.control.send(Control::Remove(id));
         Ok(deleted)
@@ -729,7 +744,7 @@ impl Sink for ChannelSink {
     }
 }
 
-fn start_writer(db: Arc<Db>) -> ChannelSink {
+fn start_writer(db: Arc<Db>, on_alerts: AlertHook) -> ChannelSink {
     let (tx, rx) = mpsc::channel::<Record>();
     let spawned = std::thread::Builder::new()
         .name("monitors-db".into())
@@ -761,6 +776,14 @@ fn start_writer(db: Arc<Db>) -> ChannelSink {
                     }
                     if let Err(e) = store.apply_retention(now, &Retention::default()) {
                         eprintln!("monitors: retention: {e}");
+                    }
+                    let notices = alerts::evaluate(&store, now).unwrap_or_else(|e| {
+                        eprintln!("monitors: alerts: {e}");
+                        Vec::new()
+                    });
+                    drop(store);
+                    if !notices.is_empty() {
+                        on_alerts(notices);
                     }
                     next_maintenance = Instant::now() + MAINTENANCE_EVERY;
                 }
