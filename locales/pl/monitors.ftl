@@ -196,3 +196,14 @@ monitors-template-updated =
        *[many] Zmieniono { $count } istniejących monitorów.
     }
 monitors-template-nothing = Masz już wszystkie te monitory.
+
+## Alerty (S17, ADR 022). Powiadomienia tworzy Rust.
+
+monitors-alert-auto-name = { $kind } { $target }
+monitors-alert-raised-title = Alert: { $monitor }
+monitors-alert-body-failures = Przekroczenia czasu i błędy powyżej { $threshold } % przez { $minutes } min (najgorsza minuta: { $peak } %).
+monitors-alert-body-latency-p50 = Mediana opóźnienia powyżej { $threshold } ms przez { $minutes } min (najgorsza minuta: { $peak } ms).
+monitors-alert-body-latency-p95 = 95. percentyl opóźnienia powyżej { $threshold } ms przez { $minutes } min (najgorsza minuta: { $peak } ms).
+monitors-alert-diagnosing = Uruchomiono pełną diagnostykę.
+monitors-alert-cleared-title = Rozwiązane: { $monitor }
+monitors-alert-cleared-body = Problem trwał { $minutes } min.

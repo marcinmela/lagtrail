@@ -9,12 +9,16 @@ use mynetdiag_store::MonitorId;
 use tauri::{Manager, State};
 
 use super::{CommandError, CommandResult};
+use crate::events::AppEvent;
+use crate::monitors::alert_rules::{AlertRuleInput, AlertRuleView};
 use crate::monitors::templates::{self, Template};
 use crate::monitors::{
-    GapView, MonitorInput, MonitorView, Monitors, MonitorsStatus, SOAK_FLAG, TemplatePlanItem,
-    TemplateResult, seed,
+    AlertHook, GapView, MonitorInput, MonitorView, Monitors, MonitorsStatus, SOAK_FLAG,
+    TemplatePlanItem, TemplateResult, notify, seed,
 };
 use crate::state::AppState;
+use mynetdiag_core::monitor::alerts::AlertNotice;
+use mynetdiag_store::AlertRuleId;
 
 /// Starts monitoring (`commands::setup`).
 pub fn setup(app: &mut tauri::App) {
@@ -42,7 +46,9 @@ pub fn setup(app: &mut tauri::App) {
         detached
     } else {
         let soak = std::env::args().any(|a| a == SOAK_FLAG);
-        Monitors::start(state.db.clone(), &state.engine, soak)
+        let handle = app.handle().clone();
+        let on_alerts: AlertHook = Arc::new(move |notices| notify::handle(&handle, notices));
+        Monitors::start(state.db.clone(), &state.engine, soak, on_alerts)
     };
     app.manage(Arc::new(monitors));
 }
@@ -178,4 +184,47 @@ pub async fn monitors_apply_template(
         m.apply_template(&id, param.as_deref(), &update.unwrap_or_default())
     })
     .await
+}
+
+/// Tells the UI that an alert was closed by a change of its rule or monitor.
+fn announce(state: &AppState, closed: Option<AlertNotice>) {
+    if let Some(n) = closed {
+        state.bus.emit(AppEvent::AlertChanged {
+            rule_id: n.rule_id,
+            monitor_id: n.monitor_id,
+            raised: false,
+        });
+    }
+}
+
+/// Every alert rule with its state (S17, ADR 022).
+#[tauri::command]
+pub async fn monitors_alert_rules(service: Service<'_>) -> CommandResult<Vec<AlertRuleView>> {
+    blocking(&service, |m| m.alert_rules()).await
+}
+
+/// Creates a rule (no `id`) or changes one, which closes its open alert and starts its
+/// hysteresis again. Fails with `alert-invalid` (the detail names the field: `metric`,
+/// `threshold`, `minutes`).
+#[tauri::command]
+pub async fn monitors_save_alert_rule(
+    service: Service<'_>,
+    state: State<'_, AppState>,
+    rule: AlertRuleInput,
+) -> CommandResult<AlertRuleView> {
+    let (view, closed) = blocking(&service, move |m| m.save_alert_rule(&rule)).await?;
+    announce(&state, closed);
+    Ok(view)
+}
+
+/// Deletes a rule; its alerts stay on the timeline. `false` if there was none.
+#[tauri::command]
+pub async fn monitors_delete_alert_rule(
+    service: Service<'_>,
+    state: State<'_, AppState>,
+    id: AlertRuleId,
+) -> CommandResult<bool> {
+    let (deleted, closed) = blocking(&service, move |m| m.delete_alert_rule(id)).await?;
+    announce(&state, closed);
+    Ok(deleted)
 }

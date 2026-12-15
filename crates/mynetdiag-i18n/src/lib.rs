@@ -19,6 +19,8 @@ mod pseudo;
 
 pub use analysis::{Entry, ResourceInfo, SyntaxIssue, analyze};
 pub use catalog::{Catalog, Language, Origin, PackIssue, PackIssueKind, Resource};
+/// Arguments of [`Localizer::format`] (S17: notifications made in Rust).
+pub use fluent_bundle::FluentArgs;
 pub use localizer::Localizer;
 pub use manifest::{Direction, LanguageEntry, LanguagesManifest, ManifestError, PackManifest};
 pub use negotiate::{is_valid_code, negotiate};

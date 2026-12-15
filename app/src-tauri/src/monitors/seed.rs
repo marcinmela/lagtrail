@@ -141,11 +141,18 @@ impl From<mynetdiag_store::Error> for SeedError {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeedReport {
     pub monitors: usize,
     pub samples: u64,
     pub gaps: usize,
+    /// S17: what the seeded alert rules did over the week (ADR 022, acceptance).
+    pub alerts: Vec<super::seed_history::RuleReplay>,
+}
+
+/// The DNS incident as `(start, end)`, for the seeded annotations.
+fn dns_incident_span(span: &Span) -> (i64, i64) {
+    (span.start, span.end)
 }
 
 /// A time span `[start, end)` relative to the start of the seeded range.
@@ -235,15 +242,18 @@ pub fn seed(store: &mut Store, now: i64, days: i64) -> Result<SeedReport, SeedEr
             };
             while t < day_end {
                 if !sleep.contains(t) && !change.contains(t) {
-                    rows.push(sample(
-                        &mut rng,
-                        profile,
-                        i,
-                        *id,
-                        t,
-                        &dns_incident,
-                        &loss_burst,
-                    ));
+                    let mut row = sample(&mut rng, profile, i, *id, t, &dns_incident, &loss_burst);
+                    // The public address (S17): a documentation address that changes with the
+                    // network, for the History tab's "public address changed" entries.
+                    if profile.config.contains("publicIp") && row.status == SampleStatus::Ok {
+                        let address = if t < change.start {
+                            "203.0.113.7"
+                        } else {
+                            "203.0.113.70"
+                        };
+                        row.meta = Some(format!(r#"{{"address":"{address}","asn":64500}}"#));
+                    }
+                    rows.push(row);
                 }
                 t += profile.interval_ms;
             }
@@ -254,10 +264,13 @@ pub fn seed(store: &mut Store, now: i64, days: i64) -> Result<SeedReport, SeedEr
         day_start = day_end;
     }
     store.aggregate(now)?;
+    let alerts =
+        super::seed_history::seed(store, &ids, from, now, &dns_incident_span(&dns_incident))?;
     Ok(SeedReport {
         monitors: ids.len(),
         samples,
         gaps,
+        alerts,
     })
 }
 
@@ -341,6 +354,7 @@ pub fn run(monitors: &Monitors) -> i32 {
                 started.elapsed().as_secs_f64()
             );
             print_query_times(monitors, now);
+            super::seed_history::print(&report.alerts);
             0
         }
         Err(SeedError::NotEmpty) => {
@@ -409,6 +423,15 @@ mod tests {
         let report = seed(&mut store, NOW, 1).unwrap();
         assert_eq!(report.monitors, 10);
         assert_eq!(report.gaps, 2);
+        // S17: the router's DNS incident and the 12-minute loss burst raise one alert each;
+        // scattered timeouts raise none, although many single minutes are above the threshold.
+        let router = &report.alerts[0];
+        assert_eq!(router.alerts, 1, "{:?}", report.alerts);
+        let internet = &report.alerts[1];
+        assert!(internet.bad_minutes > 10, "{internet:?}");
+        assert!(internet.naive_alerts > 10, "{internet:?}");
+        assert_eq!(internet.alerts, 1, "{internet:?}");
+        assert_eq!(store.annotations(0, i64::MAX).unwrap().len(), 2);
         // About a day of each monitor, minus the gaps.
         assert!(
             report.samples > 40_000 && report.samples < 70_000,

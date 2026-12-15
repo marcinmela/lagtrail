@@ -46,6 +46,10 @@ fn main() {
     };
 
     let builder = tauri::Builder::default()
+        // S17 (ADR 022): used from Rust only; the UI has no plugin permissions (ADR 003).
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             commands::i18n::prepare_translations_dir(app.handle());
             let data_dir = db::data_dir(app.handle());

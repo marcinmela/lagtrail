@@ -41,6 +41,12 @@ pub enum AppEvent {
     ToolUpdated { run_id: u64, finished: bool },
     /// An experiment's step changed (`comparisons_step` reads it).
     ExperimentUpdated { experiment_id: i64 },
+    /// An alert was raised or cleared (`monitors_alert_rules` and `history_timeline` read it).
+    AlertChanged {
+        rule_id: i64,
+        monitor_id: i64,
+        raised: bool,
+    },
 }
 
 /// Delivers one event; returns `false` once the receiver is gone.

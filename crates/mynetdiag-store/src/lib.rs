@@ -7,6 +7,8 @@
 //!   that pick raw samples or aggregates for a chart (ADR 006, ADR 019).
 //! - [`networks`]: networks the user has named (S12).
 //! - [`experiments`]: experiments and their runs (S18).
+//! - [`alerts`], [`events`], [`annotations`], [`availability`] (S17): alert rules and their
+//!   state, timeline events (alerts), the user's notes, hourly availability.
 //!
 //! The store knows rows, not the core's types: JSON columns arrive as text, already serialized
 //! by the caller. That keeps the dependency pointing from `mynetdiag-core` (the scheduler, S15)
@@ -18,12 +20,18 @@ use std::time::Duration;
 use rusqlite::Connection;
 
 pub mod aggregate;
+pub mod alerts;
+pub mod annotations;
+pub mod availability;
+pub mod events;
 pub mod experiments;
 pub mod migrations;
 pub mod monitors;
 pub mod networks;
 pub mod runs;
 
+#[cfg(test)]
+mod history_tests;
 #[cfg(test)]
 mod monitor_tests;
 #[cfg(test)]
@@ -33,6 +41,10 @@ pub use aggregate::{
     AggRow, AggregateReport, Level, Resolution, Retention, RetentionReport, Series, SeriesLimits,
     choose_resolution,
 };
+pub use alerts::{AlertRuleId, AlertRuleRow, AlertStateRow, NewAlertRule};
+pub use annotations::{AnnotationId, AnnotationRow, NewAnnotation};
+pub use availability::HourAvailability;
+pub use events::{ALERT_EVENT, EventId, EventRow};
 pub use experiments::{ExperimentId, ExperimentRow, ExperimentRunRow};
 pub use monitors::{
     GapId, GapReason, GapRow, MonitorId, MonitorRow, NewMonitor, STALLED_MS, SampleRow,

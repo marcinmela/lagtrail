@@ -194,3 +194,14 @@ monitors-template-updated =
        *[other] Changed { $count } existing monitors.
     }
 monitors-template-nothing = You already have all of these monitors.
+
+## Alerts (S17, ADR 022). Notifications are made in Rust.
+
+monitors-alert-auto-name = { $kind } { $target }
+monitors-alert-raised-title = Alert: { $monitor }
+monitors-alert-body-failures = Timeouts and errors above { $threshold } % for { $minutes } min (worst minute: { $peak } %).
+monitors-alert-body-latency-p50 = Median latency above { $threshold } ms for { $minutes } min (worst minute: { $peak } ms).
+monitors-alert-body-latency-p95 = 95th percentile of latency above { $threshold } ms for { $minutes } min (worst minute: { $peak } ms).
+monitors-alert-diagnosing = Full diagnostics started.
+monitors-alert-cleared-title = Resolved: { $monitor }
+monitors-alert-cleared-body = The problem lasted { $minutes } min.

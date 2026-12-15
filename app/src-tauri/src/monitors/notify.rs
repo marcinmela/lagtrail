@@ -1,0 +1,198 @@
+//! What happens when an alert changes (S17, ADR 022): an event to the UI, a system notification
+//! if the rule asks for one, and, when raised, a full diagnostics run if the rule asks for that,
+//! so the run captures the problem while it lasts (DESIGN §10.3).
+//!
+//! Automatic diagnostics run at most once per [`DIAGNOSE_COOLDOWN_MS`] and never next to a scan
+//! that is already running. The run's id is recorded in the alert's event (`runId`).
+
+use std::sync::Mutex;
+
+use mynetdiag_core::monitor::alerts::{AlertNotice, Metric};
+use mynetdiag_i18n::{FluentArgs, Localizer};
+use mynetdiag_store::MonitorRow;
+use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_notification::NotificationExt;
+
+use super::now_ms;
+use crate::events::AppEvent;
+use crate::state::AppState;
+
+/// The shortest time between two automatic diagnostics runs.
+pub const DIAGNOSE_COOLDOWN_MS: i64 = 30 * 60_000;
+
+static LAST_AUTO_RUN: Mutex<Option<i64>> = Mutex::new(None);
+
+/// Handles alert changes (the writer's hook, `Monitors::start`).
+pub fn handle<R: Runtime>(app: &AppHandle<R>, notices: Vec<AlertNotice>) {
+    let state = app.state::<AppState>();
+    for notice in notices {
+        let mut diagnosing = false;
+        if notice.raised && notice.diagnose && cooldown_passed(now_ms()) {
+            match state.start_scan() {
+                Ok(run_id) => {
+                    diagnosing = true;
+                    record_run(&state, notice.event_id, run_id);
+                }
+                Err(e) => eprintln!("alerts: automatic diagnostics not started: {e:?}"),
+            }
+        }
+        state.bus.emit(AppEvent::AlertChanged {
+            rule_id: notice.rule_id,
+            monitor_id: notice.monitor_id,
+            raised: notice.raised,
+        });
+        if notice.notify {
+            let monitor = state.db.lock().monitor(notice.monitor_id).ok().flatten();
+            let (title, body) = texts(&state.localizer(), &notice, monitor.as_ref(), diagnosing);
+            if let Err(e) = app.notification().builder().title(title).body(body).show() {
+                eprintln!("alerts: notification: {e}");
+            }
+        }
+    }
+}
+
+/// Takes the cooldown if it has passed.
+fn cooldown_passed(now: i64) -> bool {
+    let mut last = LAST_AUTO_RUN.lock().unwrap_or_else(|e| e.into_inner());
+    if last.is_some_and(|t| now - t < DIAGNOSE_COOLDOWN_MS) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
+fn record_run(state: &AppState, event_id: i64, run_id: i64) {
+    let store = state.db.lock();
+    let Ok(Some(event)) = store.event(event_id) else {
+        return;
+    };
+    let mut data: serde_json::Value = event
+        .data
+        .as_deref()
+        .and_then(|d| serde_json::from_str(d).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    data["runId"] = serde_json::json!(run_id);
+    let _ = store.set_event_data(event_id, &data.to_string());
+}
+
+/// A monitor's name for a notification: the user's, or its kind and target.
+pub fn plain_name(l10n: &Localizer, row: &MonitorRow) -> String {
+    if !row.name.trim().is_empty() && row.name != row.kind {
+        return row.name.clone();
+    }
+    let config: serde_json::Value = serde_json::from_str(&row.config).unwrap_or_default();
+    let target = ["target", "server", "url"]
+        .iter()
+        .find_map(|k| config.get(k).and_then(|v| v.as_str()))
+        .unwrap_or("");
+    let mut args = FluentArgs::new();
+    args.set("kind", row.kind.to_uppercase());
+    args.set("target", target.to_owned());
+    l10n.format("monitors-alert-auto-name", Some(&args))
+        .trim()
+        .to_owned()
+}
+
+/// Rounded for a notification: whole numbers above 10, one decimal below.
+fn round(v: f64) -> f64 {
+    if v.abs() >= 10.0 {
+        v.round()
+    } else {
+        (v * 10.0).round() / 10.0
+    }
+}
+
+/// The notification's title and body.
+pub fn texts(
+    l10n: &Localizer,
+    notice: &AlertNotice,
+    monitor: Option<&MonitorRow>,
+    diagnosing: bool,
+) -> (String, String) {
+    let name = monitor.map_or_else(
+        || format!("#{}", notice.monitor_id),
+        |m| plain_name(l10n, m),
+    );
+    let mut args = FluentArgs::new();
+    args.set("monitor", name);
+    args.set("threshold", round(notice.threshold));
+    args.set("peak", round(notice.peak));
+    let minutes = (notice.end.unwrap_or_else(now_ms) - notice.start).max(0) / 60_000;
+    args.set("minutes", minutes);
+    if !notice.raised {
+        return (
+            l10n.format("monitors-alert-cleared-title", Some(&args)),
+            l10n.format("monitors-alert-cleared-body", Some(&args)),
+        );
+    }
+    let mut body = match notice.metric {
+        Metric::Failures => l10n.format("monitors-alert-body-failures", Some(&args)),
+        Metric::LatencyP50 => l10n.format("monitors-alert-body-latency-p50", Some(&args)),
+        Metric::LatencyP95 => l10n.format("monitors-alert-body-latency-p95", Some(&args)),
+    };
+    if diagnosing {
+        body.push(' ');
+        body.push_str(&l10n.format("monitors-alert-diagnosing", None));
+    }
+    (
+        l10n.format("monitors-alert-raised-title", Some(&args)),
+        body,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::i18n::builtin;
+
+    fn notice(raised: bool) -> AlertNotice {
+        AlertNotice {
+            rule_id: 1,
+            monitor_id: 2,
+            event_id: 3,
+            raised,
+            metric: Metric::Failures,
+            threshold: 5.0,
+            peak: 47.4,
+            start: 0,
+            end: Some(12 * 60_000),
+            notify: true,
+            diagnose: true,
+        }
+    }
+
+    fn router() -> MonitorRow {
+        MonitorRow {
+            id: 2,
+            name: String::new(),
+            kind: "dns".into(),
+            config: r#"{"kind":"dns","server":"192.168.50.1","name":"example.com"}"#.into(),
+            interval_ms: 10_000,
+            enabled: true,
+            created: 0,
+            updated: 0,
+        }
+    }
+
+    #[test]
+    fn notifications_name_the_monitor_and_the_rule_in_the_ui_language() {
+        let en = Localizer::new(builtin(), "en");
+        let (title, body) = texts(&en, &notice(true), Some(&router()), true);
+        assert_eq!(title, "Alert: DNS 192.168.50.1");
+        assert!(body.starts_with("Timeouts and errors above 5 %"), "{body}");
+        assert!(body.contains("47 %"), "{body}");
+        assert!(body.ends_with("Full diagnostics started."), "{body}");
+        let pl = Localizer::new(builtin(), "pl");
+        let (title, body) = texts(&pl, &notice(false), Some(&router()), false);
+        assert_eq!(title, "Rozwiązane: DNS 192.168.50.1");
+        assert!(body.contains("12 min"), "{body}");
+    }
+
+    #[test]
+    fn automatic_diagnostics_wait_for_the_cooldown() {
+        let now = 1_000_000_000_000;
+        assert!(cooldown_passed(now));
+        assert!(!cooldown_passed(now + 60_000));
+        assert!(cooldown_passed(now + DIAGNOSE_COOLDOWN_MS));
+    }
+}
