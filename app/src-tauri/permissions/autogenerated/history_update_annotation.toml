@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-history-update-annotation"
+description = "Enables the history_update_annotation command without any pre-configured scope."
+commands.allow = ["history_update_annotation"]
+
+[[permission]]
+identifier = "deny-history-update-annotation"
+description = "Denies the history_update_annotation command without any pre-configured scope."
+commands.deny = ["history_update_annotation"]

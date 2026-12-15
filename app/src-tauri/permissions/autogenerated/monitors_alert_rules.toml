@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-monitors-alert-rules"
+description = "Enables the monitors_alert_rules command without any pre-configured scope."
+commands.allow = ["monitors_alert_rules"]
+
+[[permission]]
+identifier = "deny-monitors-alert-rules"
+description = "Denies the monitors_alert_rules command without any pre-configured scope."
+commands.deny = ["monitors_alert_rules"]

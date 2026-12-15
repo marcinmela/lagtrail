@@ -8,7 +8,9 @@
     `00:00:5e:00:53:xx`, `example.com`, and the synthetic LAN placeholders in `.privacy-allowlist`;
   - no usernames, home paths (`/Users/<name>`), personal e-mail addresses or secrets;
   - no captured real data (logs, `.pcap`, HAR files, databases). Fixtures are written by hand;
-  - no screenshot you have not looked at;
+  - no screenshot you have not looked at, and every screenshot that is committed, used in docs or
+    attached to a pull request, issue or release shows the UI in **English** (switch the language
+    in Settings first; take it on a synthetic database);
   - no `Co-Authored-By: Claude` trailers.
 
   Commits use the GitHub noreply address; merge with `gh pr merge --author-email <noreply>`.

@@ -14,7 +14,7 @@ default-run = "mynetdiag-app"
 wifi-spike = []
 # S04 spike (ADR 006): the chart benchmark window and the timer drift harness. Off by default;
 # never part of a release build.
-spikes = ["dep:objc2-foundation"]
+spikes = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -27,13 +27,20 @@ mynetdiag-platform = { path = "../../crates/mynetdiag-platform" }
 mynetdiag-probe = { path = "../../crates/mynetdiag-probe" }
 mynetdiag-report = { path = "../../crates/mynetdiag-report" }
 mynetdiag-store = { path = "../../crates/mynetdiag-store" }
+# Images from the UI (chart PNGs) arrive as base64 (S17).
+base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 # `float_roundtrip`: a report read back from the database equals the one stored (ADR 015).
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sys-locale = "0.3"
-tauri = { version = "2.13", features = ["tray-icon"] }
-# Save and open dialogs, called from Rust only (S19, ADR 023): no JavaScript API is granted.
+# `image-png`: a PNG becomes a clipboard image (S17).
+tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
+# Used from Rust only (the UI has no plugin permissions, ADR 003): the save and open dialogs for
+# exports and reports (S17, ADR 022; S19, ADR 023), the clipboard for images, system notifications
+# for alerts.
+tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
 tokio = { version = "1.54", features = ["macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
@@ -41,11 +48,38 @@ tokio = { version = "1.54", features = ["macros", "net", "rt", "sync", "time"] }
 tokio = { version = "1.54", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3", optional = true, default-features = false, features = [
+# S17: a snapshot of the web view for the whole-tab screenshot (WKWebView, ADR 022).
+block2 = "0.6"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "std",
+  "NSBitmapImageRep",
+  "NSImage",
+  "NSImageRep",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "NSData",
+  "NSDictionary",
+  "NSError",
+  "NSGeometry",
   "NSProcessInfo",
   "NSString",
 ] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "objc2-app-kit",
+  "WKSnapshotConfiguration",
+  "WKWebView",
+] }
 
-[lints]
-workspace = true
+# Same as `[workspace.lints]`, except `unsafe_code`: the whole-tab screenshot (S17, ADR 022) asks
+# WKWebView for a snapshot through Objective-C, which needs `unsafe`. `forbid` cannot be relaxed
+# per module, so it is `deny` here and only `commands/export.rs`'s `snapshot` module opts in with
+# `#[allow(unsafe_code)]`, as in `mynetdiag-platform` (ADR 005).
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

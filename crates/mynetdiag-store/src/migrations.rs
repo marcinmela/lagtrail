@@ -34,7 +34,12 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "s15_monitors",
         sql: include_str!("../migrations/0002_s15_monitors.sql"),
     },
-    // Next: number 3.
+    Migration {
+        number: 3,
+        name: "s17_alerts_annotations",
+        sql: include_str!("../migrations/0003_s17_alerts_annotations.sql"),
+    },
+    // Next: number 4.
 ];
 
 /// The schema version the code expects.

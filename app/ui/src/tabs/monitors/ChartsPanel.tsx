@@ -1,5 +1,8 @@
 import { Badge, Button, Group, Loader, Paper, Switch, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
+import { useMaskText } from '../../components/export/captureStore';
+import { uniqueNames } from '../../components/export/mask';
+import { ExportMenu, type ExportRequest } from '../../components/export/ExportMenu';
 import { useFormatDateTime, useT } from '../../i18n';
 import {
   failuresOption,
@@ -109,6 +112,8 @@ export function ChartsPanel({
     setZoom(next.to - next.from >= 0.95 * span ? null : { key, end, view: next });
 
   const shown = useMemo(() => comparedMonitors(monitors, selected), [monitors, selected]);
+  // While a screenshot hides addresses, the charts' names are masked too (S17).
+  const mask = useMaskText();
   const baseRequests = useMemo(
     () =>
       shown.map((m) => ({
@@ -130,6 +135,11 @@ export function ChartsPanel({
   const fine = useSeries(fineRequests);
   const gaps = useGaps(range.from, range.to);
 
+  // Masked names can collide; ECharts would merge their legend entries.
+  const names = useMemo(
+    () => uniqueNames(shown.map((m) => mask(monitorName(t, m)))),
+    [shown, mask, t],
+  );
   const series: ChartSeries[] = useMemo(
     () =>
       shown.flatMap((m, i) => {
@@ -146,14 +156,14 @@ export function ChartsPanel({
         return [
           {
             id: m.id,
-            name: monitorName(t, m),
+            name: names[i]!,
             color: PALETTE[i % PALETTE.length]!,
             rows,
             primary: i === 0,
           },
         ];
       }),
-    [shown, t, base.data, fine.data, fineRequests],
+    [shown, t, base.data, fine.data, fineRequests, names],
   );
 
   const chartGaps: ChartGap[] = useMemo(
@@ -201,6 +211,21 @@ export function ChartsPanel({
 
   const loading = base.fetching || fine.fetching;
   const shownResolution = fineRequests[0]?.resolution ?? baseRequests[0]?.resolution ?? 'raw';
+  // Data of what the chart shows: its monitors, the visible window, at its resolution
+  // (DESIGN §12.2, ADR 022).
+  const dataRequest = (format: ExportRequest['format']) => (): ExportRequest => ({
+    contents: 'monitorData',
+    format,
+    from: Math.round(view?.from ?? range.from),
+    to: Math.round(view?.to ?? range.to),
+    monitors: shown.map((m) => ({ id: m.id, name: monitorName(t, m) })),
+    resolution: shownResolution,
+  });
+  const dataItems = [
+    { label: t('shell-export-csv'), request: dataRequest('csv') },
+    { label: t('shell-export-json'), request: dataRequest('json') },
+    { label: t('shell-export-ndjson'), request: dataRequest('ndjson') },
+  ];
   // The chart elements stay mounted (ECharts draws once they have a size).
   const hidden = primary ? undefined : { display: 'none' };
   return (
@@ -228,6 +253,14 @@ export function ChartsPanel({
             <Badge variant="light" color="gray" tt="none" title={t('monitors-resolution-hint')}>
               {resolutionText(t, shownResolution)}
             </Badge>
+            {primary && (
+              <ExportMenu
+                chart={charts.topChart}
+                name="monitors-latency"
+                data={dataItems}
+                label={t('monitors-export-latency')}
+              />
+            )}
             {view && (
               <Button
                 size="compact-xs"
@@ -250,11 +283,21 @@ export function ChartsPanel({
         {charts.top}
       </Paper>
       <Paper withBorder radius="md" p="md" style={hidden}>
-        <Title order={4} mb={4}>
-          {t('monitors-chart-failures-title', {
-            per: bucketText(t, series[0]?.rows.failBucketMs ?? 60_000),
-          })}
-        </Title>
+        <Group justify="space-between" mb={4} gap="xs">
+          <Title order={4}>
+            {t('monitors-chart-failures-title', {
+              per: bucketText(t, series[0]?.rows.failBucketMs ?? 60_000),
+            })}
+          </Title>
+          {primary && (
+            <ExportMenu
+              chart={charts.bottomChart}
+              name="monitors-failures"
+              data={dataItems}
+              label={t('monitors-export-failures')}
+            />
+          )}
+        </Group>
         {charts.bottom}
       </Paper>
     </>

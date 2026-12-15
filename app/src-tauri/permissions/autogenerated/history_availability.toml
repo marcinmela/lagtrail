@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-history-availability"
+description = "Enables the history_availability command without any pre-configured scope."
+commands.allow = ["history_availability"]
+
+[[permission]]
+identifier = "deny-history-availability"
+description = "Denies the history_availability command without any pre-configured scope."
+commands.deny = ["history_availability"]

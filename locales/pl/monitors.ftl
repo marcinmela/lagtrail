@@ -31,6 +31,7 @@ monitors-state-warn = Uwaga
 monitors-state-down = Awaria
 monitors-state-off = Wył.
 monitors-state-waiting = Czeka
+monitors-state-alert = Alert
 monitors-every-seconds = { $n } s
 monitors-every-minutes = { $n } min
 monitors-every-hours = { $n } h
@@ -137,7 +138,6 @@ monitors-unit-seconds = sekundy
 monitors-unit-minutes = minuty
 monitors-unit-hours = godziny
 monitors-retention = Przechowywanie: surowe próbki 14 dni, potem agregaty 1-minutowe, 5-minutowe i godzinne.
-monitors-alerts-later = Alerty: jeszcze niedostępne w tej wersji.
 monitors-invalid-target = Wpisz nazwę hosta lub adres, który ten typ przyjmuje.
 monitors-invalid-port = Wpisz port od 1 do 65535.
 monitors-invalid-count = Wpisz od 1 do 10 zapytań na cykl.
@@ -196,3 +196,47 @@ monitors-template-updated =
        *[many] Zmieniono { $count } istniejących monitorów.
     }
 monitors-template-nothing = Masz już wszystkie te monitory.
+
+## Alerty (S17, ADR 022). Powiadomienia tworzy Rust.
+
+monitors-alert-auto-name = { $kind } { $target }
+monitors-alert-raised-title = Alert: { $monitor }
+monitors-alert-body-failures = Przekroczenia czasu i błędy powyżej { $threshold } % przez { $minutes } min (najgorsza minuta: { $peak } %).
+monitors-alert-body-latency-p50 = Mediana opóźnienia powyżej { $threshold } ms przez { $minutes } min (najgorsza minuta: { $peak } ms).
+monitors-alert-body-latency-p95 = 95. percentyl opóźnienia powyżej { $threshold } ms przez { $minutes } min (najgorsza minuta: { $peak } ms).
+monitors-alert-diagnosing = Uruchomiono pełną diagnostykę.
+monitors-alert-cleared-title = Rozwiązane: { $monitor }
+monitors-alert-cleared-body = Problem trwał { $minutes } min.
+
+## Reguły alertów w edytorze (S17)
+
+monitors-alert-title = Alerty
+monitors-alert-add = Dodaj alert
+monitors-alert-none = Brak alertów. Reguła powiadamia, gdy problem trwa, a nie przy pojedynczym skoku.
+monitors-alert-save-first = Zapisz monitor, aby dodać alerty.
+monitors-alert-metric-failures = Przekroczenia czasu i błędy
+monitors-alert-metric-latency-p50 = Mediana opóźnienia
+monitors-alert-metric-latency-p95 = 95. percentyl opóźnienia
+monitors-alert-field-metric = Gdy
+monitors-alert-field-threshold = przekracza ({ $unit })
+monitors-alert-field-trigger = przez (minuty)
+monitors-alert-field-clear = wyłącz po (minuty)
+monitors-alert-field-notify = Powiadomienie systemowe
+monitors-alert-field-diagnose = Uruchom pełną diagnostykę
+monitors-alert-hysteresis-hint = Włącza się po { $trigger } kolejnych zmierzonych minutach powyżej progu, wyłącza po { $clear } poniżej. Minuty bez pomiarów (uśpienie, pauza) nie liczą się do żadnej z tych wartości.
+monitors-alert-invalid-threshold = Podaj próg od 0 do poniżej 100 % (lub 60 000 ms).
+monitors-alert-invalid-minutes = Podaj od 1 do 120 minut.
+monitors-alert-save = Zapisz alert
+monitors-alert-edit = Zmień alert
+monitors-alert-delete = Usuń alert
+monitors-alert-summary = { $metric } > { $threshold } { $unit } przez { $trigger } min → { $actions } (wyłącza się po { $clear } min)
+monitors-alert-action-notify = powiadomienie systemowe
+monitors-alert-action-diagnose = pełna diagnostyka
+monitors-alert-action-timeline = tylko oś czasu
+monitors-alert-phase-ok = OK
+monitors-alert-phase-pending = Obserwacja
+monitors-alert-phase-raised = Alert
+monitors-alert-phase-clearing = Wygasa
+monitors-alert-active-since = Od { $time }
+monitors-export-latency = Eksportuj wykres opóźnienia
+monitors-export-failures = Eksportuj wykres niepowodzeń

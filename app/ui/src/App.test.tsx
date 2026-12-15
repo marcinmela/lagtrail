@@ -37,9 +37,13 @@ function source(systemLocales: string[]): CatalogSource {
 
 async function navLabels() {
   const nav = await screen.findByRole('navigation');
-  return within(nav)
-    .getAllByRole('button')
-    .map((button) => button.textContent);
+  return (
+    within(nav)
+      .getAllByRole('button')
+      // The tabs only, not the screenshot button below them (S17).
+      .filter((button) => !button.hasAttribute('data-capture'))
+      .map((button) => button.textContent)
+  );
 }
 
 describe('sidebar', () => {

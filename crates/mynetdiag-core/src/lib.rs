@@ -9,12 +9,16 @@
 //! - [`scan`] (S08): running a suite, and invalidating the run when the network changes.
 //! - [`network`] (S12): recognizing a network again, for the names the user gives networks.
 //! - [`changes`] (S11): the network change watcher bridged into a run, for the CLI and the app.
-//! - [`monitor`] (S15): monitors, the scheduler and its executor (ADR 019).
+//! - [`monitor`] (S15): monitors, the scheduler and its executor (ADR 019); alerts with
+//!   hysteresis (S17, ADR 022).
+//! - [`export`] (S17): CSV, NDJSON and JSON export of samples, aggregates, runs and the timeline
+//!   (ADR 022).
 //!
 //! Results are measurements and statuses (enums and numbers); findings and evidence levels are
 //! the diagnosis engine's job (`mynetdiag-diagnosis`, ADR 014).
 
 pub mod changes;
+pub mod export;
 pub mod fingerprint;
 pub mod monitor;
 pub mod network;
