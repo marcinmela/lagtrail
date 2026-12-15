@@ -14,7 +14,10 @@
     counter(page).display("1 / 1", both: true)
   },
 )
-#set text(font: "Libertinus Serif", size: 10.5pt, lang: doc.language)
+// Typst takes the language and the region apart (`pt-BR` → `pt`, `BR`).
+#let tag = doc.language.split("-")
+#set text(font: "Libertinus Serif", size: 10.5pt, lang: lower(tag.at(0)))
+#set text(region: upper(tag.at(1))) if tag.len() > 1 and tag.at(1).len() == 2
 #set par(leading: 0.6em)
 #show raw: set text(font: "DejaVu Sans Mono", size: 9pt)
 #show heading.where(level: 1): set text(size: 19pt)

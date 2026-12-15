@@ -31,3 +31,7 @@ lopdf = { version = "0.48", default-features = false }
 
 [lints]
 workspace = true
+
+[[example]]
+name = "sample"
+required-features = ["pdf"]

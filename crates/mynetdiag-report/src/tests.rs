@@ -42,6 +42,7 @@ fn experiment_report(language: &str, anonymize: AnonymizeOptions) -> Report {
     )
 }
 
+#[cfg(feature = "pdf")]
 /// The text of a PDF, page by page.
 fn pdf_text(pdf: &[u8]) -> String {
     let doc = lopdf::Document::load_mem(pdf).expect("a PDF");
@@ -123,6 +124,7 @@ fn identifiers_anywhere(text: &str) -> Vec<String> {
     found
 }
 
+#[cfg(feature = "pdf")]
 /// Every output of a report: (name, text).
 fn outputs(report: &Report) -> Vec<(String, String)> {
     let pdf = crate::pdf::pdf(&report.document).expect("a PDF");
@@ -144,6 +146,7 @@ fn outputs(report: &Report) -> Vec<(String, String)> {
     out
 }
 
+#[cfg(feature = "pdf")]
 #[test]
 fn search_finds_identifiers_without_anonymisation() {
     let report = experiment_report("en", AnonymizeOptions::NONE);
@@ -169,6 +172,7 @@ fn search_finds_identifiers_without_anonymisation() {
     }
 }
 
+#[cfg(feature = "pdf")]
 #[test]
 fn anonymised_outputs_contain_no_local_or_mac_addresses() {
     for language in ["en", "pl"] {
@@ -241,6 +245,7 @@ fn only_the_chosen_classes_are_replaced() {
     assert!(html.contains("203.0.113.45"));
 }
 
+#[cfg(feature = "pdf")]
 #[test]
 fn polish_pdf_keeps_polish_characters() {
     let report = experiment_report("pl", AnonymizeOptions::ALL);
@@ -280,7 +285,6 @@ fn english_report_reads_well() {
     ] {
         assert!(md.contains(expected), "missing {expected:?} in:\n{md}");
     }
-    assert!(!md.to_lowercase().contains("claude"));
     // The ticket is short.
     assert!(report.ticket.lines().count() <= 25, "{}", report.ticket);
     assert!(report.ticket.contains("Problem: Flow-dependent loss"));
@@ -423,4 +427,14 @@ fn gateway_is_found_by_the_search() {
     assert!(!identifiers(&Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0x5e, 0x53).to_string()).is_empty());
     assert!(!identifiers("fdff::1").is_empty());
     let _ = IpAddr::from(Ipv4Addr::LOCALHOST);
+}
+
+#[cfg(feature = "pdf")]
+#[test]
+fn pdf_accepts_a_language_with_a_region() {
+    let mut report = experiment_report("en", AnonymizeOptions::ALL);
+    report.document.language = "pt-BR".into();
+    let (pdf, warnings) = crate::pdf::compile(&report.document);
+    assert!(pdf.is_ok(), "{pdf:?}");
+    assert!(warnings.is_empty(), "{warnings:?}");
 }

@@ -106,6 +106,10 @@ Acceptance:
   - An SSID or a host name is found only when registered.
   - A public address written in an unusual form (reversed octets, hexadecimal) is not found.
   - A run's fingerprint has no SSID yet, so the SSID option replaces nothing until S20.
+  - The public address's origin (the AS and its announced prefix, for example a /24) stays when
+    the public address is hidden: in the environment ("Provider (AS)") and in the raw data
+    (`data/runs.ndjson`). It narrows the user down to the provider's block, not to one line. Hiding
+    it too would need a fifth option.
 
 ### 3. PDF through Typst 0.15 as a library (R7)
 
@@ -128,10 +132,14 @@ Acceptance:
   | `mynetdiag-app` with S19                                              | 50.8 MB | 43.3 MB     |
   | Spike: Typst, the four fonts and a minimal world (empty Rust: 0.5 MB) | —       | 30.8 MB     |
   | Spike with the `fonts` feature instead                                | —       | about 39 MB |
+  - The template passes only the language subtag to Typst, plus the region when there is one
+    (`pt-BR` → `lang: "pt"`, `region: "BR"`), so a language from a translation pack works too.
   - A 5-page report (the demo with the appendix) takes about 10 ms to lay out and write once the
     fonts are loaded. A PDF without the appendix has 3 pages and is about 150 KB.
-  - Build cost: Typst adds 227 crates to `Cargo.lock`. The app's release build with S19, from the warm cache of the build before it, took 4 min 05 s (568 s of CPU). The release spike took 56 s of wall time
-    (320 s of CPU) on this Mac from a clean target. CI builds debug, where the cost is smaller.
+  - Build cost: Typst adds 227 crates to `Cargo.lock`. The app's release build with S19, from
+    the warm cache of the build before it, took 4 min 05 s (568 s of CPU). The release spike
+    took 56 s of wall time (320 s of CPU) on this Mac from a clean target. CI builds debug, where
+    the cost is smaller.
   - A universal macOS build carries the code twice.
 
 - **Licences of the new crates** (`cargo tree --format "{p} {l}"`): mostly MIT and/or Apache-2.0,
