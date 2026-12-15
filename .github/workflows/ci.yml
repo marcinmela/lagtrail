@@ -75,3 +75,70 @@ jobs:
         run: cargo test --workspace --locked
       - name: Build app (no installer)
         run: npm run tauri -- build --debug --no-bundle
+
+  # Report only (ADR 024): no threshold, not a required check, nothing sent outside GitHub.
+  coverage:
+    name: Coverage (macos-latest, report only)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: llvm-tools
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --version 0.9.4 --locked
+      - name: UI coverage (npm run test:coverage)
+        run: npm run test:coverage
+      - name: Rust coverage (cargo llvm-cov)
+        run: |
+          cargo llvm-cov --workspace --locked --no-report
+          mkdir -p target/coverage/rust
+          cargo llvm-cov report --lcov --output-path target/coverage/rust/lcov.info
+          cargo llvm-cov report --html --output-dir target/coverage/rust
+          cargo llvm-cov report --summary-only > target/coverage/rust/summary.txt
+      - name: Job summary
+        run: |
+          {
+            echo '## Coverage (macOS, report only)'
+            echo
+            echo '### Rust (`cargo llvm-cov --workspace`)'
+            echo
+            echo '```'
+            head -n 2 target/coverage/rust/summary.txt
+            tail -n 1 target/coverage/rust/summary.txt
+            echo '```'
+            echo
+            echo '### UI (`npm run test:coverage`)'
+            echo
+            echo '```'
+            head -n 4 target/coverage/ui/summary.txt
+            echo '```'
+            echo
+            echo '<details><summary>Rust, per file</summary>'
+            echo
+            echo '```'
+            cat target/coverage/rust/summary.txt
+            echo '```'
+            echo
+            echo '</details>'
+            echo
+            echo '<details><summary>UI, per file</summary>'
+            echo
+            echo '```'
+            cat target/coverage/ui/summary.txt
+            echo '```'
+            echo
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: target/coverage/
+          retention-days: 14
+          if-no-files-found: error

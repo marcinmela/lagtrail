@@ -43,5 +43,13 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // `npm run test:coverage` only (ADR 024): every source file counts, also one no test loads.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/spikes/**', 'src/**/*.d.ts'],
+      reporter: ['text-summary', ['text', { file: 'summary.txt' }], 'lcov', 'html'],
+      reportsDirectory: path.join(repoRoot, 'target/coverage/ui'),
+    },
   },
 });

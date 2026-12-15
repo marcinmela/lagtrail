@@ -175,6 +175,15 @@ npm test                  # UI tests
 cargo test --workspace    # Rust tests
 ```
 
+To measure test coverage ([ADR 024](docs/adr/024-test-coverage.md)):
+
+```bash
+npm run test:coverage                        # UI, report in target/coverage/ui
+rustup component add llvm-tools             # once
+cargo install cargo-llvm-cov --locked        # once
+cargo llvm-cov --workspace --html            # Rust, report in target/llvm-cov/html
+```
+
 At this stage the app opens with its navigation, themes and language switch, but the tabs are
 still empty.
 
