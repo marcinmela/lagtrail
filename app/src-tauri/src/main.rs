@@ -46,6 +46,7 @@ fn main() {
     };
 
     let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             commands::i18n::prepare_translations_dir(app.handle());
             let data_dir = db::data_dir(app.handle());

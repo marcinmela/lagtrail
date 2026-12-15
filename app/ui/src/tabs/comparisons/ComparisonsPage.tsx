@@ -15,12 +15,13 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconDots, IconFlask, IconPlus, IconX } from '@tabler/icons-react';
+import { IconDots, IconFileReport, IconFlask, IconPlus, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useAppEvent } from '../../api';
 import { comparisonsError } from './errors';
 import { useFormatDateTime, useT } from '../../i18n';
 import { useScanStore } from '../../state/scanStore';
+import { openReport } from '../reports/store';
 import { ConclusionsCard } from './ConclusionsCard';
 import { MatrixCard } from './MatrixCard';
 import {
@@ -222,6 +223,21 @@ export function ComparisonsPage() {
             />
           )}
           {!demo && view && view.experiment.id !== null && <ExperimentMenu view={view} />}
+          {view && view.columns.length > 0 && (
+            <Button
+              variant="default"
+              leftSection={<IconFileReport size={16} />}
+              onClick={() =>
+                openReport(
+                  view.experiment.id === null
+                    ? { kind: 'demo' }
+                    : { kind: 'experiment', id: view.experiment.id },
+                )
+              }
+            >
+              {t('reports-open')}
+            </Button>
+          )}
           {!demo && (
             <Button
               variant="default"

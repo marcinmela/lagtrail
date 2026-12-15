@@ -131,42 +131,12 @@ pub struct ComparisonsView {
 
 /// The message id of a change's title (with `.how` and `.tests` attributes).
 pub fn change_id(change: Change) -> &'static str {
-    match change {
-        Change::Baseline => "comparisons-change-baseline",
-        Change::Repeat => "comparisons-change-repeat",
-        Change::ToCable => "comparisons-change-to-cable",
-        Change::ToWifi => "comparisons-change-to-wifi",
-        Change::WifiBand => "comparisons-change-wifi-band",
-        Change::SoftwareOff => "comparisons-change-software-off",
-        Change::OtherDns => "comparisons-change-other-dns",
-        Change::RouterRestart => "comparisons-change-router-restart",
-        Change::BypassRouter => "comparisons-change-bypass-router",
-        Change::OtherRouter => "comparisons-change-other-router",
-        Change::OtherNetwork => "comparisons-change-other-network",
-    }
+    experiments::messages::change(change)
 }
 
 /// The message id of a conclusion.
 pub fn conclusion_id(id: ConclusionId) -> &'static str {
-    match id {
-        ConclusionId::LinkRuledOut => "comparisons-conclusion-link-ruled-out",
-        ConclusionId::OnlyWifi => "comparisons-conclusion-only-wifi",
-        ConclusionId::OnlyCable => "comparisons-conclusion-only-cable",
-        ConclusionId::ComputerRuledOut => "comparisons-conclusion-computer-ruled-out",
-        ConclusionId::FaultFollowsComputer => "comparisons-conclusion-fault-follows-computer",
-        ConclusionId::OtherNetworkSaysNothing => "comparisons-conclusion-other-network",
-        ConclusionId::ClearedByChange => "comparisons-conclusion-cleared-by-change",
-        ConclusionId::Intermittent => "comparisons-conclusion-intermittent",
-        ConclusionId::ClearedByRestart => "comparisons-conclusion-cleared-by-restart",
-        ConclusionId::RestartDidNotHelp => "comparisons-conclusion-restart-did-not-help",
-        ConclusionId::RouterIsCause => "comparisons-conclusion-router-is-cause",
-        ConclusionId::BeyondRouter => "comparisons-conclusion-beyond-router",
-        ConclusionId::RouterOrIspSession => "comparisons-conclusion-router-or-isp-session",
-        ConclusionId::IfItReturns => "comparisons-conclusion-if-it-returns",
-        ConclusionId::NotUsable => "comparisons-conclusion-not-usable",
-        ConclusionId::NeedMoreRuns => "comparisons-conclusion-need-more-runs",
-        ConclusionId::NoFault => "comparisons-conclusion-no-fault",
-    }
+    experiments::messages::conclusion(id)
 }
 
 /// A stored run of an experiment, or one of the demo.

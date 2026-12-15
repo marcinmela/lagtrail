@@ -1,0 +1,460 @@
+{
+  "document": {
+    "anonymized": {
+      "localAddresses": true,
+      "macAddresses": true,
+      "publicAddress": true,
+      "ssid": true
+    },
+    "anonymizedNote": "Values in brackets, such as [local-1] or [mac-1], replace addresses and names that identify this network. The same value has the same replacement throughout the report.",
+    "footer": "Made with MyNetDiag 0.1.0 on 2026-12-15 07:00.",
+    "format": 1,
+    "generated": 1797314400000,
+    "language": "en",
+    "sections": [
+      {
+        "blocks": [
+          {
+            "text": "MyNetDiag tested this internet connection 5 times, between 2026-12-01 09:50 and 2026-12-01 10:30.",
+            "type": "paragraph"
+          },
+          {
+            "text": "The main problem found: Flow-dependent loss (evidence level: certain). 2 of 5 runs show it.",
+            "type": "paragraph"
+          },
+          {
+            "text": "14 connections (flows) never got an answer, while the others always did. Random loss does not do that (p = 3·10⁻⁴⁴). Anything that uses an affected connection fails, DNS included.",
+            "type": "paragraph"
+          },
+          {
+            "text": "One thing was changed at a time to narrow the cause down:",
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              "Cable, port, dock and network card ruled out: the same fault over cable and Wi-Fi (A, B).",
+              "This computer works on another network (C), while yours shows the fault (A, B): the computer is fine.",
+              "After the router restart the fault cleared (D, E).",
+              "Cause: the router (NAT) or the provider's session. They cannot be told apart, because the restart changed both at once."
+            ],
+            "type": "list"
+          },
+          {
+            "text": "In the newest run on this network (E, 2026-12-01 10:30) the problem was gone.",
+            "type": "paragraph"
+          }
+        ],
+        "id": "summary",
+        "title": "Summary"
+      },
+      {
+        "blocks": [
+          {
+            "fields": [
+              {
+                "label": "Test suite",
+                "value": "Quick scan (the same tests in every run)"
+              },
+              {
+                "label": "Run analysed",
+                "value": "B · Wi-Fi · 2026-12-01 10:00"
+              },
+              {
+                "label": "Main finding",
+                "value": "Flow-dependent loss (certain)"
+              },
+              {
+                "label": "Possible locations",
+                "value": "router (internet side, NAT) (certain), internet provider (certain)"
+              },
+              {
+                "label": "Ruled out",
+                "value": "services (DNS)"
+              }
+            ],
+            "type": "fields"
+          },
+          {
+            "text": "Where the problem sits:",
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              "The dead connections get no further than hop 1: A dead connection gets answers up to hop 1, while a working one goes further. Its packets, or the answers about them, are lost after that hop.",
+              "Router or internet provider: cannot be told apart from here: The router's internet side (NAT) and the provider's network look the same from this computer. Connecting without the router, or a router restart after saving the evidence, tells them apart."
+            ],
+            "type": "list"
+          },
+          {
+            "text": "Why we think so:",
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              "Flow test: flow-dependent loss",
+              "Dead flows (never answered): 14",
+              "Share of dead flows: 47%",
+              "Flows that always or never work: 100%",
+              "Protocols with flow-dependent loss: 3",
+              "Chance of this under random loss: p = 3·10⁻⁴⁴",
+              "Flows tested: 30",
+              "Lost attempts in the flow test: 47%",
+              "Queries to this computer's DNS servers lost: 50%"
+            ],
+            "type": "list"
+          }
+        ],
+        "id": "technical",
+        "title": "Technical summary"
+      },
+      {
+        "blocks": [
+          {
+            "fields": [
+              {
+                "label": "How the computer is connected",
+                "value": "Cable (en5), Wi-Fi (en0)"
+              },
+              {
+                "label": "Provider (AS)",
+                "value": "AS64500 ExampleNet"
+              },
+              {
+                "label": "Public address",
+                "value": "[public-1]"
+              },
+              {
+                "label": "Router (gateway)",
+                "value": "[local-1] · MAC [mac-1]"
+              },
+              {
+                "label": "First hop at the provider",
+                "value": "198.51.100.1"
+              },
+              {
+                "label": "DNS servers",
+                "value": "192.0.2.1, 192.0.2.2"
+              },
+              {
+                "label": "VPN",
+                "value": "off"
+              },
+              {
+                "label": "Problem observed",
+                "value": "from 2026-12-01 09:50 to 2026-12-01 10:00 (runs A, B)"
+              }
+            ],
+            "type": "fields"
+          }
+        ],
+        "id": "environment",
+        "title": "Environment"
+      },
+      {
+        "blocks": [
+          {
+            "text": "The findings of run B (2026-12-01 10:00), each with its evidence level: certain, strong, circumstantial, or cannot be determined from this computer.",
+            "type": "paragraph"
+          },
+          {
+            "detail": "14 connections (flows) never got an answer, while the others always did. Random loss does not do that (p = 3·10⁻⁴⁴). Anything that uses an affected connection fails, DNS included.",
+            "evidence": [
+              "Flow test: flow-dependent loss",
+              "Dead flows (never answered): 14",
+              "Share of dead flows: 47%",
+              "Flows that always or never work: 100%",
+              "Protocols with flow-dependent loss: 3",
+              "Chance of this under random loss: p = 3·10⁻⁴⁴",
+              "Flows tested: 30",
+              "Lost attempts in the flow test: 47%",
+              "Queries to this computer's DNS servers lost: 50%"
+            ],
+            "kind": "problem",
+            "level": "certain",
+            "title": "Flow-dependent loss",
+            "type": "finding"
+          },
+          {
+            "detail": "A dead connection gets answers up to hop 1, while a working one goes further. Its packets, or the answers about them, are lost after that hop.",
+            "evidence": [
+              "No replies reach the interface; the dead flow stops after hop 1",
+              "Interface counter, dead flows compared with working ones: -0.04",
+              "A dead flow got answers up to hop: 1"
+            ],
+            "kind": "location",
+            "level": "circumstantial",
+            "title": "The dead connections get no further than hop 1",
+            "type": "finding"
+          },
+          {
+            "detail": "The router's internet side (NAT) and the provider's network look the same from this computer. Connecting without the router, or a router restart after saving the evidence, tells them apart.",
+            "evidence": [
+              "A dead flow got answers up to hop: 1",
+              "Protocols with flow-dependent loss: 3"
+            ],
+            "kind": "location",
+            "level": "cannot be determined from here",
+            "title": "Router or internet provider: cannot be told apart from here",
+            "type": "finding"
+          },
+          {
+            "detail": "Tests of the router were skipped. This is a permission, not a fault of the network.",
+            "evidence": [],
+            "kind": "warning",
+            "level": "certain",
+            "title": "macOS blocks this app's access to the local network",
+            "type": "finding"
+          },
+          {
+            "text": "Observed, but not faults:",
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              "Pings to some addresses always fail: One address never answered a ping while others always did. Pings are split into flows too, so this is the same flow-dependent loss, not a server that is down.",
+              "A router limits its answers to traceroute: A router on the path skips some answers while later ones answer: it limits the replies it sends itself. This is not loss.",
+              "A router on the path never answers traceroute: A router never answers while later ones do. It forwards traffic but does not reply to traceroute. This is not loss."
+            ],
+            "type": "list"
+          }
+        ],
+        "id": "evidence",
+        "title": "Evidence"
+      },
+      {
+        "blocks": [
+          {
+            "text": "The same test suite ran 5 times, each after one change.",
+            "type": "paragraph"
+          },
+          {
+            "columns": [
+              "Test",
+              "A · Cable",
+              "B · Wi-Fi",
+              "C · Other network",
+              "D · Wi-Fi",
+              "E · Cable"
+            ],
+            "note": "— means not measured.",
+            "rows": [
+              [
+                "Change made before the run",
+                "Current state",
+                "Wi-Fi instead of cable",
+                "Again, without a change",
+                "Router restart",
+                "Cable instead of Wi-Fi"
+              ],
+              [
+                "Network",
+                "this network, before restart",
+                "this network, before restart",
+                "different network",
+                "this network, after restart",
+                "this network, after restart"
+              ],
+              [
+                "Gateway · interface",
+                "[local-1] · en5",
+                "[local-1] · en0",
+                "[local-2] · en0",
+                "[local-1] · en0",
+                "[local-1] · en5"
+              ],
+              [
+                "First ISP hop",
+                "198.51.100.1",
+                "198.51.100.1",
+                "198.51.100.200",
+                "198.51.100.1",
+                "198.51.100.1"
+              ],
+              [
+                "Provider (AS)",
+                "AS64500 ExampleNet",
+                "AS64500 ExampleNet",
+                "AS64501 ExampleMobile",
+                "AS64500 ExampleNet",
+                "AS64500 ExampleNet"
+              ],
+              [
+                "UDP/53 (DNS): good flows",
+                "50% (5/10)",
+                "50% (5/10)",
+                "100% (10/10)",
+                "100% (10/10)",
+                "100% (10/10)"
+              ],
+              [
+                "TCP 443: good flows",
+                "60% (6/10)",
+                "60% (6/10)",
+                "100% (10/10)",
+                "100% (10/10)",
+                "100% (10/10)"
+              ],
+              [
+                "Ping: good flows",
+                "50% (5/10)",
+                "50% (5/10)",
+                "100% (10/10)",
+                "100% (10/10)",
+                "100% (10/10)"
+              ],
+              ["Ping: addresses answering", "2 / 3", "2 / 3", "3 / 3", "3 / 3", "3 / 3"],
+              ["System DNS: queries answered", "5 / 10", "5 / 10", "5 / 5", "10 / 10", "10 / 10"],
+              ["Dead flows", "yes (14 of 30)", "yes (14 of 30)", "no", "no", "no"],
+              ["Verdict", "Fault", "Fault", "OK", "OK", "OK"]
+            ],
+            "type": "table"
+          },
+          {
+            "text": "Automatic conclusions",
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              "Cable, port, dock and network card ruled out: the same fault over cable and Wi-Fi (A, B).",
+              "This computer works on another network (C), while yours shows the fault (A, B): the computer is fine.",
+              "C has a different network fingerprint: it says nothing about your router.",
+              "After the router restart the fault cleared (D, E).",
+              "Cause: the router (NAT) or the provider's session. They cannot be told apart, because the restart changed both at once.",
+              "If it returns: save the evidence first, then bypass the router."
+            ],
+            "type": "list"
+          }
+        ],
+        "id": "experiment",
+        "title": "Experiments"
+      },
+      {
+        "blocks": [
+          {
+            "columns": ["Run", "Time", "Change made before it", "Network", "Result"],
+            "note": null,
+            "rows": [
+              [
+                "A",
+                "2026-12-01 09:50",
+                "Current state",
+                "this network · Cable",
+                "Fault: Flow-dependent loss"
+              ],
+              [
+                "B",
+                "2026-12-01 10:00",
+                "Wi-Fi instead of cable",
+                "this network · Wi-Fi",
+                "Fault: Flow-dependent loss"
+              ],
+              [
+                "C",
+                "2026-12-01 10:10",
+                "Again, without a change",
+                "different network · Wi-Fi",
+                "OK: No problem found"
+              ],
+              [
+                "D",
+                "2026-12-01 10:25",
+                "Router restart",
+                "this network · Wi-Fi",
+                "OK: No problem found"
+              ],
+              [
+                "E",
+                "2026-12-01 10:30",
+                "Cable instead of Wi-Fi",
+                "this network · Cable",
+                "OK: No problem found"
+              ]
+            ],
+            "type": "table"
+          },
+          {
+            "text": "Already tried:",
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              "Wi-Fi instead of cable (B): Fault",
+              "Router restart (D): OK",
+              "Cable instead of Wi-Fi (E): OK"
+            ],
+            "type": "list"
+          }
+        ],
+        "id": "timeline",
+        "title": "Timeline"
+      },
+      {
+        "blocks": [
+          {
+            "text": "These are observations from the customer's side. We cannot see inside your network, so we ask you to check:",
+            "type": "paragraph"
+          },
+          {
+            "items": [
+              "the aggregated links (LAG, ECMP) and load-balanced paths towards this customer: some connections, told apart by their addresses and ports, are always dropped while the others always work.",
+              "your logs for the customer's session and NAT before the router restart: the restart renewed the session with you, and the fault cleared at the same time."
+            ],
+            "type": "list"
+          }
+        ],
+        "id": "requests",
+        "title": "Requests"
+      }
+    ],
+    "subtitle": "Experiment “Lost DNS” · 2026-12-01 · times in UTC+01:00",
+    "title": "Internet connection report"
+  },
+  "ignored": [],
+  "manifest": {
+    "anonymized": {
+      "localAddresses": true,
+      "macAddresses": true,
+      "publicAddress": true,
+      "ssid": true
+    },
+    "app": "MyNetDiag",
+    "appVersion": "0.1.0",
+    "created": 1797314400000,
+    "files": [
+      {
+        "path": "report.json",
+        "sha256": "f27e7bc44abc79a164e4b662d34f47c8b4387b06623c112d4a1a0fa9be9f0934",
+        "size": 14885
+      },
+      {
+        "path": "report.html",
+        "sha256": "87fcb97f513e24cdcbc60e3df97020ef324309e63470c3c1d15821352aa208bd",
+        "size": 11188
+      },
+      {
+        "path": "report.md",
+        "sha256": "09da9cc3192e59b7d3a670fc544d7c8c0d4226d6317f0dc290a3f0395f63b02f",
+        "size": 8055
+      },
+      {
+        "path": "ticket.txt",
+        "sha256": "2dc30e8c22b0b3fed3bdcc691ae32e266a7b283b2495ba3defe3b5ae79336d04",
+        "size": 900
+      },
+      {
+        "path": "data/matrix.csv",
+        "sha256": "164043b1c0e6b41cd4ebc460fc958ac124a0280781dec0fc69e842901a01a707",
+        "size": 1101
+      }
+    ],
+    "format": "mynetdiag-evidence-bundle",
+    "language": "en",
+    "replaced": {
+      "localAddress": 2,
+      "macAddress": 1,
+      "publicAddress": 1
+    },
+    "version": 1
+  },
+  "ticket": "Internet connection problem\n\nProblem: Flow-dependent loss (evidence level: certain). Seen in 2 of 5 tests between 2026-12-01 09:50 and 2026-12-01 10:30.\nEvidence:\n- Flow test: flow-dependent loss\n- Dead flows (never answered): 14\n- Share of dead flows: 47%\n- Flows that always or never work: 100%\nConnection: AS64500 ExampleNet, public address [public-1].\nAlready tried:\n- Wi-Fi instead of cable: Fault\n- Router restart: OK\n- Cable instead of Wi-Fi: OK\nPlease check:\n- the aggregated links (LAG, ECMP) and load-balanced paths towards this customer: some connections, told apart by their addresses and ports, are always dropped while the others always work.\n- your logs for the customer's session and NAT before the router restart: the restart renewed the session with you, and the fault cleared at the same time.\n\nThe full report with the measurements is attached. MyNetDiag 0.1.0, 2026-12-15 07:00.\n"
+}

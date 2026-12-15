@@ -25,12 +25,15 @@ mynetdiag-diagnosis = { path = "../../crates/mynetdiag-diagnosis" }
 mynetdiag-i18n.workspace = true
 mynetdiag-platform = { path = "../../crates/mynetdiag-platform" }
 mynetdiag-probe = { path = "../../crates/mynetdiag-probe" }
+mynetdiag-report = { path = "../../crates/mynetdiag-report" }
 mynetdiag-store = { path = "../../crates/mynetdiag-store" }
 serde = { version = "1", features = ["derive"] }
 # `float_roundtrip`: a report read back from the database equals the one stored (ADR 015).
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sys-locale = "0.3"
 tauri = { version = "2.13", features = ["tray-icon"] }
+# Save and open dialogs, called from Rust only (S19, ADR 023): no JavaScript API is granted.
+tauri-plugin-dialog = "2"
 tokio = { version = "1.54", features = ["macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]

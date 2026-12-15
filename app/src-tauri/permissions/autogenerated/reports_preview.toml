@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reports-preview"
+description = "Enables the reports_preview command without any pre-configured scope."
+commands.allow = ["reports_preview"]
+
+[[permission]]
+identifier = "deny-reports-preview"
+description = "Denies the reports_preview command without any pre-configured scope."
+commands.deny = ["reports_preview"]
