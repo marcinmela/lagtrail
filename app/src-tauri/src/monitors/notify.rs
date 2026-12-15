@@ -27,13 +27,20 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, notices: Vec<AlertNotice>) {
     let state = app.state::<AppState>();
     for notice in notices {
         let mut diagnosing = false;
-        if notice.raised && notice.diagnose && cooldown_passed(now_ms()) {
+        if notice.raised
+            && notice.diagnose
+            && let Some(previous) = take_cooldown(now_ms())
+        {
             match state.start_scan() {
                 Ok(run_id) => {
                     diagnosing = true;
                     record_run(&state, notice.event_id, run_id);
                 }
-                Err(e) => eprintln!("alerts: automatic diagnostics not started: {e:?}"),
+                Err(e) => {
+                    // Not started (a scan is running): the next alert may try again.
+                    restore_cooldown(previous);
+                    eprintln!("alerts: automatic diagnostics not started: {e:?}");
+                }
             }
         }
         state.bus.emit(AppEvent::AlertChanged {
@@ -51,14 +58,18 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, notices: Vec<AlertNotice>) {
     }
 }
 
-/// Takes the cooldown if it has passed.
-fn cooldown_passed(now: i64) -> bool {
+/// Takes the cooldown if it has passed; returns the time it held before, to put back if the scan
+/// does not start.
+fn take_cooldown(now: i64) -> Option<Option<i64>> {
     let mut last = LAST_AUTO_RUN.lock().unwrap_or_else(|e| e.into_inner());
     if last.is_some_and(|t| now - t < DIAGNOSE_COOLDOWN_MS) {
-        return false;
+        return None;
     }
-    *last = Some(now);
-    true
+    Some(last.replace(now))
+}
+
+fn restore_cooldown(previous: Option<i64>) {
+    *LAST_AUTO_RUN.lock().unwrap_or_else(|e| e.into_inner()) = previous;
 }
 
 fn record_run(state: &AppState, event_id: i64, run_id: i64) {
@@ -202,8 +213,12 @@ mod tests {
     #[test]
     fn automatic_diagnostics_wait_for_the_cooldown() {
         let now = 1_000_000_000_000;
-        assert!(cooldown_passed(now));
-        assert!(!cooldown_passed(now + 60_000));
-        assert!(cooldown_passed(now + DIAGNOSE_COOLDOWN_MS));
+        let previous = take_cooldown(now).expect("free");
+        assert!(take_cooldown(now + 60_000).is_none());
+        // A scan that did not start gives the cooldown back.
+        restore_cooldown(previous);
+        assert!(take_cooldown(now + 60_000).is_some());
+        assert!(take_cooldown(now + 120_000).is_none());
+        assert!(take_cooldown(now + 60_000 + DIAGNOSE_COOLDOWN_MS).is_some());
     }
 }

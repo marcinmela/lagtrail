@@ -33,7 +33,14 @@ export function chartPng(chart: echarts.ECharts): string {
 export function chartSvg(chart: echarts.ECharts): string {
   const width = chart.getWidth();
   const height = chart.getHeight();
-  const svg = echarts.init(null, undefined, { renderer: 'svg', ssr: true, width, height });
+  // The page's theme: the dark theme's text colours are not part of the option.
+  const dark = document.documentElement.getAttribute('data-mantine-color-scheme') === 'dark';
+  const svg = echarts.init(null, dark ? 'dark' : undefined, {
+    renderer: 'svg',
+    ssr: true,
+    width,
+    height,
+  });
   try {
     const option = chart.getOption() as EChartsCoreOption & { dataZoom?: unknown[] };
     // The slider is a control; inside zoom keeps the visible window.

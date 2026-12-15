@@ -90,7 +90,8 @@ is about half a million rows, 32 MB of CSV).
 **CSV** (for spreadsheets):
 
 - UTF-8 with a **byte order mark**, so Excel decodes Polish letters as UTF-8 instead of the system
-  code page. No `sep=` line: Excel ignores the byte order mark when the file starts with one.
+  code page. No `sep=` line: it is reported to make Excel ignore the byte order mark (not tested
+  here); the delimiter is chosen by language instead (below).
 - **CRLF** line ends; a field is quoted when it holds the delimiter, a quote, a line break or
   leading or trailing spaces; quotes are doubled.
 - **The dialect follows the UI's language:** English uses `,` between fields and `.` in numbers; a
@@ -247,6 +248,21 @@ so opening in Excel itself is **not verified**. What is verified:
   Quick scan it started (`runId` in the alert) finished in 41 s. A second run without diagnostics
   raised again two minutes after its start. The notification call returned no error; the banner
   itself was **not looked at** (it may need the user's permission on a first run).
+
+**Not checked live:** chart PNG, SVG and copy (the menu calls are covered by Vitest, the image
+code is ADR 006's measured method, not run in this build), a tab screenshot copied to the clipboard,
+a masked screenshot of the Monitors charts (canvas legends), and the notification banner itself:
+after the live alert macOS showed its permission prompt for MyNetDiag's notifications, which only
+the user can answer.
+
+**Limits to know:**
+
+- The CSV dialect follows the UI's language, not the system's region: Polish Excel with an English
+  UI gets `,` files.
+- A full outage with no default route is an "offline" gap, so it freezes alerts instead of raising
+  them; the timeline shows the gap.
+- Masking covers IP and MAC addresses only; the stamp shows the network's name if the user gave it
+  one.
 
 Noticed, not caused by S17: while the window is covered by other windows, WKWebView stops animation
 frames and the Monitors charts do not draw data that arrives meanwhile (ECharts' lazy update); they

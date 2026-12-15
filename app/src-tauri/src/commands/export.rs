@@ -289,6 +289,8 @@ pub async fn export_copy_image(app: AppHandle, png: String) -> CommandResult<()>
 
 /// The part of the window to capture, in CSS pixels from its top left corner.
 #[derive(Debug, Clone, Copy, Deserialize)]
+// Read by the macOS snapshot only, until stage 7.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub struct CaptureRect {
     pub x: f64,
     pub y: f64,
