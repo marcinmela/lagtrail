@@ -44,7 +44,6 @@ diagnostics-demo-show = Pokaż demo
 diagnostics-demo-close = Zamknij demo
 diagnostics-demo-title = Demo: przykładowe dane
 diagnostics-demo-body = To wyniki sesji, od której zaczął się MyNetDiag, ze zmyślonymi adresami. Nie są pomiarami Twojej sieci i nic z nich nie jest zapisywane.
-diagnostics-later-version = Pojawi się w jednej z kolejnych wersji.
 
 diagnostics-link-cable = kabel
 diagnostics-link-wifi = Wi-Fi

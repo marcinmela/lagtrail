@@ -46,7 +46,7 @@ fn main() {
     };
 
     let builder = tauri::Builder::default()
-        // S17 (ADR 022): used from Rust only; the UI has no plugin permissions (ADR 003).
+        // S17 (ADR 022), S19 (ADR 023): Rust only; the UI has no plugin permissions (ADR 003).
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())

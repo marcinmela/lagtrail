@@ -1,19 +1,10 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Paper,
-  Stack,
-  Text,
-  Title,
-  Tooltip,
-  UnstyledButton,
-} from '@mantine/core';
+import { Alert, Box, Button, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { IconCheck, IconMinus, IconPlayerPlay, IconX } from '@tabler/icons-react';
 import { errorText } from '../../api';
 import { useT } from '../../i18n';
 import { useStartScan } from '../../state/queries';
 import { useScanStore } from '../../state/scanStore';
+import { openReport } from '../reports/store';
 import { formatDuration } from './format';
 import { stepStateLabel, wizardStepLabel } from './labels';
 import type { DiagnosticsView, StepState, WizardStepId } from './types';
@@ -164,17 +155,20 @@ export function WizardCard({ view }: { view: DiagnosticsView }) {
               {t('diagnostics-repeat-scan')}
             </Button>
           )}
-          <Tooltip label={t('diagnostics-later-version')}>
-            <Button
-              variant="default"
-              size="xs"
-              data-disabled
-              aria-disabled
-              onClick={(e) => e.preventDefault()}
-            >
-              {t('diagnostics-export-evidence')}
-            </Button>
-          </Tooltip>
+          <Button
+            variant="default"
+            size="xs"
+            disabled={!view.demo && view.runId === null}
+            onClick={() =>
+              openReport(
+                view.demo || view.runId === null
+                  ? { kind: 'demo' }
+                  : { kind: 'run', id: view.runId },
+              )
+            }
+          >
+            {t('diagnostics-export-evidence')}
+          </Button>
           {start.isError && (
             <Alert color="red" role="alert" p="xs">
               {errorText(t, start.error)}

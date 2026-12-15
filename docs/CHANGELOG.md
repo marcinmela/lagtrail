@@ -4,6 +4,38 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S19: ISP report and evidence bundle (2026-12-15)
+
+- The Reports tab makes the report for the internet provider (DESIGN §13, ADR 023, milestone M4
+  complete) from a stored scan, an experiment or the demo:
+  - a plain summary and a technical one, the environment, the evidence with its levels, the
+    experiment matrix with the automatic conclusions, the timeline of runs and changes, and
+    requests that state observations, never accusations;
+  - English or Polish, independent of the app's language;
+  - anonymisation of local addresses, MAC addresses, Wi-Fi names and the public address, each
+    separately. Every value gets the same placeholder (`[local-1]`, `[mac-1]`) throughout one
+    report. By default the public address stays, because the provider needs it;
+  - an optional appendix with every measured value.
+- Saved as PDF (Typst as a library, fonts compiled in, offline), HTML or Markdown through the
+  system's save dialog. "Copy report text" copies the short version for a support chat.
+- The evidence bundle (`.zip`): a manifest with sizes and SHA-256, the report in every format, the
+  ticket text, the matrix as CSV and, if chosen, the runs in S17's NDJSON export format, anonymised
+  the same way. "Open a bundle…" shows a bundle from someone else read-only, from its
+  `report.json`. It checks the manifest and the size limits, and writes nothing to the database.
+- The Diagnostics "Export evidence (.zip)" button now opens the tab on that run. The Comparisons
+  tab gets "Report for the provider".
+- New crate code in `mynetdiag-report`. `anonymize` is reusable, for S17's screenshot blurring.
+  The message ids of experiment changes and conclusions moved to
+  `mynetdiag_diagnosis::experiments::messages`.
+- New dependencies: `typst`, `typst-layout` and `typst-pdf` 0.15.1, `zip` (deflate only). The
+  dialogs use S17's `tauri-plugin-dialog`. The release binary grows by about 30 MB (ADR 023 §3).
+- Acceptance, checked by tests on the synthetic fixture:
+  - the Polish PDF's own text has every Polish letter;
+  - with anonymisation on, no local address or MAC address is in the HTML, the Markdown, the
+    ticket, the PDF's text and bytes, or any file of the bundle. The same search finds them with
+    anonymisation off;
+  - a bundle reads back to the same document and is shown in the tab.
+
 ### S17: Export, screenshots, history and alerts (2026-12-15)
 
 - Alerts with hysteresis (ADR 022): a rule per monitor (timeouts and errors in %, or median or

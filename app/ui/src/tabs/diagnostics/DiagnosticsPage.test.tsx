@@ -74,9 +74,11 @@ describe('demo mode (mockup 02 from the S10 fixture)', () => {
     expect(screen.getByText('Network fingerprint: unchanged')).toBeTruthy();
     // The demo measures nothing, so it offers no scan of the real network.
     expect(screen.queryByRole('button', { name: 'Repeat scan' })).toBeNull();
+    // It opens the Reports tab on the demo (S19).
     expect(
-      screen.getByRole('button', { name: 'Export evidence (.zip)' }).getAttribute('aria-disabled'),
-    ).toBe('true');
+      (screen.getByRole('button', { name: 'Export evidence (.zip)' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
   });
 
   it('shows the path segments with evidence levels and the permission warning', async () => {

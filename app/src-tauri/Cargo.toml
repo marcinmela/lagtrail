@@ -25,6 +25,7 @@ mynetdiag-diagnosis = { path = "../../crates/mynetdiag-diagnosis" }
 mynetdiag-i18n.workspace = true
 mynetdiag-platform = { path = "../../crates/mynetdiag-platform" }
 mynetdiag-probe = { path = "../../crates/mynetdiag-probe" }
+mynetdiag-report = { path = "../../crates/mynetdiag-report" }
 mynetdiag-store = { path = "../../crates/mynetdiag-store" }
 # Images from the UI (chart PNGs) arrive as base64 (S17).
 base64 = "0.23"
@@ -34,8 +35,9 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 sys-locale = "0.3"
 # `image-png`: a PNG becomes a clipboard image (S17).
 tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
-# S17 (ADR 022), used from Rust only (the UI has no plugin permissions, ADR 003): the save dialog
-# for exports, the clipboard for images, system notifications for alerts.
+# Used from Rust only (the UI has no plugin permissions, ADR 003): the save and open dialogs for
+# exports and reports (S17, ADR 022; S19, ADR 023), the clipboard for images, system notifications
+# for alerts.
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
