@@ -19,9 +19,9 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - Saved as PDF (Typst as a library, fonts compiled in, offline), HTML or Markdown through the
   system's save dialog. "Copy report text" copies the short version for a support chat.
 - The evidence bundle (`.zip`): a manifest with sizes and SHA-256, the report in every format, the
-  ticket text, the matrix as CSV and, if chosen, the runs as NDJSON, anonymised the same way.
-  "Open a bundle…" shows a bundle from someone else read-only, from its `report.json`. It checks
-  the manifest and the size limits, and writes nothing to the database.
+  ticket text, the matrix as CSV and, if chosen, the runs in S17's NDJSON export format, anonymised
+  the same way. "Open a bundle…" shows a bundle from someone else read-only, from its
+  `report.json`. It checks the manifest and the size limits, and writes nothing to the database.
 - The Diagnostics "Export evidence (.zip)" button now opens the tab on that run. The Comparisons
   tab gets "Report for the provider".
 - New crate code in `mynetdiag-report`. `anonymize` is reusable, for S17's screenshot blurring.

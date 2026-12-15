@@ -157,22 +157,26 @@ Acceptance:
 
 ### 4. The evidence bundle
 
-| Entry              | What                                                                                                                                                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`    | format `mynetdiag-evidence-bundle`, version 1, app and version, when, language, the anonymisation options and how many values of each class were replaced, every other file with its size and SHA-256                             |
-| `report.json`      | the document (§1): what an import shows                                                                                                                                                                                           |
-| `report.html`      | self-contained, with no script or external resource, and a CSP that forbids both                                                                                                                                                  |
-| `report.md`        | GitHub-flavoured Markdown                                                                                                                                                                                                         |
-| `ticket.txt`       | the short text                                                                                                                                                                                                                    |
-| `data/matrix.csv`  | the comparison matrix (experiments only)                                                                                                                                                                                          |
-| `data/runs.ndjson` | only with "raw data": one JSON object per line, `{"kind": "run", "letter", "change", "started", "durationMs", "verdict", "main", "findings", "report"}`, the report as `mynetdiag scan --json` prints it, every string anonymised |
+| Entry              | What                                                                                                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`    | format `mynetdiag-evidence-bundle`, version 1, app and version, when, language, the anonymisation options and how many values of each class were replaced, every other file with its size and SHA-256                |
+| `report.json`      | the document (§1): what an import shows                                                                                                                                                                              |
+| `report.html`      | self-contained, with no script or external resource, and a CSP that forbids both                                                                                                                                     |
+| `report.md`        | GitHub-flavoured Markdown                                                                                                                                                                                            |
+| `ticket.txt`       | the short text                                                                                                                                                                                                       |
+| `data/matrix.csv`  | the comparison matrix (experiments only)                                                                                                                                                                             |
+| `data/runs.ndjson` | only with "raw data": S17's NDJSON export (ADR 022), its header, then per run `{"type": "reportRun", "letter", "change", "started", "durationMs", "verdict", "main", "findings", "report"}`, every string anonymised |
 
 - **Reproducible:** the zip has fixed times (1980-01-01) and permissions (0644). Nothing is taken
   from the computer: no owner, no path, no user name. The same report gives the same bytes, and a
   test checks it.
-- **NDJSON and S17.** S17 defines the app's NDJSON export (ADR 022). It had not merged when this
-  was written, so the bundle's lines are defined here. **They should become S17's format** once
-  both are in `main`: the `kind` field leaves room for S17's line types (samples, events).
+- **NDJSON and S17.** The bundle's raw data uses S17's export format (ADR 022) and its writer,
+  `mynetdiag_core::export::JsonWriter`: the same header line (`format` `mynetdiag-export`,
+  version 1, `contents` `report-runs`), then records with a `type`. A run here is a `reportRun`
+  record, not S17's `run`, `result` and `finding` records: it carries what the report used (the
+  experiment's letter, the change, the verdict and the scan report as `mynetdiag scan --json`
+  prints it), not the stored rows. A new record type does not change the format's version. A test
+  checks the header.
 - **Reading is display only** (DESIGN §15):
   - everything happens in memory, with at most 32 MB per bundle, 64 entries, 64 MB per file and
     128 MB in all, even when a header lies about a size;
@@ -207,8 +211,8 @@ Acceptance:
 ## Consequences
 
 - The release binary grows from 14.9 MB to 50.8 MB (from 12.4 MB to 43.3 MB stripped) on arm64 (§3). That is the main cost of this stage.
-- S17's screenshot blurring can call `anonymize::find`. The bundle can take chart PNGs and S17's
-  NDJSON lines as more files listed in the manifest.
+- S17's screenshot blurring can call `anonymize::find`. The bundle can take chart PNGs and more of
+  S17's records (samples, timeline) as more files listed in the manifest.
 - S20 should register the SSID (and BSSID as a MAC) in the fingerprint. The anonymiser and the
   report then hide it with no other change.
 - A new finding that needs its own request gets an arm in `compose::request_id` and a

@@ -318,6 +318,27 @@ fn reports_are_reproducible() {
 }
 
 #[test]
+fn raw_data_uses_the_export_format() {
+    let report = experiment_report("en", AnonymizeOptions::ALL);
+    let ndjson = report.runs_ndjson.expect("raw data was asked for");
+    let lines: Vec<serde_json::Value> = ndjson
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let header = &lines[0];
+    assert_eq!(header["type"], "header");
+    assert_eq!(header["format"], mynetdiag_core::export::FORMAT);
+    assert_eq!(header["version"], mynetdiag_core::export::VERSION);
+    assert_eq!(header["contents"], "report-runs");
+    assert_eq!(header["created"], GENERATED);
+    assert!(header["from"].as_i64() <= header["to"].as_i64());
+    let runs = &lines[1..];
+    assert_eq!(runs.len(), fixture::original_experiment().runs.len());
+    assert!(runs.iter().all(|r| r["type"] == "reportRun"));
+    assert_eq!(runs[0]["letter"], "A");
+}
+
+#[test]
 fn bundle_reads_back() {
     let report = experiment_report("pl", AnonymizeOptions::ALL);
     let zip = bundle::write(&report, "0.1.0");

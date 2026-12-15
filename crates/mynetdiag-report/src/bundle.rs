@@ -9,7 +9,7 @@
 //! | `report.md`        | the report in Markdown                                       |
 //! | `ticket.txt`       | the short text for a support chat                            |
 //! | `data/matrix.csv`  | the comparison matrix (experiments)                          |
-//! | `data/runs.ndjson` | one JSON line per run with its report and findings (raw data) |
+//! | `data/runs.ndjson` | the runs in S17's NDJSON export format (raw data)            |
 //!
 //! **Reading is display only.** [`read`] works in memory: it extracts nothing to disk, accepts
 //! only the files the manifest lists (with matching size and hash), caps every size, and

@@ -10,6 +10,7 @@ use std::net::IpAddr;
 use std::time::UNIX_EPOCH;
 
 use fluent_bundle::{FluentArgs, FluentValue};
+use mynetdiag_core::export;
 use mynetdiag_core::fingerprint::Fingerprint;
 use mynetdiag_core::scan::ScanReport;
 use mynetdiag_diagnosis::experiments::{
@@ -168,7 +169,7 @@ pub fn build(source: &Source, options: &ReportOptions, catalog: &Catalog) -> Rep
     let mut runs_ndjson = None;
     if options.raw_data {
         sections.push(cx.appendix(source, &model));
-        runs_ndjson = Some(cx.ndjson(source, &model));
+        runs_ndjson = Some(cx.ndjson(source, &model, options));
     }
 
     let first = source.runs.iter().map(|r| r.started).min();
@@ -1183,11 +1184,24 @@ impl Cx {
 
     /// One line per run: the change, the times, the stored findings and the report, every string
     /// anonymised. The format is ADR 023 §4.
-    fn ndjson(&mut self, source: &Source, model: &Model) -> String {
-        let mut out = String::new();
+    /// The runs in S17's export format (ADR 022): its header line, then one `reportRun` record per
+    /// run.
+    fn ndjson(&mut self, source: &Source, model: &Model, options: &ReportOptions) -> String {
+        let starts = source.runs.iter().map(|r| r.started);
+        let from = starts.clone().min().unwrap_or(0);
+        let to = starts.max().unwrap_or(0);
+        let header = export::header(
+            "report-runs",
+            from,
+            to,
+            options.generated,
+            &options.app_version,
+        );
+        let mut w = export::JsonWriter::new(Vec::new(), export::Format::Ndjson, &header)
+            .expect("writing to memory");
         for (i, run) in source.runs.iter().enumerate() {
-            let mut line = serde_json::json!({
-                "kind": "run",
+            let mut record = serde_json::json!({
+                "type": "reportRun",
                 "letter": Self::letter(i),
                 "change": run.change,
                 "started": run.started,
@@ -1197,11 +1211,11 @@ impl Cx {
                 "findings": run.findings,
                 "report": run.report,
             });
-            self.anon.json(&mut line);
-            out.push_str(&line.to_string());
-            out.push('\n');
+            self.anon.json(&mut record);
+            w.record(&record).expect("writing to memory");
         }
-        out
+        let bytes = w.finish().expect("writing to memory");
+        String::from_utf8(bytes).expect("JSON is UTF-8")
     }
 
     fn ticket(&mut self, source: &Source, model: &Model, options: &ReportOptions) -> String {
