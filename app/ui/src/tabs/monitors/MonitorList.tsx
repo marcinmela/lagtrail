@@ -12,7 +12,7 @@ import {
   STATE_COLORS,
   templateName,
 } from './format';
-import { REFRESH_MS, useSeries } from './queries';
+import { REFRESH_MS, useAlertRules, useSeries } from './queries';
 import { Sparkline } from './Sparkline';
 import { useMonitorsStore } from './store';
 import type { MonitorsStatus, MonitorView, TemplateId } from './types';
@@ -43,6 +43,7 @@ export function MonitorList({
     [monitors, from, anchor],
   );
   const sparks = useSeries(requests, REFRESH_MS);
+  const rules = useAlertRules().data ?? [];
 
   return (
     <Paper withBorder radius="md" p="md">
@@ -94,7 +95,7 @@ export function MonitorList({
                 {monitors.map((m, i) => {
                   const own = sparks.data[i];
                   const spark = own?.id === m.id ? own.series : undefined;
-                  const state = monitorState(m, spark, anchor);
+                  const state = monitorState(m, spark, anchor, rules);
                   const name = monitorName(t, m);
                   const isSelected = m.id === selected;
                   return (
@@ -132,7 +133,13 @@ export function MonitorList({
                             series={spark}
                             from={from}
                             to={anchor}
-                            tone={state === 'warn' ? 'warn' : state === 'down' ? 'down' : 'ok'}
+                            tone={
+                              state === 'warn'
+                                ? 'warn'
+                                : state === 'down' || state === 'alert'
+                                  ? 'down'
+                                  : 'ok'
+                            }
                             label={t('monitors-sparkline', { name })}
                             width={60}
                           />

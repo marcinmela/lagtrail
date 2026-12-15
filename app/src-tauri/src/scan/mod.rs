@@ -94,7 +94,7 @@ pub struct MainFinding {
 }
 
 impl MainFinding {
-    fn new(id: String, level: String) -> MainFinding {
+    pub(crate) fn new(id: String, level: String) -> MainFinding {
         fn parse<T: serde::de::DeserializeOwned>(text: &str) -> Option<T> {
             serde_json::from_value(serde_json::Value::String(text.into())).ok()
         }

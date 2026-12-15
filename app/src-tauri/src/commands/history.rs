@@ -19,6 +19,7 @@ use tauri::State;
 
 use super::{CommandError, CommandResult};
 use crate::monitors::{Monitors, now_ms};
+use crate::scan::MainFinding;
 use crate::state::AppState;
 
 /// Longest annotation text, in characters.
@@ -84,7 +85,10 @@ pub fn timeline(store: &Store, from: i64, to: i64) -> Result<Timeline, CommandEr
         });
     }
     for r in store.runs_between(from, to).map_err(storage)? {
-        let (finding, level) = r.main_finding.clone().unzip();
+        let main = r
+            .main_finding
+            .clone()
+            .map(|(id, level)| MainFinding::new(id, level));
         entries.push(TimelineEntry {
             kind: "run".into(),
             start: r.started,
@@ -95,8 +99,7 @@ pub fn timeline(store: &Store, from: i64, to: i64) -> Result<Timeline, CommandEr
                 "id": r.id,
                 "suite": r.suite,
                 "state": r.state.as_str(),
-                "mainFinding": finding,
-                "level": level,
+                "mainFinding": main,
             }),
         });
     }
@@ -176,7 +179,12 @@ pub fn describe(l10n: &Localizer, e: &TimelineEntry) -> String {
         "annotation" => text("text"),
         "gap" => l10n.format(gap_id(&text("reason")), None),
         "run" => {
-            args.set("finding", text("mainFinding"));
+            let finding = d
+                .get("mainFinding")
+                .and_then(|f| f.get("titleId"))
+                .and_then(Value::as_str)
+                .map_or_else(String::new, |id| l10n.format(id, None));
+            args.set("finding", finding);
             args.set("state", text("state"));
             l10n.format("history-export-run", Some(&args))
         }

@@ -1,7 +1,9 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useBackend } from '../../api';
+import { useAppEvent, useBackend } from '../../api';
 import { decodeSeries, type Resolution, type Series } from './series';
 import type {
+  AlertRuleInput,
+  AlertRuleView,
   GapView,
   MonitorInput,
   MonitorView,
@@ -23,6 +25,7 @@ export const monitorKeys = {
   series: (id: number, from: number, to: number, resolution: Resolution) =>
     ['monitors', 'series', id, from, to, resolution] as const,
   gaps: (from: number, to: number) => ['monitors', 'gaps', from, to] as const,
+  alerts: ['monitors', 'alerts'] as const,
 };
 
 /** How often the list, the state and the sparklines are read again. */
@@ -194,5 +197,38 @@ export function useApplyTemplate() {
       update: number[];
     }) => backend.invoke<TemplateResult>('monitors_apply_template', { id, param, update }),
     onSuccess: invalidate,
+  });
+}
+
+/** Every alert rule with its state (S17). Read again when an alert changes. */
+export function useAlertRules() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  useAppEvent('alertChanged', () => {
+    void client.invalidateQueries({ queryKey: monitorKeys.alerts });
+  });
+  return useQuery({
+    queryKey: monitorKeys.alerts,
+    queryFn: () => backend.invoke<AlertRuleView[]>('monitors_alert_rules'),
+    refetchInterval: REFRESH_MS,
+  });
+}
+
+export function useSaveAlertRule() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (rule: AlertRuleInput) =>
+      backend.invoke<AlertRuleView>('monitors_save_alert_rule', { rule }),
+    onSuccess: () => client.invalidateQueries({ queryKey: monitorKeys.alerts }),
+  });
+}
+
+export function useDeleteAlertRule() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => backend.invoke<boolean>('monitors_delete_alert_rule', { id }),
+    onSuccess: () => client.invalidateQueries({ queryKey: monitorKeys.alerts }),
   });
 }
