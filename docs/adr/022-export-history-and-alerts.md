@@ -249,11 +249,21 @@ so opening in Excel itself is **not verified**. What is verified:
   raised again two minutes after its start. The notification call returned no error; the banner
   itself was **not looked at** (it may need the user's permission on a first run).
 
-**Not checked live:** chart PNG, SVG and copy (the menu calls are covered by Vitest, the image
-code is ADR 006's measured method, not run in this build), a tab screenshot copied to the clipboard,
-a masked screenshot of the Monitors charts (canvas legends), and the notification banner itself:
-after the live alert macOS showed its permission prompt for MyNetDiag's notifications, which only
-the user can answer.
+**Second live pass** (same build, dark theme):
+
+- **Copy a chart** puts a 2× PNG on the clipboard (820 × 520 for the 410 × 260 latency chart), dark
+  background, readable legend, no zoom slider.
+- **Save PNG and SVG** wrote their files through the dialog. They went to the dialog's last folder,
+  which the development shell could not read, so the SVG file itself was not looked at. A unit test
+  draws a chart to SVG in both themes instead and checks the series, the legend and the dark
+  background.
+- **A masked screenshot of the Monitors tab** (copied): every address in the list, the editor's
+  title and the **canvas legend** is replaced. Two DNS monitors that differ only by their address
+  then had the same name, and ECharts merged their legend entries; masked names are now numbered
+  (`DNS •••.•••.•••.••• (1)`, `(2)`).
+- **The notification banner** was not seen: macOS asked for permission on the first alert (the
+  user answered it), and the screenshots of this setup leave out system windows. A third live alert
+  was raised at 08:04 with notifications on.
 
 **Limits to know:**
 

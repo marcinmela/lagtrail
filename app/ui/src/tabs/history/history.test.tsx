@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fakeBackend, type FakeBackend } from '../../api';
-import { maskIdentifiers, MASKS } from '../../components/export/mask';
+import { maskIdentifiers, MASKS, uniqueNames } from '../../components/export/mask';
 import type { CatalogSource } from '../../i18n';
 import { bundledCatalog } from '../../i18n/bundled';
 import { Root } from '../../Root';
@@ -246,6 +246,15 @@ describe('address masking', () => {
     expect(maskIdentifiers('00-00-5E-00-53-AF')).toBe(MASKS.mac);
     const kept = 'example.com at 12:30:45 on 2026-12-15, 99.9 %, v1.2.3';
     expect(maskIdentifiers(kept)).toBe(kept);
+  });
+
+  it('numbers names that the mask made equal', () => {
+    const masked = ['DNS 192.0.2.53', 'DNS 203.0.113.53', 'DNS routera'].map(maskIdentifiers);
+    expect(uniqueNames(masked)).toEqual([
+      `DNS ${MASKS.ipv4} (1)`,
+      `DNS ${MASKS.ipv4} (2)`,
+      'DNS routera',
+    ]);
   });
 
   it('round-trips local times of the note form', () => {

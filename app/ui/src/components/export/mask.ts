@@ -42,3 +42,19 @@ export function maskIdentifiers(text: string): string {
 export function hasIdentifier(text: string): boolean {
   return maskIdentifiers(text) !== text;
 }
+
+/**
+ * Names made unique by numbering repeats ("DNS •••.•••.•••.••• (2)"): two monitors whose names
+ * differ only by an address would otherwise share one legend entry once masked.
+ */
+export function uniqueNames(names: readonly string[]): string[] {
+  const total = new Map<string, number>();
+  for (const n of names) total.set(n, (total.get(n) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return names.map((n) => {
+    if ((total.get(n) ?? 0) < 2) return n;
+    const i = (seen.get(n) ?? 0) + 1;
+    seen.set(n, i);
+    return `${n} (${i})`;
+  });
+}

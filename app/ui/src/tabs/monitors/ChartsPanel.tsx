@@ -1,6 +1,7 @@
 import { Badge, Button, Group, Loader, Paper, Switch, Text, Title } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { useMaskText } from '../../components/export/captureStore';
+import { uniqueNames } from '../../components/export/mask';
 import { ExportMenu, type ExportRequest } from '../../components/export/ExportMenu';
 import { useFormatDateTime, useT } from '../../i18n';
 import {
@@ -134,6 +135,11 @@ export function ChartsPanel({
   const fine = useSeries(fineRequests);
   const gaps = useGaps(range.from, range.to);
 
+  // Masked names can collide; ECharts would merge their legend entries.
+  const names = useMemo(
+    () => uniqueNames(shown.map((m) => mask(monitorName(t, m)))),
+    [shown, mask, t],
+  );
   const series: ChartSeries[] = useMemo(
     () =>
       shown.flatMap((m, i) => {
@@ -150,14 +156,14 @@ export function ChartsPanel({
         return [
           {
             id: m.id,
-            name: mask(monitorName(t, m)),
+            name: names[i]!,
             color: PALETTE[i % PALETTE.length]!,
             rows,
             primary: i === 0,
           },
         ];
       }),
-    [shown, t, base.data, fine.data, fineRequests, mask],
+    [shown, t, base.data, fine.data, fineRequests, names],
   );
 
   const chartGaps: ChartGap[] = useMemo(
