@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "reports",
+  "description": "Commands of src/commands/reports.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": ["allow-reports-preview", "allow-reports-save", "allow-reports-import"]
+}

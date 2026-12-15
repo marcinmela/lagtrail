@@ -25,6 +25,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::{Finding, FindingId, Kind, Next};
 
+pub mod messages;
+
 /// What the user changed before a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

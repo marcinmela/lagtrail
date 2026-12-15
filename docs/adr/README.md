@@ -27,4 +27,5 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [020](020-monitors-tab.md)                       | Monitors tab                                               | S16     |
 | [021](021-experiments-and-comparisons.md)        | Guided experiments and the comparison matrix               | S18     |
 | [022](022-export-history-and-alerts.md)          | Export, screenshots, history and alerts                    | S17     |
+| [023](023-isp-report-and-evidence-bundle.md)     | ISP report, anonymisation and the evidence bundle          | S19     |
 | [024](024-test-coverage.md)                      | Test coverage report                                       | —       |
