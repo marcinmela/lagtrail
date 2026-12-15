@@ -104,4 +104,5 @@ export type AppEvent =
   | { kind: 'scanFinished'; runId: RunId; outcome: OutcomeKind; saved: boolean }
   | { kind: 'navigate'; tab: string }
   | { kind: 'toolUpdated'; runId: number; finished: boolean }
-  | { kind: 'experimentUpdated'; experimentId: number };
+  | { kind: 'experimentUpdated'; experimentId: number }
+  | { kind: 'alertChanged'; ruleId: number; monitorId: number; raised: boolean };

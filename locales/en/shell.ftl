@@ -41,4 +41,66 @@ shell-error-check-failed = The check could not be run.
 shell-error-monitor-invalid = The monitor's settings are not valid.
 shell-error-monitor-over-budget = The monitors would send more than 20 packets per second. Lengthen an interval or turn a monitor off.
 shell-error-monitor-not-found = This monitor no longer exists.
+shell-error-alert-invalid = The alert rule is not valid.
+shell-error-alert-not-found = This alert rule no longer exists.
+shell-error-annotation-invalid = The note needs a text of at most 500 characters, and its end cannot be before its start.
+shell-error-annotation-not-found = This note no longer exists.
+shell-error-export-failed = The file could not be written.
 shell-error-unknown = Something went wrong.
+
+## Export and screenshots (S17, ADR 022)
+
+shell-export-menu = Export
+shell-export-png = Image (PNG, 2×)
+shell-export-svg = Vector image (SVG)
+shell-export-copy = Copy image
+shell-export-csv = Data (CSV for spreadsheets)
+shell-export-ndjson = Data (NDJSON)
+shell-export-json = Data (JSON)
+shell-export-saved = Saved { $file }.
+shell-export-saved-records =
+    { $count ->
+        [one] Saved { $file } (one row).
+       *[other] Saved { $file } ({ $count } rows).
+    }
+shell-export-copied = Copied to the clipboard.
+shell-capture = Screenshot of this tab
+shell-capture-title = Screenshot of the tab
+shell-capture-hide = Hide IP and MAC addresses
+shell-capture-hide-hint = Addresses are replaced with dots in the picture: blurring can sometimes be undone, a replacement cannot.
+shell-capture-save = Save as PNG
+shell-capture-copy = Copy
+shell-capture-copied = Screenshot copied ({ $width } × { $height }).
+shell-capture-watermark = { -app-name } · { $date }
+shell-capture-network = Network: { $network }
+
+# Column titles of CSV exports.
+shell-export-column-time = Time
+shell-export-column-unix-ms = Unix time (ms)
+shell-export-column-monitor = Monitor
+shell-export-column-monitor-id = Monitor ID
+shell-export-column-seq = Probe in cycle
+shell-export-column-value-ms = Value (ms)
+shell-export-column-status = Status
+shell-export-column-late-ms = Tick delay (ms)
+shell-export-column-network-id = Network ID
+shell-export-column-meta = Details (JSON)
+shell-export-column-bucket = Bucket
+shell-export-column-probes = Probes
+shell-export-column-timeouts = Timeouts
+shell-export-column-errors = Errors
+shell-export-column-p10-ms = p10 (ms)
+shell-export-column-p50-ms = Median (ms)
+shell-export-column-p90-ms = p90 (ms)
+shell-export-column-max-ms = Maximum (ms)
+shell-export-column-run-id = Run ID
+shell-export-column-suite = Suite
+shell-export-column-state = State
+shell-export-column-duration-ms = Duration (ms)
+shell-export-column-label = Label
+shell-export-column-main-finding = Main finding
+shell-export-column-evidence-level = Evidence level
+shell-export-column-end-time = End
+shell-export-column-end-unix-ms = End, Unix time (ms)
+shell-export-column-kind = Kind
+shell-export-column-description = Description

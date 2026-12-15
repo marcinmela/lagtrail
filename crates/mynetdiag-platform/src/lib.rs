@@ -13,6 +13,7 @@
 
 pub mod activity;
 pub mod local;
+pub mod notify;
 pub mod permissions;
 pub mod process;
 pub mod report;

@@ -124,3 +124,41 @@ export interface Template {
   /** Parts of the template this version cannot measure yet. */
   missing: ('bufferbloat' | 'weeklyReport')[];
 }
+
+// Alerts (S17, ADR 022): `app/src-tauri/src/monitors/alert_rules.rs`.
+
+/** What a rule watches: timeouts and errors (%), or median / 95th percentile latency (ms). */
+export type AlertMetric = 'failures' | 'latency-p50' | 'latency-p95';
+
+export const ALERT_METRICS: readonly AlertMetric[] = ['failures', 'latency-p50', 'latency-p95'];
+
+/** `mynetdiag_core::monitor::alerts::Phase`. */
+export type AlertPhase = 'ok' | 'pending' | 'raised' | 'clearing';
+
+export interface AlertRuleView {
+  id: number;
+  monitorId: number;
+  metric: AlertMetric;
+  threshold: number;
+  triggerMin: number;
+  clearMin: number;
+  notify: boolean;
+  diagnose: boolean;
+  enabled: boolean;
+  phase: AlertPhase;
+  /** When the open alert's problem began. */
+  since: number | null;
+  peak: number | null;
+}
+
+export interface AlertRuleInput {
+  id: number | null;
+  monitorId: number;
+  metric: AlertMetric;
+  threshold: number;
+  triggerMin: number;
+  clearMin: number;
+  notify: boolean;
+  diagnose: boolean;
+  enabled: boolean;
+}

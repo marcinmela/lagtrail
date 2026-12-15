@@ -9,6 +9,7 @@
 
 use serde::Serialize;
 
+pub mod export;
 pub mod i18n;
 pub mod permissions;
 pub mod scan;

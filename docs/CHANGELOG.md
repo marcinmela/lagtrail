@@ -14,6 +14,40 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   `app/ui/src` except the S04 benchmark page).
 - README: how to measure coverage locally.
 
+### S17: Export, screenshots, history and alerts (2026-12-15)
+
+- Alerts with hysteresis (ADR 022): a rule per monitor (timeouts and errors in %, or median or
+  95th-percentile latency in ms) raises after N measured minutes above its threshold and clears
+  after M below it; minutes without measurements (sleep, pause, the app not running) change
+  nothing. Mockup 03's rule ("timeouts > 5 % for 3 min → system notification") is the default.
+  A raise can show a system notification and start a full diagnostics run (at most once per
+  30 minutes, never next to a running scan). Alerts are stored as timeline events; the rules'
+  state survives a restart. The Monitors list shows "Alert", the editor has the alert row.
+- History and events tab: an availability calendar (day × hour, share of probes answered, grey
+  hours without measurements), the range's availability and worst day, and a timeline of alerts,
+  notes, gaps, diagnostic runs and public address changes, filtered by kind.
+- Annotations: notes on the timeline, with an optional end, added, edited and deleted in the tab.
+- Export through the system's save dialog: CSV for spreadsheets (UTF-8 with a byte order mark,
+  `;` and decimal commas in Polish, CRLF, guarded against formulas), NDJSON and JSON with a
+  versioned header (`mynetdiag_core::export`, reusable by the evidence bundle). From the Monitors
+  charts (what they show) and from the History tab (events, runs, hourly aggregates, samples).
+- Chart images: PNG (2×), SVG and copy to the clipboard on both Monitors charts and the calendar.
+- "Screenshot of this tab" in the sidebar: the web view's snapshot of the tab with a stamp (tab,
+  date, network) and IP and MAC addresses replaced by dots on request (macOS; other systems in
+  stage 7).
+- Store migration 0003 (`alert_rule`, `annotation`, an index on `event`); new commands
+  `monitors_alert_rules`, `monitors_save_alert_rule`, `monitors_delete_alert_rule`,
+  `history_timeline`, `history_availability`, `history_add_annotation`,
+  `history_update_annotation`, `history_delete_annotation`, `export_data`, `export_save_image`,
+  `export_copy_image`, `export_capture`; event `alertChanged`. Plugins dialog, clipboard manager and
+  notification (Windows and Linux), used from Rust only. On macOS, notifications go through
+  `UNUserNotificationCenter` (`mynetdiag_platform::notify`): the plugin's older macOS API showed
+  nothing on macOS 27.
+- `--monitors-seed-week` also seeds alert rules, notes and public addresses, and prints the alert
+  acceptance table: 166 and 366 alerts without hysteresis against 1 and 1 with it.
+- `CLAUDE.md`: screenshots that are committed or used in docs show the UI in English.
+- EN and PL texts in `history.ftl`, `monitors.ftl` and `shell.ftl`.
+
 ### S16: Monitors tab (2026-12-13)
 
 - The Monitors tab follows mockup 03 (ADR 020):

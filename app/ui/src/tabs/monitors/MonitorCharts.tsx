@@ -117,6 +117,7 @@ function useChart(
     };
     setOption.current();
   }, [option, rangeKey]);
+  return instance;
 }
 
 /**
@@ -161,10 +162,13 @@ export function useMonitorCharts({
     },
     [],
   );
-  useChart(top, latency, rangeKey, group, onZoom);
+  const topChart = useChart(top, latency, rangeKey, group, onZoom);
   // A zoom in either chart reaches the other; both report it, the timer keeps one.
-  useChart(bottom, failures, rangeKey, group, onZoom);
+  const bottomChart = useChart(bottom, failures, rangeKey, group, onZoom);
   return {
+    /** The ECharts instances, for exporting images (S17). */
+    topChart: () => topChart.current,
+    bottomChart: () => bottomChart.current,
     top: (
       <div
         ref={top}

@@ -26,4 +26,5 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [019](019-scheduler-monitors-and-storage.md)     | Scheduler, monitors and storage                            | S15     |
 | [020](020-monitors-tab.md)                       | Monitors tab                                               | S16     |
 | [021](021-experiments-and-comparisons.md)        | Guided experiments and the comparison matrix               | S18     |
+| [022](022-export-history-and-alerts.md)          | Export, screenshots, history and alerts                    | S17     |
 | [024](024-test-coverage.md)                      | Test coverage report                                       | —       |

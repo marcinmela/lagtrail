@@ -1,4 +1,5 @@
 import { AppShell, NavLink, ScrollArea, Text, Title, UnstyledButton } from '@mantine/core';
+import { CaptureButton } from './components/export/CaptureButton';
 import { ScanProgress } from './components/ScanProgress';
 import { StorageBanner } from './components/StorageBanner';
 import { useT } from './i18n';
@@ -58,11 +59,15 @@ export function App() {
         </AppShell.Section>
         <AppShell.Section>
           <ScanIndicator />
+          <CaptureButton />
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main>
         <StorageBanner />
-        <active.Page />
+        {/* The part of the window a tab screenshot takes (S17). */}
+        <div data-capture-root="">
+          <active.Page />
+        </div>
       </AppShell.Main>
     </AppShell>
   );

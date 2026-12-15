@@ -31,6 +31,7 @@ monitors-state-warn = Warn
 monitors-state-down = Down
 monitors-state-off = Off
 monitors-state-waiting = Waiting
+monitors-state-alert = Alert
 monitors-every-seconds = { $n } s
 monitors-every-minutes = { $n } min
 monitors-every-hours = { $n } h
@@ -137,7 +138,6 @@ monitors-unit-seconds = seconds
 monitors-unit-minutes = minutes
 monitors-unit-hours = hours
 monitors-retention = Retention: raw samples 14 days, then 1-minute, 5-minute and hourly aggregates.
-monitors-alerts-later = Alerts: not available in this version yet.
 monitors-invalid-target = Enter a host name or an address this type accepts.
 monitors-invalid-port = Enter a port from 1 to 65535.
 monitors-invalid-count = Enter 1 to 10 requests per cycle.
@@ -194,3 +194,47 @@ monitors-template-updated =
        *[other] Changed { $count } existing monitors.
     }
 monitors-template-nothing = You already have all of these monitors.
+
+## Alerts (S17, ADR 022). Notifications are made in Rust.
+
+monitors-alert-auto-name = { $kind } { $target }
+monitors-alert-raised-title = Alert: { $monitor }
+monitors-alert-body-failures = Timeouts and errors above { $threshold } % for { $minutes } min (worst minute: { $peak } %).
+monitors-alert-body-latency-p50 = Median latency above { $threshold } ms for { $minutes } min (worst minute: { $peak } ms).
+monitors-alert-body-latency-p95 = 95th percentile of latency above { $threshold } ms for { $minutes } min (worst minute: { $peak } ms).
+monitors-alert-diagnosing = Full diagnostics started.
+monitors-alert-cleared-title = Resolved: { $monitor }
+monitors-alert-cleared-body = The problem lasted { $minutes } min.
+
+## Alert rules in the editor (S17)
+
+monitors-alert-title = Alerts
+monitors-alert-add = Add alert
+monitors-alert-none = No alerts. A rule notifies you when a problem lasts, not on a single spike.
+monitors-alert-save-first = Save the monitor to add alerts.
+monitors-alert-metric-failures = Timeouts and errors
+monitors-alert-metric-latency-p50 = Median latency
+monitors-alert-metric-latency-p95 = 95th percentile of latency
+monitors-alert-field-metric = When
+monitors-alert-field-threshold = is above ({ $unit })
+monitors-alert-field-trigger = for (minutes)
+monitors-alert-field-clear = clear after (minutes)
+monitors-alert-field-notify = System notification
+monitors-alert-field-diagnose = Run full diagnostics
+monitors-alert-hysteresis-hint = Raised after { $trigger } measured minutes above the threshold in a row; cleared after { $clear } below it. Minutes without measurements (sleep, pause) count for neither.
+monitors-alert-invalid-threshold = Enter a threshold from 0 to below 100 % (or 60 000 ms).
+monitors-alert-invalid-minutes = Enter 1 to 120 minutes.
+monitors-alert-save = Save alert
+monitors-alert-edit = Change alert
+monitors-alert-delete = Delete alert
+monitors-alert-summary = { $metric } > { $threshold } { $unit } for { $trigger } min → { $actions } (clears after { $clear } min)
+monitors-alert-action-notify = system notification
+monitors-alert-action-diagnose = full diagnostics
+monitors-alert-action-timeline = timeline only
+monitors-alert-phase-ok = OK
+monitors-alert-phase-pending = Watching
+monitors-alert-phase-raised = Alert
+monitors-alert-phase-clearing = Clearing
+monitors-alert-active-since = Since { $time }
+monitors-export-latency = Export the latency chart
+monitors-export-failures = Export the failures chart

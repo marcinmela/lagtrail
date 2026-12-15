@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import { errorText, type CommandError } from '../../api';
 import { useT } from '../../i18n';
+import { AlertRules } from './AlertRules';
 import {
   type EditorForm,
   type FieldKey,
@@ -350,14 +351,10 @@ function Editor({ monitor }: { monitor: MonitorView | null }) {
             />
           )}
         </Group>
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={4}>
-          <Text size="xs" c="dimmed">
-            {t('monitors-retention')}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {t('monitors-alerts-later')}
-          </Text>
-        </SimpleGrid>
+        <Text size="xs" c="dimmed">
+          {t('monitors-retention')}
+        </Text>
+        <AlertRules monitor={monitor} />
         {generalError && (
           <Alert color="red" variant="light" p="xs">
             {generalError}

@@ -12,6 +12,7 @@
 //! tests run it on `tokio`'s paused clock with a simulated wall clock: a day in a few seconds,
 //! sleeps included.
 
+pub mod alerts;
 pub mod config;
 pub mod exec;
 pub mod identity;
