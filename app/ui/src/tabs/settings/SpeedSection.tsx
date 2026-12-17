@@ -14,7 +14,12 @@ import {
 import { useState } from 'react';
 import { errorText } from '../../api';
 import { useFormatDateTime, useT } from '../../i18n';
-import { useSaveSpeedSettings, useSpeedConsent, useSpeedSettings } from '../tools/speedQueries';
+import {
+  consentGiven,
+  useSaveSpeedSettings,
+  useSpeedConsent,
+  useSpeedSettings,
+} from '../tools/speedQueries';
 import type {
   ServerChoice,
   ServerKind,
@@ -47,6 +52,8 @@ export function serverOf(f: ServerFields): ServerChoice {
   switch (f.kind) {
     case 'mlab':
       return { kind: 'mlab' };
+    case 'cloudflare':
+      return { kind: 'cloudflare' };
     case 'ndt7':
       return { kind: 'ndt7', url: f.ndt7Url.trim() };
     case 'http':
@@ -66,7 +73,11 @@ function ConsentLine({ kind, at }: { kind: ServerKind; at: number | null }) {
   return (
     <Group justify="space-between">
       <Text size="sm">
-        {kind === 'mlab' ? t('settings-speed-consent-mlab') : t('settings-speed-consent-own')}
+        {kind === 'mlab'
+          ? t('settings-speed-consent-mlab')
+          : kind === 'cloudflare'
+            ? t('settings-speed-consent-cloudflare')
+            : t('settings-speed-consent-own')}
       </Text>
       <Group gap="xs">
         {at !== null ? (
@@ -111,9 +122,7 @@ function SpeedForm({ view }: { view: SpeedSettingsView }) {
     latencyTarget: view.settings.latencyTarget,
   }));
   const consentAt = (kind: ServerKind) =>
-    (kind === 'mlab' ? view.mlabConsent : view.ownConsent)
-      ? ((kind === 'mlab' ? view.consent.mlab?.at : view.consent.own?.at) ?? null)
-      : null;
+    consentGiven(view, kind) ? (view.consent[kind]?.at ?? null) : null;
   return (
     <Paper withBorder p="md">
       <Stack gap="sm">
@@ -127,11 +136,15 @@ function SpeedForm({ view }: { view: SpeedSettingsView }) {
           onChange={(kind) => setServer({ ...server, kind: kind as Kind })}
           data={[
             { value: 'mlab', label: t('settings-speed-server-mlab') },
+            { value: 'cloudflare', label: t('settings-speed-server-cloudflare') },
             { value: 'ndt7', label: t('settings-speed-server-ndt7') },
             { value: 'http', label: t('settings-speed-server-http') },
           ]}
         />
         {server.kind === 'mlab' && <Text size="sm">{t('settings-speed-server-mlab-help')}</Text>}
+        {server.kind === 'cloudflare' && (
+          <Text size="sm">{t('settings-speed-server-cloudflare-help')}</Text>
+        )}
         {server.kind === 'ndt7' && (
           <TextInput
             label={t('settings-speed-ndt7-url')}
@@ -222,6 +235,7 @@ function SpeedForm({ view }: { view: SpeedSettingsView }) {
             {t('settings-speed-consents')}
           </Text>
           <ConsentLine kind="mlab" at={consentAt('mlab')} />
+          <ConsentLine kind="cloudflare" at={consentAt('cloudflare')} />
           <ConsentLine kind="own" at={consentAt('own')} />
         </Stack>
       </Stack>

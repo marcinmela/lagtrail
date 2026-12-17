@@ -23,6 +23,13 @@ use mynetdiag_probe::speed::ndt7::Ndt7Server;
 pub const MLAB_CONSENT_VERSION: u32 = 1;
 /// The version of the consent for a server of the user's own.
 pub const OWN_CONSENT_VERSION: u32 = 1;
+/// The version of the consent for Cloudflare's speed test endpoints.
+pub const CLOUDFLARE_CONSENT_VERSION: u32 = 1;
+
+/// Cloudflare's speed test endpoints (ADR 027 §1). `__down` refuses bodies of 100 MB with 403;
+/// 25 MB bodies are asked for again and again. The results are never sent back to Cloudflare.
+pub const CLOUDFLARE_DOWNLOAD_URL: &str = "https://speed.cloudflare.com/__down?bytes=25000000";
+pub const CLOUDFLARE_UPLOAD_URL: &str = "https://speed.cloudflare.com/__up";
 
 pub const MB: u64 = 1_000_000;
 /// M-Lab's limits per client and day (its developer guidance and acceptable use policy):
@@ -43,6 +50,9 @@ pub const DAILY_MB: (u32, u32) = (10, 50_000);
 pub enum ServerChoice {
     /// M-Lab's nearest ndt7 server (Locate API v2). Results are published.
     Mlab,
+    /// Cloudflare's public speed test endpoints over HTTPS (`speed.cloudflare.com`). The test
+    /// sends Cloudflare nothing but the transfers: no results.
+    Cloudflare,
     /// An ndt7 server of the user's own (`ws://` or `wss://` base URL).
     Ndt7 { url: String },
     /// An HTTP(S) server of the user's own.
@@ -63,6 +73,7 @@ impl ServerChoice {
     pub fn kind(&self) -> ServerKind {
         match self {
             ServerChoice::Mlab => ServerKind::Mlab,
+            ServerChoice::Cloudflare => ServerKind::Cloudflare,
             ServerChoice::Ndt7 { .. } | ServerChoice::Http { .. } => ServerKind::Own,
         }
     }
@@ -70,7 +81,7 @@ impl ServerChoice {
     /// Checks the URLs. The error names the field.
     pub fn validate(&self) -> Result<(), &'static str> {
         match self {
-            ServerChoice::Mlab => Ok(()),
+            ServerChoice::Mlab | ServerChoice::Cloudflare => Ok(()),
             ServerChoice::Ndt7 { url } => Ndt7Server::custom(url).map(|_| ()).ok_or("url"),
             ServerChoice::Http {
                 download_url,
@@ -91,6 +102,7 @@ impl ServerChoice {
 #[serde(rename_all = "camelCase")]
 pub enum ServerKind {
     Mlab,
+    Cloudflare,
     Own,
 }
 
@@ -110,6 +122,8 @@ pub struct Consent {
     pub mlab: Option<ConsentRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own: Option<ConsentRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloudflare: Option<ConsentRecord>,
 }
 
 impl Consent {
@@ -118,6 +132,9 @@ impl Consent {
         match kind {
             ServerKind::Mlab => self.mlab.is_some_and(|c| c.version >= MLAB_CONSENT_VERSION),
             ServerKind::Own => self.own.is_some_and(|c| c.version >= OWN_CONSENT_VERSION),
+            ServerKind::Cloudflare => self
+                .cloudflare
+                .is_some_and(|c| c.version >= CLOUDFLARE_CONSENT_VERSION),
         }
     }
 
@@ -125,6 +142,7 @@ impl Consent {
         match kind {
             ServerKind::Mlab => MLAB_CONSENT_VERSION,
             ServerKind::Own => OWN_CONSENT_VERSION,
+            ServerKind::Cloudflare => CLOUDFLARE_CONSENT_VERSION,
         }
     }
 
@@ -132,6 +150,7 @@ impl Consent {
         match kind {
             ServerKind::Mlab => self.mlab = record,
             ServerKind::Own => self.own = record,
+            ServerKind::Cloudflare => self.cloudflare = record,
         }
     }
 }
@@ -341,6 +360,7 @@ mod tests {
         let own_only = Consent {
             mlab: None,
             own: given(OWN_CONSENT_VERSION),
+            cloudflare: None,
         };
         assert!(check(&request(&own_only, &settings)).is_err());
         let r = Request {
@@ -352,6 +372,7 @@ mod tests {
         let old = Consent {
             mlab: given(MLAB_CONSENT_VERSION - 1),
             own: None,
+            cloudflare: None,
         };
         assert!(check(&request(&old, &settings)).is_err());
         // Monitors need it too.
@@ -364,11 +385,54 @@ mod tests {
     }
 
     #[test]
+    fn cloudflare_needs_its_own_consent() {
+        let settings = SpeedSettings {
+            server: ServerChoice::Cloudflare,
+            ..SpeedSettings::default()
+        };
+        let others = Consent {
+            mlab: given(MLAB_CONSENT_VERSION),
+            own: given(OWN_CONSENT_VERSION),
+            cloudflare: None,
+        };
+        let r = Request {
+            server: settings.server.kind(),
+            ..request(&others, &settings)
+        };
+        assert_eq!(
+            check(&r),
+            Err(Refusal::ConsentRequired {
+                server: ServerKind::Cloudflare
+            })
+        );
+        let with = Consent {
+            cloudflare: given(CLOUDFLARE_CONSENT_VERSION),
+            ..others
+        };
+        let r = Request {
+            consent: &with,
+            ..r
+        };
+        assert!(check(&r).is_ok());
+        // M-Lab's daily counts are not Cloudflare's.
+        let busy = Request {
+            mlab_today: MlabCount {
+                automated: 9,
+                all: 99,
+            },
+            ..r
+        };
+        assert!(check(&busy).is_ok());
+        assert!(settings.validate().is_ok());
+    }
+
+    #[test]
     fn a_metered_connection_disables_the_test_by_default() {
         let settings = SpeedSettings::default();
         let consent = Consent {
             mlab: given(MLAB_CONSENT_VERSION),
             own: None,
+            cloudflare: None,
         };
         let metered = Request {
             metered: Some(true),
@@ -412,6 +476,7 @@ mod tests {
         let consent = Consent {
             mlab: given(1),
             own: None,
+            cloudflare: None,
         };
         let r = request(&consent, &settings);
         assert_eq!(check(&r).unwrap().max_bytes, 500 * MB);
@@ -439,6 +504,7 @@ mod tests {
         let consent = Consent {
             mlab: given(MLAB_CONSENT_VERSION),
             own: given(OWN_CONSENT_VERSION),
+            cloudflare: None,
         };
         let at = |origin, automated, all| Request {
             origin,

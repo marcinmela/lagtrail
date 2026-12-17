@@ -183,6 +183,7 @@ fn consented() -> Consent {
             version: OWN_CONSENT_VERSION,
             at: 1,
         }),
+        cloudflare: None,
     }
 }
 
@@ -286,6 +287,7 @@ async fn the_test_does_not_start_without_consent_and_sends_nothing() {
         Consent {
             mlab: None,
             own: consented().own,
+            cloudflare: None,
         },
     ] {
         let refused = start(
@@ -457,6 +459,7 @@ async fn an_own_server_needs_only_its_own_consent() {
     let own_only = Consent {
         mlab: None,
         own: consented().own,
+        cloudflare: None,
     };
     let report = start(
         &net,

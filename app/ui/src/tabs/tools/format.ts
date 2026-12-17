@@ -360,7 +360,6 @@ export function speedLines(t: T, view: SpeedView): string[] {
     if (phase) lines.push(`${label}: ${ms(t, phase.latency.p50Ms)} (+${ms(t, phase.increaseMs)})`);
   }
   lines.push(`${t('tools-speed-grade')}: ${r.grade ?? t('tools-none')}`);
-  if (r.rpm !== null) lines.push(`${t('tools-speed-rpm')}: ${r.rpm}`);
   lines.push(`${t('tools-speed-data')}: ${megabytes(t, r.bytes)}`);
   return lines;
 }

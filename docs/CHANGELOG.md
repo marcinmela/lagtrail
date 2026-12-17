@@ -7,11 +7,14 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 ### S22: Speed test and bufferbloat (2026-12-17)
 
 - **Speed test in the Tools tab** (DESIGN §7 F2–F4, ADR 027). It measures:
-  - download and upload, against M-Lab's nearest ndt7 server (Locate API v2), an own ndt7
-    server or an own HTTP server (parallel connections, set in Settings);
+  - download and upload, against M-Lab's nearest ndt7 server (Locate API v2), Cloudflare's
+    speed test endpoints (speed.cloudflare.com, nothing published), an own ndt7 server or an
+    own HTTP server (parallel connections, set in Settings);
   - latency idle and under load (ICMP, or TCP 443 when ICMP is filtered), with an **A–F
-    bufferbloat grade** (A < 30 ms … F ≥ 400 ms added);
-  - an approximate responsiveness (RPM).
+    bufferbloat grade** (A < 30 ms … F ≥ 400 ms added).
+
+  No RPM is shown: the probes' round trips per minute are not the IETF figure macOS's
+  `networkQuality` reports (ADR 027 §6).
 
   Findings: bufferbloat, loss only under load, low latency under load, latency not measured;
   with "Why do we think so?" and next steps (turn on SQM, repeat the test). It also shows the
@@ -19,8 +22,10 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 - **Consent** (DESIGN §15): before the first test on M-Lab, a consent screen says that M-Lab
   publishes every result with the public IP address and links to its privacy and acceptable use
-  policies. An own server has its own consent. Consents are versioned and can be withdrawn in
-  Settings. Without consent nothing is sent, not even the server lookup.
+  policies. Cloudflare's consent says that Cloudflare sees the IP address like any website and
+  that no results are sent to it, and links to its privacy policy. An own server has its own
+  consent. Consents are versioned and can be withdrawn in Settings. Without consent nothing is
+  sent, not even the server lookup.
 - **Metered connections:** the test is off by default. The Tools tab offers "Run this one test
   anyway", and the core checks again at start. Monitors never run on a metered connection.
 - **Data limits:** 500 MB per test and 2 000 MB a day for manual and scheduled tests together,
@@ -44,14 +49,17 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
     `fixtures/speed-tests.json`.
 - **App commands:** `tools_speed_start`, `tools_speed_tests`, `tools_speed_test`,
   `settings_speed`, `settings_speed_save`, `settings_speed_consent`, `settings_open_link` (only
-  M-Lab's two policy pages).
+  M-Lab's two policy pages and Cloudflare's privacy policy).
 - **Lab:** `lab/servers/speedsrv.py`, a local ndt7 and HTTP server that reports the kernel's
   `TCP_INFO`, and the example `speed_lab`. Against a shaped link:
   - download was within 4–5 % below the limit (TCP/IP overhead);
   - ndt7 client and server counts agreed within 1 %;
   - upload was within 5 % below the limit.
 
-  The end-to-end grade check in the lab is a follow-up (ADR 027).
+  On the real line, against macOS's `networkQuality` as the reference, download and upload agreed
+  within about 11 % and 8 %, inside that tool's own run-to-run spread. The end-to-end grade
+  check in the lab is a follow-up. A live M-Lab validation is an optional open item (it needs
+  the user's consent, since M-Lab publishes the IP address) (ADR 027).
 
 ### Test coverage report (2026-12-15)
 

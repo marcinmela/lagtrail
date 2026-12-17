@@ -16,13 +16,14 @@ the servers for speed and responsiveness tests are available and on what terms.
 
 ## Decisions
 
-### 1. Three kinds of server
+### 1. Four kinds of server
 
-| Server             | How it is found                                        | Published?                     | Consent                       |
-| ------------------ | ------------------------------------------------------ | ------------------------------ | ----------------------------- |
-| M-Lab (default)    | Locate API v2, `/v2/nearest/ndt/ndt7`; first result    | Yes, with the client's address | M-Lab's (text version 1)      |
-| Own ndt7 server    | Its base URL (`ws://` or `wss://`), e.g. an ndt-server | No                             | "Own server" (text version 1) |
-| Own HTTP(S) server | A download URL and an optional upload URL              | No                             | "Own server" (text version 1) |
+| Server             | How it is found                                                 | Published?                         | Consent                       |
+| ------------------ | --------------------------------------------------------------- | ---------------------------------- | ----------------------------- |
+| M-Lab (default)    | Locate API v2, `/v2/nearest/ndt/ndt7`; first result             | Yes, with the client's address     | M-Lab's (text version 1)      |
+| Cloudflare         | Fixed: `speed.cloudflare.com/__down?bytes=25000000` and `/__up` | No: the app sends no results (§1a) | Cloudflare's (text version 1) |
+| Own ndt7 server    | Its base URL (`ws://` or `wss://`), e.g. an ndt-server          | No                                 | "Own server" (text version 1) |
+| Own HTTP(S) server | A download URL and an optional upload URL                       | No                                 | "Own server" (text version 1) |
 
 - The settings (`kv` key `speed.settings`) hold the server, the data limits and the latency
   target; the Settings tab edits them.
@@ -32,6 +33,33 @@ the servers for speed and responsiveness tests are available and on what terms.
   then fails with "no server", and the UI suggests trying later or using an own server.
 - _Rejected:_ the `ndt7-client` crate. It brings its own HTTP and WebSocket stack and its own TLS
   configuration; the app already has rustls with the system's verifier (ADR 018).
+
+### 1a. Cloudflare's speed test endpoints (checked 2026-12-17)
+
+Cloudflare runs the HTTP option (§3) on its own speed test endpoints, the "alternative HTTP
+server" of PLAN F2–F4 without a server of one's own. What was checked, and where:
+
+- **Results and the client's address.** speed.cloudflare.com says the IP address is shared with
+  Cloudflare under its privacy policy. Cloudflare truncates it (/24, /48) for geolocation and AS
+  lookup, and shares anonymised measurement data, without the IP, with measurement partners
+  (<https://speed.cloudflare.com/>, <https://speed.cloudflare.com/about>). Its AIM data is
+  published through M-Lab (<https://blog.cloudflare.com/aim-database-for-internet-quality/>).
+  Cloudflare's library sends the results to Cloudflare after the test, in a separate request
+  (<https://github.com/cloudflare/speedtest>). **MyNetDiag sends no results**: only the
+  transfers. Nothing from this client reaches that pipeline or M-Lab. The endpoints' own server
+  logs are not documented; they are under Cloudflare's privacy policy, like any website visit.
+- **Terms.** No terms are written for third-party clients of `__down`/`__up`, either way.
+  Cloudflare's website terms forbid overburdening its services or circumventing limits
+  (<https://www.cloudflare.com/website-terms/>, §7). Its MIT-licensed library uses these
+  endpoints, and its blog post says applications may use it to test network quality. The page
+  says a test can use up to 200 MB; the library's default plan is about 300 MB. So the option
+  keeps to the same scale: 25 MB bodies (`__down` refuses 100 MB with `403`), four connections,
+  and the app's per-test cap. It is behind its own consent, which says that Cloudflare sees the
+  IP address like any website and that nothing is published; the consent card links Cloudflare's
+  privacy policy.
+- **Loaded latency.** Cloudflare's library measures it as HTTP time to first byte of small
+  requests during the transfers. The app keeps its own ICMP/TCP probes (§5), to the latency
+  target (default `1.1.1.1`, Cloudflare's resolver).
 
 ### 2. The ndt7 client (`mynetdiag_probe::speed::ndt7`)
 
@@ -108,21 +136,32 @@ A test runs in four steps:
   Losing more than a quarter of the probes under load is F whatever the increase: the lost
   probes are the slowest.
 
-### 6. Responsiveness (F4): an approximation, not the IETF method
+### 6. Responsiveness (F4): not shown; macOS's `networkQuality` is the reference
 
-The report gives "approx. RPM", `60 000 / median loaded round trip in ms`, from the same probes
-as the grade. The draft "Responsiveness under Working Conditions" measures with new and loaded
-connections to a server that offers its endpoints (`/small`, `/large`, `/slurp`, a config URL).
+The draft "Responsiveness under Working Conditions" measures with new and loaded connections
+(TCP, TLS and HTTP round trips) to a server that offers its endpoints. The report keeps a figure
+`rpm` = `60 000 / median loaded round trip of the latency probes`, **but the UI no longer shows
+it, and monitor samples no longer carry it**. On the same line, macOS's `networkQuality` (the
+draft's method, against Apple's servers) reported an RPM more than ten times lower. The probes
+measure network round trips; the draft's RPM counts application-level ones. Showing both under
+one name would mislead.
 
-R8 found no public server meant for third-party clients. Apple's servers behind `networkQuality`
-are not documented for other clients, and M-Lab's ndt7 does not offer those endpoints. The
-proper method waits until there is a server the user names (a decision for the user, below);
-the RPM unit is used now so the two are comparable later.
+**`networkQuality` as a backend (macOS only): not now.** It is built into macOS 12+. It
+publishes nothing, measures RPM properly, gives JSON with `-c`, and can even serve the draft's
+endpoints itself (`-S <port>`, pointed at with `-C`). Against it:
+
+- the app cannot cap the data it uses: one run used more than the app's whole per-test
+  cap;
+- its JSON is not a documented interface;
+- it exists only on macOS.
+
+Follow-up: an optional "Responsiveness (macOS)" action that runs it on request, with the data
+warning. A lab responsiveness server can be `networkQuality -S` on a Mac.
 
 ### 7. Consent (DESIGN §15)
 
-- **Per server kind, versioned.** `kv` `speed.consent` holds `{ mlab, own }`, each with a text
-  version and a time. A new version of the text asks again.
+- **Per server kind, versioned.** `kv` `speed.consent` holds `{ mlab, cloudflare, own }`, each
+  with a text version and a time. A new version of the text asks again.
 - **The M-Lab text says:**
   - what the test does and that it takes about 20 s;
   - that M-Lab publishes every test with the public IP address and keeps it indefinitely;
@@ -130,11 +169,13 @@ the RPM unit is used now so the two are comparable later.
   - that an own server publishes nothing.
 
   It links to M-Lab's privacy policy and acceptable use policy. The UI cannot open URLs
-  (ADR 003), so `settings_open_link` opens one of these two fixed pages with the system's
-  `open`/`xdg-open`/`explorer`. The URL is also shown as text.
+  (ADR 003), so `settings_open_link` opens one of three fixed pages (these two and Cloudflare's
+  privacy policy) with the system's `open`/`xdg-open`/`explorer`. The URL is also shown as text.
 
-- Consent for an own server does not cover M-Lab, and the reverse. Either can be withdrawn in
-  Settings.
+- **The Cloudflare text** says that the test sends data to speed.cloudflare.com, that Cloudflare
+  sees the public IP address as any website does, under its privacy policy (linked), and that
+  MyNetDiag sends it no results, so nothing is published.
+- No kind's consent covers another's. Each can be withdrawn in Settings.
 - **Without consent nothing is sent:** no lookup, no connection, no latency probe. Every path goes
   through `mynetdiag_core::speed::start`, which checks the policy before anything else: the
   Tools tab command, the monitor executor and any later caller.
@@ -178,10 +219,10 @@ and discarded, as for any pause.
 
 ### 11. Monitor types `speed` and `bufferbloat` (ADR 020's open rows)
 
-| Kind          | Default | Shortest                      | Load each way | Value             | `meta`                                                 |
-| ------------- | ------- | ----------------------------- | ------------- | ----------------- | ------------------------------------------------------ |
-| `bufferbloat` | 6 h     | 6 h (M-Lab), 1 h (own server) | 5 s (3–15)    | latency added, ms | `down`, `up` (Mbit/s), `idle`, `grade`, `rpm`, `bytes` |
-| `speed`       | 24 h    | 6 h (M-Lab), 1 h (own server) | 10 s (3–15)   | latency added, ms | as above                                               |
+| Kind          | Default | Shortest                      | Load each way | Value             | `meta`                                          |
+| ------------- | ------- | ----------------------------- | ------------- | ----------------- | ----------------------------------------------- |
+| `bufferbloat` | 6 h     | 6 h (M-Lab), 1 h (own server) | 5 s (3–15)    | latency added, ms | `down`, `up` (Mbit/s), `idle`, `grade`, `bytes` |
+| `speed`       | 24 h    | 6 h (M-Lab), 1 h (own server) | 10 s (3–15)   | latency added, ms | as above                                        |
 
 - **Both run the same test.** The value is the latency added under load, so the existing charts,
   aggregates and alerts work in milliseconds: "latency p50 > 100 ms" is a bufferbloat alert, and
@@ -252,7 +293,7 @@ or bundle reads it.
 - when it ends:
   - the rates, idle latency and the grade;
   - a table of latency under load per direction;
-  - approx. RPM, data used, the probe and the server;
+  - data used, the probe and the server;
   - the findings with "Why do we think so?";
   - "Turn into a monitor";
 - the last 10 tests.
@@ -294,7 +335,21 @@ or bundle reads it.
 - **Data per test.** About `rate × 20 s`: 125 MB at 50 Mbit/s, 2.5 GB at 1 Gbit/s. Hence the
   500 MB cap (a fast line's test stops early on the cap), the daily limit and the consent text
   naming the data.
-- **Responsiveness server.** None public for third-party clients (§6).
+- **Accuracy on the real line**, against macOS's `networkQuality` (Apple's servers) as the
+  reference, two runs of it bracketing one run of the Cloudflare option:
+  - download was about 11 % above the mean of the two `networkQuality` runs;
+  - upload was about 8 % above it.
+
+  `networkQuality` itself differed by about 10 % between its two runs (download), and the
+  servers differ (Apple's CDN against Cloudflare's), so this is agreement within the
+  reference's own spread, not an error bound. The Cloudflare run's download ended on the data cap,
+  which favours the fast middle of a transfer over its slow start.
+
+- **Responsiveness server.** None public for third-party clients; `networkQuality` is the macOS
+  reference (§6).
+- **M-Lab, open (optional):** live validation of the M-Lab path. It needs the user's consent,
+  because M-Lab publishes the client's IP address with the result as open data. The user chose
+  not to run it during development (2026-12-17).
 
 ## Verification
 
@@ -389,13 +444,19 @@ Kept to a minimum: the brief allowed a handful of short runs, and the figures st
 maintainer's machine. No figure of the real line appears here: rates are described relative to
 references.
 
-- **HTTP option, 2 short runs** against a public HTTP speed-test endpoint (Cloudflare's
-  `__down`/`__up`), each under its data cap. Two behaviours were found and handled:
+- **Cloudflare (HTTP option), 3 short runs**, each under its cap. Two came before §1a's check of
+  the terms (the brief allowed a handful of runs; nothing is sent back to Cloudflare either
+  way), one after it. Two behaviours were found and handled:
   - the endpoint refuses large bodies with a non-2xx status: the client reports that direction
     as failed with the status and still measures the other one;
   - on a fast line the download alone can reach the per-test cap: the cap is now split between
     the directions (§9).
-- **M-Lab (ndt7):** pending the user's decision; M-Lab publishes the user's public address.
+- **macOS `networkQuality`, 2 runs**, as the reference for accuracy (R8) and RPM (§6).
+- **M-Lab (ndt7): none.** The user decided against real M-Lab tests during development; it
+  stays an optional open item (R8).
+- **Local ndt7 reference server: not available.** Pulling M-Lab's `ndt-server` image was not
+  allowed in this session. The image is also built for amd64 only, while the lab's Docker runs
+  arm64. The lab's ndt7 server is `speedsrv.py`, written from the spec.
 
 ## Consequences
 
@@ -414,8 +475,8 @@ references.
 1. **Randomized monitor times for M-Lab.** M-Lab asks automated clients for exponential intervals
    (mean 6 h, clamped to 36 min–15 h). The scheduler's grid is fixed; a random start offset per
    run would need a schedule change (ADR 019).
-2. **RPM by the IETF method** needs a responsiveness server the user trusts (self-hosted, or a
-   public one whose terms allow third-party clients). Until then "approx. RPM" stays.
+2. **RPM by the IETF method:** an optional macOS action running `networkQuality` (§6), or a
+   responsiveness server the user trusts. Until then no RPM is shown.
 3. **End-to-end lab test of the grade** needs a Linux Rust toolchain in a container (or a lab
    image with one), so the client runs behind the shaped queue. The lab's `speedsrv.py` and the
    shaping commands are ready.
@@ -432,5 +493,8 @@ references.
 8. **The default M-Lab path has not been checked against an independent ndt7 implementation.**
    Both servers it talked to here were written from the same reading of the spec (the loopback
    test server and `speedsrv.py`). Pulling M-Lab's reference `ndt-server` image was not allowed
-   in this session. One short real M-Lab run, with the user's consent (M-Lab publishes the
-   public address), or a run against a reference ndt-server, would close this.
+   in this session, and it is amd64-only. **Open, optional:** one short real M-Lab run with the
+   user's consent (M-Lab publishes the public address with the result), or a run against a
+   reference ndt-server built for arm64.
+9. **The default server** is M-Lab, behind its consent. Cloudflare publishes nothing and needs no
+   setup, so it could be the default instead.

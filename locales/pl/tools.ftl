@@ -217,6 +217,7 @@ tools-whoami-skipped = Nie sprawdzano.
 tools-speed-help = Mierzy prędkość pobierania i wysyłania oraz to, o ile rośnie opóźnienie, gdy łącze jest zajęte (bufferbloat), z oceną od A do F. Inne monitory czekają, dopóki test trwa.
 tools-speed-start = Uruchom test prędkości
 tools-speed-server-mlab = Serwer: najbliższy serwer M-Lab
+tools-speed-server-cloudflare = Serwer: Cloudflare (speed.cloudflare.com)
 tools-speed-server-own-settings = Serwer: własny (Ustawienia)
 # $host – nazwa lub adres serwera
 tools-speed-server-own = Serwer: { $host }
@@ -231,6 +232,10 @@ tools-speed-consent-mlab-alternative = Jeśli nie chcesz, aby Twój adres był p
 tools-speed-consent-privacy = Polityka prywatności M-Lab
 tools-speed-consent-aup = Zasady korzystania z M-Lab
 tools-speed-consent-accept-mlab = Zgadzam się: testy na M-Lab
+tools-speed-consent-cloudflare-what = Test przez około 20 sekund pobiera i wysyła dane do serwerów testu prędkości Cloudflare (speed.cloudflare.com).
+tools-speed-consent-cloudflare-ip = Cloudflare widzi Twój publiczny adres IP, jak każda strona internetowa, zgodnie ze swoją polityką prywatności. MyNetDiag nie wysyła Cloudflare wyników i nic nie jest publikowane.
+tools-speed-consent-accept-cloudflare = Zgadzam się: testy na Cloudflare
+tools-speed-consent-cloudflare-privacy = Polityka prywatności Cloudflare
 tools-speed-consent-own-what = Test przez około 20 sekund pobiera i wysyła dane do serwera ustawionego w Ustawieniach. Nic nie jest publikowane.
 # $limit – MB na test
 tools-speed-consent-own-data = Test zużywa do { $limit } MB danych.
@@ -258,7 +263,6 @@ tools-speed-col-p90 = 90. percentyl
 tools-speed-col-added = Dodane
 tools-speed-col-lost = Utracone
 tools-speed-col-when = Kiedy
-tools-speed-rpm = Responsywność (ok. RPM)
 tools-speed-data = Zużyte dane
 # $target – mierzony adres
 tools-speed-probe-icmp = Opóźnienie: ping do { $target }

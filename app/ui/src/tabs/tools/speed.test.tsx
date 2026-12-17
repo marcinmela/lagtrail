@@ -32,6 +32,7 @@ function settingsView(over: Partial<SpeedSettingsView> = {}): SpeedSettingsView 
     consent: {},
     mlabConsent: false,
     ownConsent: false,
+    cloudflareConsent: false,
     usedTodayBytes: 0,
     dailyLimitBytes: 2_000_000_000,
     perTestMb: [10, 5000],
@@ -101,6 +102,25 @@ describe('speed test', () => {
         allowMetered: false,
       }),
     );
+  });
+
+  it('asks a separate consent for Cloudflare, which publishes nothing', async () => {
+    const current = { run: null as ToolRun | null };
+    const view = settingsView({ mlabConsent: true, ownConsent: true });
+    view.settings.server = { kind: 'cloudflare' };
+    const backend = speedBackend(view, current);
+    render(<Root source={source()} backend={backend} />);
+    await openSpeed();
+    const card = await screen.findByRole('region', { name: 'Before the first speed test' });
+    expect(within(card).getByText(/MyNetDiag does not send Cloudflare the results/)).toBeTruthy();
+    expect(startButton()).toHaveProperty('disabled', true);
+    fireEvent.click(within(card).getByRole('button', { name: 'Cloudflare privacy policy' }));
+    await waitFor(() =>
+      expect(backend.calls.find((c) => c.command === 'settings_open_link')?.args).toEqual({
+        link: 'cloudflare-privacy',
+      }),
+    );
+    expect(backend.calls.some((c) => c.command === 'tools_speed_start')).toBe(false);
   });
 
   it('is off on a metered connection unless allowed for this one test', async () => {

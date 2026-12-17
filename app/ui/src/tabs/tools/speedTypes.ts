@@ -9,11 +9,12 @@ export type SpeedPhase = 'locate' | 'idle' | 'download' | 'upload';
 /** `grade::Grade`. */
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'F';
 /** `policy::ServerKind`. */
-export type ServerKind = 'mlab' | 'own';
+export type ServerKind = 'mlab' | 'cloudflare' | 'own';
 
 /** `policy::ServerChoice`. */
 export type ServerChoice =
   | { kind: 'mlab' }
+  | { kind: 'cloudflare' }
   | { kind: 'ndt7'; url: string }
   | { kind: 'http'; downloadUrl: string; uploadUrl?: string | null; streams: number };
 
@@ -34,9 +35,10 @@ export interface ConsentRecord {
 /** `commands::settings::SpeedSettingsView`. */
 export interface SpeedSettingsView {
   settings: SpeedSettings;
-  consent: { mlab?: ConsentRecord; own?: ConsentRecord };
+  consent: { mlab?: ConsentRecord; own?: ConsentRecord; cloudflare?: ConsentRecord };
   mlabConsent: boolean;
   ownConsent: boolean;
+  cloudflareConsent: boolean;
   usedTodayBytes: number;
   dailyLimitBytes: number;
   perTestMb: [number, number];
@@ -95,7 +97,7 @@ export interface PhaseReport {
 export interface SpeedReport {
   startedAt: number;
   durationMs: number;
-  server: { kind: 'mlab' | 'ndt7' | 'http'; machine: string | null };
+  server: { kind: 'mlab' | 'cloudflare' | 'ndt7' | 'http'; machine: string | null };
   latencyTarget: string;
   latencyProtocol: 'icmp' | 'tcp';
   idle: LatencyStats;
@@ -130,7 +132,7 @@ export interface SpeedTestSummary {
   started: number;
   origin: 'manual' | 'monitor';
   monitorId: number | null;
-  serverKind: 'mlab' | 'ndt7' | 'http';
+  serverKind: 'mlab' | 'cloudflare' | 'ndt7' | 'http';
   downloadBps: number | null;
   uploadBps: number | null;
   idleMs: number | null;

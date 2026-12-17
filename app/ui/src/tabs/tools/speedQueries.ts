@@ -20,7 +20,19 @@ export const speedKeys = {
 
 /** The kind of consent a server needs. */
 export function serverKind(server: ServerChoice): ServerKind {
-  return server.kind === 'mlab' ? 'mlab' : 'own';
+  return server.kind === 'mlab' || server.kind === 'cloudflare' ? server.kind : 'own';
+}
+
+/** Whether the current consent text for `kind` was accepted. */
+export function consentGiven(view: SpeedSettingsView, kind: ServerKind): boolean {
+  switch (kind) {
+    case 'mlab':
+      return view.mlabConsent;
+    case 'cloudflare':
+      return view.cloudflareConsent;
+    case 'own':
+      return view.ownConsent;
+  }
 }
 
 export function useSpeedSettings() {
@@ -51,11 +63,11 @@ export function useSpeedConsent() {
   });
 }
 
-/** Opens one of M-Lab's policy pages in the system's browser. */
+/** Opens one of the servers' policy pages in the system's browser. */
 export function useOpenLink() {
   const backend = useBackend();
   return useMutation({
-    mutationFn: (link: 'mlab-privacy' | 'mlab-aup') =>
+    mutationFn: (link: 'mlab-privacy' | 'mlab-aup' | 'cloudflare-privacy') =>
       backend.invoke<null>('settings_open_link', { link }),
   });
 }

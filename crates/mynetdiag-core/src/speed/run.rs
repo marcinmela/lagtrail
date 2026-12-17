@@ -309,7 +309,9 @@ pub struct SpeedReport {
     /// The worse direction's.
     pub increase_ms: Option<f64>,
     pub grade: Option<Grade>,
-    /// Approximate responsiveness under load (round trips per minute).
+    /// Round trips per minute of the latency probes under load. **Not** the IETF RPM that
+    /// macOS's `networkQuality` reports (that one counts TCP, TLS and HTTP round trips and came
+    /// out more than ten times lower on the same line): kept for the record, not shown (ADR 027 §6).
     pub rpm: Option<u32>,
     /// Data used, both directions.
     pub bytes: u64,
@@ -358,6 +360,7 @@ pub async fn run<R: ProbeRunner, T: Transfers>(
         server: ServerReport {
             kind: match &plan.server {
                 ServerChoice::Mlab => "mlab",
+                ServerChoice::Cloudflare => "cloudflare",
                 ServerChoice::Ndt7 { .. } => "ndt7",
                 ServerChoice::Http { .. } => "http",
             }
@@ -411,6 +414,11 @@ pub async fn run<R: ProbeRunner, T: Transfers>(
                 }
             }
         }
+        ServerChoice::Cloudflare => Resolved::Http(HttpServer {
+            download_url: super::policy::CLOUDFLARE_DOWNLOAD_URL.into(),
+            upload_url: Some(super::policy::CLOUDFLARE_UPLOAD_URL.into()),
+            streams: mynetdiag_probe::speed::http::DEFAULT_STREAMS,
+        }),
         ServerChoice::Ndt7 { url } => match Ndt7Server::custom(url) {
             Some(s) => Resolved::Ndt7(s),
             None => {

@@ -20,6 +20,7 @@ pub struct SpeedSettingsView {
     /// Whether each kind of server has the consent of the current text.
     pub mlab_consent: bool,
     pub own_consent: bool,
+    pub cloudflare_consent: bool,
     pub used_today_bytes: u64,
     pub daily_limit_bytes: u64,
     /// Limits the settings accept, MB.
@@ -37,6 +38,7 @@ fn view(store: &mynetdiag_store::Store) -> SpeedSettingsView {
         settings,
         mlab_consent: consent.given(ServerKind::Mlab),
         own_consent: consent.given(ServerKind::Own),
+        cloudflare_consent: consent.given(ServerKind::Cloudflare),
         consent,
         used_today_bytes: speed::used_today(store, now_ms()),
         per_test_mb: PER_TEST_MB,
@@ -99,6 +101,7 @@ pub async fn settings_speed_consent(
 pub enum Link {
     MlabPrivacy,
     MlabAup,
+    CloudflarePrivacy,
 }
 
 impl Link {
@@ -106,11 +109,12 @@ impl Link {
         match self {
             Link::MlabPrivacy => "https://www.measurementlab.net/privacy/",
             Link::MlabAup => "https://www.measurementlab.net/aup/",
+            Link::CloudflarePrivacy => "https://www.cloudflare.com/privacypolicy/",
         }
     }
 }
 
-/// Opens one of M-Lab's policy pages in the system's browser.
+/// Opens one of the speed test servers' policy pages (M-Lab, Cloudflare) in the system's browser.
 #[tauri::command]
 pub fn settings_open_link(link: Link) -> CommandResult<()> {
     let url = link.url();

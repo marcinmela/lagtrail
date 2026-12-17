@@ -13,7 +13,7 @@
 //! | Flow test | median RTT | `flows`, `dead`, `loss`, `p` |
 //! | Public IP | — | `address`, `asn` |
 //! | NTP | round trip | `offsetMs`, `stratum` |
-//! | Speed, bufferbloat | latency added under load | `down`, `up` (Mbit/s), `idle` (ms), `grade`, `rpm`, `bytes` |
+//! | Speed, bufferbloat | latency added under load | `down`, `up` (Mbit/s), `idle` (ms), `grade`, `bytes` |
 //!
 //! Speed and bufferbloat runs (S22, ADR 027) go through [`crate::speed::start`], so the policy
 //! (consent, metered, data limit) applies to them as to a manual test; a refusal is a `skipped`
@@ -406,9 +406,6 @@ pub fn speed_measurement(report: &SpeedReport, started: i64) -> Measurement {
     }
     if let Some(g) = report.grade {
         meta["grade"] = json!(g.as_str());
-    }
-    if let Some(r) = report.rpm {
-        meta["rpm"] = json!(r);
     }
     let status = match report.outcome {
         Outcome::Completed if report.increase_ms.is_some() => SampleStatus::Ok,

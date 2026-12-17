@@ -64,6 +64,7 @@ fn own_consent() -> Consent {
             version: OWN_CONSENT_VERSION,
             at: 1,
         }),
+        cloudflare: None,
     }
 }
 

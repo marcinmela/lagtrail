@@ -23,6 +23,7 @@ import { Why } from '../diagnostics/FindingCards';
 import { megabytes, mbps, ms, stateText } from './format';
 import { useSaveMonitor, useStopTool, useToolRun } from './queries';
 import {
+  consentGiven,
   serverKind,
   speedKeys,
   useOpenLink,
@@ -81,7 +82,25 @@ export function ConsentCard({ kind, view }: { kind: ServerKind; view: SpeedSetti
     <Paper withBorder p="md" role="region" aria-label={t('tools-speed-consent-title')}>
       <Stack gap="xs">
         <Title order={4}>{t('tools-speed-consent-title')}</Title>
-        {kind === 'mlab' ? (
+        {kind === 'cloudflare' && (
+          <>
+            <Text size="sm">{t('tools-speed-consent-cloudflare-what')}</Text>
+            <Text size="sm" fw={600}>
+              {t('tools-speed-consent-cloudflare-ip')}
+            </Text>
+            <Text size="sm">{t('tools-speed-consent-own-data', { limit })}</Text>
+            <Group gap="md">
+              <Anchor
+                component="button"
+                size="sm"
+                onClick={() => open.mutate('cloudflare-privacy')}
+              >
+                {t('tools-speed-consent-cloudflare-privacy')}
+              </Anchor>
+            </Group>
+          </>
+        )}
+        {kind === 'mlab' && (
           <>
             <Text size="sm">{t('tools-speed-consent-mlab-what')}</Text>
             <Text size="sm" fw={600}>
@@ -103,7 +122,8 @@ export function ConsentCard({ kind, view }: { kind: ServerKind; view: SpeedSetti
               https://www.measurementlab.net/privacy/
             </Text>
           </>
-        ) : (
+        )}
+        {kind === 'own' && (
           <>
             <Text size="sm">{t('tools-speed-consent-own-what')}</Text>
             <Text size="sm">{t('tools-speed-consent-own-data', { limit })}</Text>
@@ -121,7 +141,9 @@ export function ConsentCard({ kind, view }: { kind: ServerKind; view: SpeedSetti
           >
             {kind === 'mlab'
               ? t('tools-speed-consent-accept-mlab')
-              : t('tools-speed-consent-accept')}
+              : kind === 'cloudflare'
+                ? t('tools-speed-consent-accept-cloudflare')
+                : t('tools-speed-consent-accept')}
           </Button>
         </Group>
       </Stack>
@@ -234,14 +256,15 @@ export function SpeedResult({ view }: { view: SpeedView }) {
           </Table>
           <Text size="xs" c="dimmed">
             {[
-              r.rpm !== null ? `${t('tools-speed-rpm')}: ${r.rpm}` : null,
               `${t('tools-speed-data')}: ${megabytes(t, r.bytes)}`,
               t(r.latencyProtocol === 'icmp' ? 'tools-speed-probe-icmp' : 'tools-speed-probe-tcp', {
                 target: r.latencyTarget,
               }),
               r.server.kind === 'mlab'
                 ? t('tools-speed-server-mlab')
-                : t('tools-speed-server-own', { host: r.server.machine ?? '' }),
+                : r.server.kind === 'cloudflare'
+                  ? t('tools-speed-server-cloudflare')
+                  : t('tools-speed-server-own', { host: r.server.machine ?? '' }),
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -358,7 +381,7 @@ export function SpeedTool() {
     );
   }
   const kind = serverKind(view.settings.server);
-  const consented = kind === 'mlab' ? view.mlabConsent : view.ownConsent;
+  const consented = consentGiven(view, kind);
   const refusedMetered = isCommandError(start.error) && start.error.code === 'speed-metered';
   const metered = view.metered === true || refusedMetered;
   const running = run?.state === 'running';
@@ -372,7 +395,11 @@ export function SpeedTool() {
         </Text>
         <Text size="sm">
           {[
-            kind === 'mlab' ? t('tools-speed-server-mlab') : t('tools-speed-server-own-settings'),
+            kind === 'mlab'
+              ? t('tools-speed-server-mlab')
+              : kind === 'cloudflare'
+                ? t('tools-speed-server-cloudflare')
+                : t('tools-speed-server-own-settings'),
             t('tools-speed-limits', {
               perTest: view.settings.maxMbPerTest,
               used: Math.round(view.usedTodayBytes / 1e6),
