@@ -33,9 +33,12 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   scan. No store migration.
 - Monitors tab fixes found on the seeded week: the list's sparkline draws negative values (it drew
   nothing), and the p10–p90 band stacks on a negative p10 (ECharts stacked it at zero).
-- Live on the development Mac (Wi-Fi switched off, on cable): the tab shows "Wi-Fi is switched
-  off", the monitor stores `skipped`/`wifi-off`, a scan is refused cleanly. The connected state,
-  the Location prompt and a real scan were not observed live (ADR 025, Verification).
+- Live on the development Mac: with Wi-Fi off the tab says so and the monitor stores
+  `skipped`/`wifi-off`; over Wi-Fi the radio fields match `system_profiler`, the monitor, a scan
+  without and with Location, a Quick scan (`weak_wifi_signal` as the main finding) and the
+  Location prompt (allowed) all worked. Two bugs found there are fixed: WPA/WPA2 mixed mode shown as
+  WPA, and the channel chart cutting off a 160 MHz network. Roaming and the "Don't allow" answer
+  were not observed live.
 
 ### Test coverage report (2026-12-15)
 

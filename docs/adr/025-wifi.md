@@ -252,6 +252,17 @@ rules work in the CLI too.
     tab showed "Wi-Fi is switched off" without an error, the Wi-Fi monitor stored `skipped` samples
     with `wifi-off`, and the scan, tried before it was disabled for that state, failed with the
     translated `wifi-scan-failed`.
-  - **Not observed live:** a connected Wi-Fi, the Location prompt and its answers (ADR 005 saw
-    them in S03), a real scan with and without Location, roaming. Nothing read from the real radio
-    is committed or pasted.
+  - **this Mac over Wi-Fi** (cable unplugged, a weak 5 GHz link): before Location the tab showed
+    the not-determined notice, hidden name and access point, and the radio fields; they matched
+    `system_profiler` (802.11n, channel 40, 40 MHz, signal and noise). The monitor stored `ok`
+    samples; a scan found the nearby networks with names and BSSIDs hidden and found the own
+    access point by signal; a Quick scan gave `weak_wifi_signal` (strong) as the main finding, no
+    power-save or slow-link note (gateway pings of 2–4 ms), and a radio part without identifiers.
+    After the maintainer allowed Location in the system prompt, the name and the access point
+    appeared, the scan showed names and BSSIDs and found the own access point by BSSID, and the
+    stored network's fingerprint gained its name and BSSID.
+  - Fixed after this run: WPA/WPA2 mixed mode was shown as WPA alone (`Security::WpaWpa2`), and
+    the channel chart cut off a 160 MHz network.
+  - **Not observed live:** the "Don't allow" answer (the denied notice is covered by tests),
+    roaming between access points, a disconnect, a second macOS version. Nothing read from the
+    real radio is committed or pasted.
