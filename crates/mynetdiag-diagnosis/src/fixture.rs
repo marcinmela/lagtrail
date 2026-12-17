@@ -487,6 +487,8 @@ fn build(run: &RunSpec) -> ScanReport {
     let mut steps: Vec<StepReport> = Vec::new();
     for step in suite.stages.iter().flat_map(|s| &s.steps) {
         let (status, result) = match &step.kind {
+            // Not in the Quick scan the fixtures describe.
+            StepKind::DnsChecks { .. } => (StepStatus::Skipped(SkipReason::NotReached), None),
             StepKind::Series {
                 target: Target::Gateway,
                 ..

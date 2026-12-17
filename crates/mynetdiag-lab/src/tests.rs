@@ -73,6 +73,16 @@ fn every_scenario_has_a_script() {
         },
         Scenario::DnsIntercept,
         Scenario::CaptivePortal,
+        Scenario::DnsBlock {
+            transports: vec![Transport::Udp],
+        },
+        Scenario::DnsSlow {
+            delay_ms: 1,
+            uncached_delay_ms: 0,
+        },
+        Scenario::NxdomainHijack,
+        Scenario::DnssecOff,
+        Scenario::DnsFragments,
     ];
     let dir = Path::new(LAB_SCRIPT).parent().unwrap().join("scenarios");
     let mut names: Vec<String> = scenarios
@@ -95,6 +105,27 @@ fn every_scenario_has_a_script() {
 #[test]
 fn scenario_arguments() {
     assert_eq!(Scenario::Baseline.apply_args(), None);
+    assert_eq!(
+        Scenario::DnsBlock {
+            transports: vec![Transport::Dot, Transport::Doh, Transport::Doq]
+        }
+        .apply_args()
+        .unwrap(),
+        ["dns-block", "--protocols", "dot,doh,doq"]
+    );
+    assert_eq!(
+        Scenario::DnsSlow {
+            delay_ms: 1500,
+            uncached_delay_ms: 300
+        }
+        .apply_args()
+        .unwrap(),
+        ["dns-slow", "--delay", "1500", "--uncached-delay", "300"]
+    );
+    assert_eq!(
+        Scenario::NxdomainHijack.apply_args().unwrap(),
+        ["nxdomain-hijack", "--address", "203.0.113.80"]
+    );
     assert_eq!(
         Scenario::Netem {
             delay_ms: 40,

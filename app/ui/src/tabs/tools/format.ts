@@ -101,6 +101,12 @@ export function statusText(t: T, status: ProbeStatus, late = false): string {
           return t('tools-status-network-down');
         case 'malformed_reply':
           return t('tools-status-malformed');
+        case 'certificate':
+          return t('tools-status-certificate');
+        case 'tls':
+          return t('tools-status-tls');
+        case 'http_status':
+          return t('tools-status-http', { code: status.detail.value });
         default: {
           const detail = status.detail;
           const code = 'value' in detail ? `${detail.code} ${detail.value}` : detail.code;

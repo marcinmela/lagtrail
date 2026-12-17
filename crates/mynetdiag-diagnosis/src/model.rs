@@ -82,7 +82,7 @@ pub enum Stage {
     Internet,
     /// Partly: flow-dependent or random loss (D3, D4, D5, D2)?
     Loss,
-    /// DNS (E1, E5).
+    /// DNS (E1, E5; with the Full diagnostics E2–E8).
     Dns,
     /// Nothing found.
     Verdict,
@@ -142,12 +142,22 @@ pub enum FindingId {
     OneDnsServerFailing,
     DnsBlocked,
     DnsIntercepted,
+    // DNS: the extended tests of the Full diagnostics (E2–E8, S21)
+    DnsPlainBlocked,
+    DnsEncryptedBlocked,
+    DnsRedirected,
+    NxdomainRewritten,
+    DnsAnswersLate,
+    DnsUncachedSlow,
+    DnsLargeAnswersLost,
+    DnsTcpFallbackBroken,
+    DnssecNotValidated,
     // Verdict
     NoProblemFound,
 }
 
 impl FindingId {
-    pub const ALL: [FindingId; 31] = [
+    pub const ALL: [FindingId; 40] = [
         FindingId::RunInvalidated,
         FindingId::NoMeasurements,
         FindingId::RunIncomplete,
@@ -178,6 +188,15 @@ impl FindingId {
         FindingId::OneDnsServerFailing,
         FindingId::DnsBlocked,
         FindingId::DnsIntercepted,
+        FindingId::DnsPlainBlocked,
+        FindingId::DnsEncryptedBlocked,
+        FindingId::DnsRedirected,
+        FindingId::NxdomainRewritten,
+        FindingId::DnsAnswersLate,
+        FindingId::DnsUncachedSlow,
+        FindingId::DnsLargeAnswersLost,
+        FindingId::DnsTcpFallbackBroken,
+        FindingId::DnssecNotValidated,
         FindingId::NoProblemFound,
     ];
 
@@ -202,7 +221,10 @@ impl FindingId {
             | LossStartsAtHop
             | HopRateLimited
             | SilentHops => Stage::Loss,
-            SystemDnsFailing | OneDnsServerFailing | DnsBlocked | DnsIntercepted => Stage::Dns,
+            SystemDnsFailing | OneDnsServerFailing | DnsBlocked | DnsIntercepted
+            | DnsPlainBlocked | DnsEncryptedBlocked | DnsRedirected | NxdomainRewritten
+            | DnsAnswersLate | DnsUncachedSlow | DnsLargeAnswersLost | DnsTcpFallbackBroken
+            | DnssecNotValidated => Stage::Dns,
             NoProblemFound => Stage::Verdict,
         }
     }
@@ -218,7 +240,7 @@ impl FindingId {
             | ProbesBlocked
             | DirectionUndetermined => Kind::Warning,
             ThroughVpn | GatewayIgnoresPing | IcmpFiltered | IcmpSplitIntoFlows
-            | HopRateLimited | SilentHops => Kind::Note,
+            | HopRateLimited | SilentHops | DnsEncryptedBlocked | DnssecNotValidated => Kind::Note,
             LossOnThisComputer
             | RepliesLost
             | PathEndsAfterHop
@@ -227,7 +249,9 @@ impl FindingId {
             | LossStartsAtHop => Kind::Location,
             NoConnection | GatewayUnreachable | GatewayLoss | InternetUnreachable
             | TrafficRestricted | FlowDependentLoss | RandomLoss | SystemDnsFailing
-            | OneDnsServerFailing | DnsBlocked | DnsIntercepted => Kind::Problem,
+            | OneDnsServerFailing | DnsBlocked | DnsIntercepted | DnsPlainBlocked
+            | DnsRedirected | NxdomainRewritten | DnsAnswersLate | DnsUncachedSlow
+            | DnsLargeAnswersLost | DnsTcpFallbackBroken => Kind::Problem,
             NoProblemFound => Kind::Healthy,
         }
     }
@@ -284,6 +308,8 @@ pub enum Next {
     LogInToNetwork,
     /// Use another DNS server.
     ChangeDnsServer,
+    /// Use encrypted DNS (DNS over HTTPS or TLS) in the system or the browser (S21).
+    UseEncryptedDns,
     /// Measure latency under load (F3, not part of the Quick scan).
     CheckBufferbloat,
     /// Keep watching with monitors.
@@ -291,7 +317,7 @@ pub enum Next {
 }
 
 impl Next {
-    pub const ALL: [Next; 14] = [
+    pub const ALL: [Next; 15] = [
         Next::RepeatScan,
         Next::GrantLocalNetwork,
         Next::AllowIcmp,
@@ -304,6 +330,7 @@ impl Next {
         Next::ContactIsp,
         Next::LogInToNetwork,
         Next::ChangeDnsServer,
+        Next::UseEncryptedDns,
         Next::CheckBufferbloat,
         Next::EnableMonitoring,
     ];

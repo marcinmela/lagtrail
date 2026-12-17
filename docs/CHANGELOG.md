@@ -4,6 +4,31 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S21, part 1: extended DNS tests (2026-12-17)
+
+- DNS over TLS, HTTPS and QUIC in `mynetdiag_probe::dig` (ADR 026), on the one TLS stack of the
+  probe crate (rustls, the system's certificate verifier), encrypted queries off the engine's
+  thread. EDNS in queries, `DNSKEY` records, error codes `certificate`, `tls` and `http_status`.
+  New dependency `quinn` (DoQ; MIT OR Apache-2.0, five crates, about 0.6 MB).
+- `mynetdiag_probe::dns_checks`: the tests E2–E8 per resolver (protocols, cached and uncached
+  lookups, late answers, interception proven by comparing a plain and an encrypted answer,
+  NXDOMAIN rewriting, DNSSEC validation, large answers and the TCP fallback).
+- A "Full diagnostics" suite (DESIGN §5.2): the Quick scan, unchanged, then the DNS tests against
+  the system's resolvers, 1.1.1.1 and 8.8.8.8. Started from the Diagnostics tab ("Run full
+  diagnostics") or `mynetdiag scan --full`. E5's `whoami.cloudflare` question follows the public
+  lookup opt-out.
+- Diagnosis: 15 facts and 9 findings (`dns_plain_blocked`, `dns_redirected`, `nxdomain_rewritten`,
+  `dns_answers_late`, `dns_uncached_slow`, `dns_large_answers_lost`, `dns_tcp_fallback_broken`,
+  and the notes `dns_encrypted_blocked` and `dnssec_not_validated`), a next step "use encrypted
+  DNS", EN and PL texts.
+- Diagnostics tab: a "DNS tests" card per server. Tools tab: DoT, DoH and DoQ with a TLS name and a
+  DoH path in the DNS tool. Monitors: a DNS monitor's protocol (TCP, DoT, DoH, DoQ; no migration,
+  old rows stay UDP), the editor's fields and a "DNS protocols" template.
+- Fault lab: a throwaway CA per lab, DNS over TCP, TLS and HTTPS in `labsrv.py`, a Rust DoQ server
+  (`lab-doq`), `lab-dig`, five scenarios (`dns-block`, `dns-slow`, `nxdomain-hijack`,
+  `dnssec-off`, `dns-fragments`) with tests of their own (`tests/dns.rs`) and of the diagnosis.
+- Part 2 (C5–C7, D7, D9, F5–F7, G4) follows in a second pull request.
+
 ### Test coverage report (2026-12-15)
 
 - New CI job `Coverage (macos-latest, report only)` (ADR 024): `npm run test:coverage` (Vitest with

@@ -120,6 +120,40 @@ export interface FlowTest {
   initial: number;
 }
 
+/** `mynetdiag_probe::dig::Transport`. */
+export type DnsTransport = 'udp' | 'tcp' | 'dot' | 'doh' | 'doq';
+
+/** `dns_tests::TransportView`. */
+export interface DnsTransportView {
+  transport: DnsTransport;
+  /** `null`: not measured, or a mixed result. */
+  works: boolean | null;
+  answered: number;
+  attempts: number;
+  rttMs: number | null;
+}
+
+/** `dns_tests::ServerView`: `null` where a test was not measured. */
+export interface DnsServerView {
+  address: string;
+  role: 'system' | 'public';
+  transports: DnsTransportView[];
+  cachedMs: number | null;
+  uncachedMs: number | null;
+  late: number | null;
+  lateSent: number | null;
+  identity: 'same' | 'different' | 'plain_failed' | 'undetermined' | null;
+  nxdomainRewritten: number | null;
+  nxdomainQueries: number | null;
+  dnssec: 'validating' | 'not_validating' | 'undetermined' | null;
+  large: 'ok' | 'udp_lost' | 'tcp_fallback_broken' | 'undetermined' | null;
+}
+
+/** `dns_tests::DnsTestsView`. */
+export interface DnsTests {
+  servers: DnsServerView[];
+}
+
 /** `mynetdiag_platform::local::interfaces::InterfaceKind`. */
 export type InterfaceKind =
   | 'ethernet'
@@ -147,6 +181,8 @@ export interface DiagnosticsView {
   wizard: WizardStep[];
   segments: SegmentRow[];
   flowTest: FlowTest | null;
+  /** The Full diagnostics' DNS tests (S21); `null` for a Quick scan. */
+  dnsTests: DnsTests | null;
   main: FindingView | null;
   problems: FindingView[];
   locations: FindingView[];

@@ -78,7 +78,11 @@ impl Attempt {
             ProbeStatus::Error(code) => match code {
                 ErrorCode::ConnectionRefused
                 | ErrorCode::PortUnreachable
-                | ErrorCode::MalformedReply => Attempt::Answered,
+                | ErrorCode::MalformedReply
+                // An answer from the server, even if it refused the encrypted session.
+                | ErrorCode::Certificate
+                | ErrorCode::Tls
+                | ErrorCode::HttpStatus(_) => Attempt::Answered,
                 ErrorCode::HostUnreachable
                 | ErrorCode::NetworkUnreachable
                 | ErrorCode::AdminProhibited

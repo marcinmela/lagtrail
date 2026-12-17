@@ -14,6 +14,9 @@ export const MONITOR_KINDS: readonly MonitorKind[] = [
   'ntp',
 ];
 
+/** `mynetdiag_probe::dig::Transport`: how a DNS monitor asks (S21). */
+export type DnsProtocol = 'udp' | 'tcp' | 'dot' | 'doh' | 'doq';
+
 /** `mynetdiag_core::monitor::MonitorConfig`: tagged by `kind`, unknown fields refused. */
 export type MonitorConfig =
   | { kind: 'icmp'; target: string; count?: number; payloadLen?: number; timeoutMs?: number }
@@ -25,6 +28,10 @@ export type MonitorConfig =
       recordType?: string;
       randomSubdomain?: boolean;
       timeoutMs?: number;
+      /** S21: UDP when absent. */
+      protocol?: DnsProtocol;
+      tlsName?: string;
+      dohPath?: string;
     }
   | { kind: 'http'; url: string; expectStatus?: number; timeoutMs?: number }
   | { kind: 'mtr'; target: string; maxHops?: number }
@@ -114,7 +121,7 @@ export interface TemplateResult {
   updated: MonitorView[];
 }
 
-export type TemplateId = 'basic' | 'gaming' | 'remoteWork' | 'ispComplaint';
+export type TemplateId = 'basic' | 'gaming' | 'remoteWork' | 'ispComplaint' | 'dnsProtocols';
 
 export interface Template {
   id: TemplateId;

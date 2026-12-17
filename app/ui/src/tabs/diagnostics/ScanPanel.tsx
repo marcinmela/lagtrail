@@ -1,5 +1,5 @@
 import { Alert, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
-import { IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
+import { IconListSearch, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { errorText } from '../../api';
 import { ScanProgress } from '../../components/ScanProgress';
@@ -54,15 +54,30 @@ export function ScanPanel() {
             </Group>
           </Stack>
         ) : (
-          <Group>
-            <Button
-              leftSection={<IconPlayerPlay size={16} />}
-              loading={start.isPending}
-              onClick={() => start.mutate()}
-            >
-              {t('diagnostics-scan-start')}
-            </Button>
-          </Group>
+          <Stack gap={4}>
+            <Group>
+              <Button
+                leftSection={<IconPlayerPlay size={16} />}
+                loading={start.isPending && start.variables !== 'full_diagnostics'}
+                disabled={start.isPending}
+                onClick={() => start.mutate(undefined)}
+              >
+                {t('diagnostics-scan-start')}
+              </Button>
+              <Button
+                variant="light"
+                leftSection={<IconListSearch size={16} />}
+                loading={start.isPending && start.variables === 'full_diagnostics'}
+                disabled={start.isPending}
+                onClick={() => start.mutate('full_diagnostics')}
+              >
+                {t('diagnostics-scan-start-full')}
+              </Button>
+            </Group>
+            <Text size="xs" c="dimmed">
+              {t('diagnostics-scan-full-help')}
+            </Text>
+          </Stack>
         )}
         {start.isError && !running && (
           <Alert color="red" role="alert">

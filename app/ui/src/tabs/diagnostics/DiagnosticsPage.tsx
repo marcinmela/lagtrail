@@ -16,6 +16,7 @@ import { errorText, useAppEvent } from '../../api';
 import { useFormatDateTime, useT } from '../../i18n';
 import { useRuns } from '../../state/queries';
 import { useScanStore } from '../../state/scanStore';
+import { DnsTestsCard } from './DnsTestsCard';
 import { FlowTestCard } from './FlowTestCard';
 import { MainFindingCard, NextStepsCard, OtherFindingsCard } from './FindingCards';
 import { linkLabel } from './labels';
@@ -66,6 +67,7 @@ function RunViewLayout({ view }: { view: DiagnosticsView }) {
             </Grid.Col>
           </Grid>
           <MainFindingCard key={`main-${key}`} view={view} />
+          {view.dnsTests && <DnsTestsCard dnsTests={view.dnsTests} />}
           <NextStepsCard view={view} />
           <OtherFindingsCard key={`other-${key}`} view={view} />
         </Stack>

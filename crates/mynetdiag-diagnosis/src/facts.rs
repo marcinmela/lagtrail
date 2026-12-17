@@ -14,7 +14,11 @@ use mynetdiag_core::scan::{
 };
 use mynetdiag_core::suite::{Probe, StepKind, Target};
 use mynetdiag_platform::permissions::PermissionState;
+use mynetdiag_probe::dig::Transport;
 use mynetdiag_probe::direction::LossDirection;
+use mynetdiag_probe::dns_checks::{
+    DnssecVerdict, IdentityVerdict, LargeVerdict, ServerReport, ServerRole, TransportResult,
+};
 use mynetdiag_probe::flow::{FlowTestReport, FlowVerdict, GroupVerdict};
 use mynetdiag_probe::trace::{HopVerdict, PathAnalysis, PathTrace};
 use mynetdiag_probe::{ErrorCode, ProbeStatus};
@@ -34,6 +38,8 @@ pub enum Value {
     Hop(u8),
     /// A plain ratio.
     Ratio(f64),
+    /// A duration in milliseconds.
+    Millis(u64),
 }
 
 impl Value {
@@ -41,7 +47,7 @@ impl Value {
     pub fn number(self) -> f64 {
         match self {
             Value::Flag(b) => f64::from(u8::from(b)),
-            Value::Count(n) => n as f64,
+            Value::Count(n) | Value::Millis(n) => n as f64,
             Value::Share(x) | Value::PValue(x) | Value::Ratio(x) => x,
             Value::Hop(h) => f64::from(h),
         }
@@ -57,6 +63,7 @@ impl Value {
             Value::Share(x) => format!("{:.0}%", x * 100.0),
             Value::Ratio(x) => format!("{x:.2}"),
             Value::PValue(p) => scientific(p),
+            Value::Millis(n) => format!("{n} ms"),
         }
     }
 }
@@ -196,10 +203,42 @@ pub enum Fact {
     DirectionPathEndsAfter,
     DirectionBeforeThisComputer,
     DirectionUndetermined,
+    // The extended DNS tests (E2–E8, S21): only in the Full diagnostics.
+    /// Public resolvers whose plain DNS (UDP) fails while an encrypted transport works (E2).
+    DnsPlainBlocked,
+    /// Public resolvers whose plain DNS works while every encrypted transport fails (E2).
+    DnsEncryptedBlocked,
+    /// Resolvers whose UDP works while TCP fails (E2).
+    DnsTcpFailing,
+    /// Median time of the system resolver's cached and uncached lookups, and the difference (E3).
+    SystemDnsCachedMs,
+    SystemDnsUncachedMs,
+    SystemDnsUncachedExtraMs,
+    /// The system resolvers' answers that came after the timeout, and their share (E4).
+    SystemDnsLate,
+    SystemDnsLateShare,
+    /// Resolvers whose plain DNS is answered by someone else (E5: the identity differs from
+    /// the encrypted one's).
+    DnsRedirected,
+    /// Resolvers that answer ordinary queries over UDP but not the identity question, which
+    /// they answer inside TLS (E5: an interceptor that cannot answer it).
+    DnsIdentityPlainFailed,
+    /// Nonexistent names the system resolvers answered with an address (E6).
+    SystemDnsNxdomainRewritten,
+    /// Nonexistent names public resolvers answered with NXDOMAIN (E6's control).
+    PublicDnsNxdomainKept,
+    /// System resolvers that resolve a name with a broken signature (E7).
+    SystemDnsNotValidating,
+    /// Public resolvers that validate (E7's control).
+    PublicDnsValidating,
+    /// Resolvers whose large UDP answers are lost while TCP brings them (E8).
+    DnsLargeUdpLost,
+    /// Resolvers that truncate and cannot be asked over TCP (E8).
+    DnsTcpFallbackBroken,
 }
 
 impl Fact {
-    pub const ALL: [Fact; 51] = [
+    pub const ALL: [Fact; 67] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -251,6 +290,22 @@ impl Fact {
         Fact::DirectionPathEndsAfter,
         Fact::DirectionBeforeThisComputer,
         Fact::DirectionUndetermined,
+        Fact::DnsPlainBlocked,
+        Fact::DnsEncryptedBlocked,
+        Fact::DnsTcpFailing,
+        Fact::SystemDnsCachedMs,
+        Fact::SystemDnsUncachedMs,
+        Fact::SystemDnsUncachedExtraMs,
+        Fact::SystemDnsLate,
+        Fact::SystemDnsLateShare,
+        Fact::DnsRedirected,
+        Fact::DnsIdentityPlainFailed,
+        Fact::SystemDnsNxdomainRewritten,
+        Fact::PublicDnsNxdomainKept,
+        Fact::SystemDnsNotValidating,
+        Fact::PublicDnsValidating,
+        Fact::DnsLargeUdpLost,
+        Fact::DnsTcpFallbackBroken,
     ];
 }
 
@@ -365,6 +420,7 @@ pub fn extract(report: &ScanReport) -> Facts {
     flow_test(report, &mut facts);
     paths(report, &mut facts);
     direction(report, &mut facts);
+    dns_checks(report, &mut facts);
     facts
 }
 
@@ -558,6 +614,169 @@ fn dns(report: &ScanReport, facts: &mut Facts) {
         if let Some(v) = share(public_sent - public_answered, public_sent) {
             facts.set(Fact::PublicDnsLoss, v, public_step);
         }
+    }
+}
+
+/// The extended DNS tests (E2–E8). Each count covers the servers on which the test could be
+/// judged; a test that measured nothing leaves its facts out.
+fn dns_checks(report: &ScanReport, facts: &mut Facts) {
+    let Some((i, checks)) = steps(report).find_map(|(i, step)| match &step.result {
+        Some(StepResult::DnsChecks { report }) => Some((i, report)),
+        _ => None,
+    }) else {
+        return;
+    };
+    let step = Some(i);
+    let system = || {
+        checks
+            .servers
+            .iter()
+            .filter(|s| s.role == ServerRole::System)
+    };
+    let public = || {
+        checks
+            .servers
+            .iter()
+            .filter(|s| s.role == ServerRole::Public)
+    };
+    let count = |n: usize| Value::Count(n as u64);
+
+    // E2.
+    let encrypted = |s: &ServerReport, works: bool| {
+        let tried: Vec<_> = s
+            .transports
+            .iter()
+            .filter(|t| t.transport.encrypted())
+            .filter_map(TransportResult::works)
+            .collect();
+        if works {
+            tried.contains(&true)
+        } else {
+            !tried.is_empty() && tried.iter().all(|w| !w)
+        }
+    };
+    let judged: Vec<_> = public().filter(|s| s.udp_works().is_some()).collect();
+    if !judged.is_empty() {
+        let plain_blocked = judged
+            .iter()
+            .filter(|s| s.udp_works() == Some(false) && encrypted(s, true))
+            .count();
+        let encrypted_blocked = judged
+            .iter()
+            .filter(|s| s.udp_works() == Some(true) && encrypted(s, false))
+            .count();
+        facts.set(Fact::DnsPlainBlocked, count(plain_blocked), step);
+        facts.set(Fact::DnsEncryptedBlocked, count(encrypted_blocked), step);
+    }
+    let tcp: Vec<_> = checks
+        .servers
+        .iter()
+        .filter(|s| s.udp_works() == Some(true))
+        .filter_map(|s| s.transport(Transport::Tcp).and_then(TransportResult::works))
+        .collect();
+    if !tcp.is_empty() {
+        let failing = tcp.iter().filter(|w| !**w).count();
+        facts.set(Fact::DnsTcpFailing, count(failing), step);
+    }
+
+    // E3: the slowest system resolver decides.
+    let caches: Vec<(u64, u64)> = system()
+        .filter_map(|s| s.cache.as_ref())
+        .filter(|c| c.cached_answered >= 2 && c.uncached_answered >= 2)
+        .filter_map(|c| Some((c.cached?.as_millis() as u64, c.uncached?.as_millis() as u64)))
+        .collect();
+    if let Some(&(cached, uncached)) = caches.iter().max_by_key(|(c, u)| u.saturating_sub(*c)) {
+        facts.set(Fact::SystemDnsCachedMs, Value::Millis(cached), step);
+        facts.set(Fact::SystemDnsUncachedMs, Value::Millis(uncached), step);
+        facts.set(
+            Fact::SystemDnsUncachedExtraMs,
+            Value::Millis(uncached.saturating_sub(cached)),
+            step,
+        );
+    }
+
+    // E4.
+    let (late, sent) = system()
+        .filter_map(|s| s.late.as_ref())
+        .fold((0u64, 0u64), |(l, n), r| {
+            (l + u64::from(r.late), n + u64::from(r.sent))
+        });
+    if sent > 0 {
+        facts.set(Fact::SystemDnsLate, Value::Count(late), step);
+        if let Some(v) = share(late, sent) {
+            facts.set(Fact::SystemDnsLateShare, v, step);
+        }
+    }
+
+    // E5. `plain_failed` counts only where ordinary UDP queries work: with port 53 dropped it
+    // is E2's finding, not interception.
+    let identities: Vec<_> = checks
+        .servers
+        .iter()
+        .filter_map(|s| s.identity.as_ref().map(|i| (s, i)))
+        .filter(|(_, i)| i.verdict != IdentityVerdict::Undetermined)
+        .collect();
+    if !identities.is_empty() {
+        let redirected = identities
+            .iter()
+            .filter(|(_, i)| i.verdict == IdentityVerdict::Different)
+            .count();
+        let plain_failed = identities
+            .iter()
+            .filter(|(s, i)| {
+                i.verdict == IdentityVerdict::PlainFailed && s.udp_works() == Some(true)
+            })
+            .count();
+        facts.set(Fact::DnsRedirected, count(redirected), step);
+        facts.set(Fact::DnsIdentityPlainFailed, count(plain_failed), step);
+    }
+
+    // E6.
+    let rewritten: Vec<_> = system().filter_map(|s| s.nxdomain.as_ref()).collect();
+    if !rewritten.is_empty() {
+        let n: u64 = rewritten.iter().map(|r| u64::from(r.rewritten)).sum();
+        facts.set(Fact::SystemDnsNxdomainRewritten, Value::Count(n), step);
+    }
+    let kept: Vec<_> = public().filter_map(|s| s.nxdomain.as_ref()).collect();
+    if !kept.is_empty() {
+        let n: u64 = kept.iter().map(|r| u64::from(r.nxdomain)).sum();
+        facts.set(Fact::PublicDnsNxdomainKept, Value::Count(n), step);
+    }
+
+    // E7.
+    let verdicts = |servers: Vec<&ServerReport>, verdict: DnssecVerdict| {
+        let judged: Vec<_> = servers
+            .iter()
+            .filter_map(|s| s.dnssec.as_ref())
+            .filter(|d| d.verdict != DnssecVerdict::Undetermined)
+            .collect();
+        (!judged.is_empty()).then(|| judged.iter().filter(|d| d.verdict == verdict).count())
+    };
+    if let Some(n) = verdicts(system().collect(), DnssecVerdict::NotValidating) {
+        facts.set(Fact::SystemDnsNotValidating, count(n), step);
+    }
+    if let Some(n) = verdicts(public().collect(), DnssecVerdict::Validating) {
+        facts.set(Fact::PublicDnsValidating, count(n), step);
+    }
+
+    // E8.
+    let large: Vec<_> = checks
+        .servers
+        .iter()
+        .filter_map(|s| s.large.as_ref())
+        .filter(|l| l.verdict != LargeVerdict::Undetermined)
+        .collect();
+    if !large.is_empty() {
+        let lost = large
+            .iter()
+            .filter(|l| l.verdict == LargeVerdict::UdpLost)
+            .count();
+        let broken = large
+            .iter()
+            .filter(|l| l.verdict == LargeVerdict::TcpFallbackBroken)
+            .count();
+        facts.set(Fact::DnsLargeUdpLost, count(lost), step);
+        facts.set(Fact::DnsTcpFallbackBroken, count(broken), step);
     }
 }
 

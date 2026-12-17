@@ -342,6 +342,7 @@
     "cancelled": false,
     "initial": 0
   },
+  "dnsTests": null,
   "main": {
     "id": "flow_dependent_loss",
     "kind": "problem",

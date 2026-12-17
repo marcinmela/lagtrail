@@ -130,6 +130,10 @@ verdict.
 | Captive portal proper           | G4           | S21                                |
 | DNS protocols, NXDOMAIN, DNSSEC | E2–E4, E6–E8 | S21                                |
 
+_Update (S21):_ the Full diagnostics suite measures E2–E8 and the engine evaluates them; facts,
+findings and their lab scenarios are in [ADR 026](026-extended-dns-and-network-tests.md). The
+Quick scan and the expectations below are unchanged.
+
 E5 (interception) is found without new probes: the DNS sweep to a public resolver reaches "its
 destination" sooner than the ICMP sweep to the same address.
 

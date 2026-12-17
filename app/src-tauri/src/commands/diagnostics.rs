@@ -4,6 +4,7 @@
 //! report and its findings (see [`view`]). Starting and watching a scan are the shared `scan_*`
 //! commands.
 
+pub mod dns_tests;
 pub mod view;
 
 use mynetdiag_core::scan::ScanReport;
