@@ -60,20 +60,25 @@ the client inside Linux (ADR 027, follow-ups).
 
 ## Scenarios
 
-| Scenario          | What it does                                                                                                                                                  | Options                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `netem`           | Delay, jitter and random loss on the router–ISP link (`tc netem`).                                                                                            | `--delay MS --jitter MS --loss PERCENT --direction up/down/both` |
-| `dead-flows`      | The ISP drops a fixed subset of TCP/UDP flows: those whose 5-tuple hashes (nftables `jhash`, after NAT) into the first `PERCENT` of 100 buckets. ICMP passes. | `--percent N --seed N --direction up/down/both`                  |
-| `icmp-block`      | The ISP drops all ICMP: through it, to it and from it (echo, Time Exceeded, unreachables).                                                                    | —                                                                |
-| `icmp-ratelimit`  | The ISP limits the ICMP it sends itself (Time Exceeded, unreachables, echo replies). Traffic through it is untouched.                                         | `--rate N --per second/minute --burst N`                         |
-| `mtu-blackhole`   | The router–ISP link gets a smaller MTU, and the "fragmentation needed" / "packet too big" messages are dropped: a path MTU discovery black hole.              | `--mtu N --allow-icmp` (control)                                 |
-| `dns-intercept`   | The router redirects every IPv4 DNS query from the LAN to its own resolver, whatever server it was sent to.                                                   | —                                                                |
-| `captive-portal`  | The router lets only DNS through, redirects plain HTTP to its login page, resets other TCP and drops the rest, until `lab.sh portal-login`.                   | —                                                                |
-| `dns-block`       | The ISP drops DNS on chosen transports: port 53 to any address, or DoT, DoH and DoQ to the public resolver.                                                   | `--protocols udp,tcp,dot,doh,doq` (default `udp,tcp`)            |
-| `dns-slow`        | The computer's resolver answers late, and names it has not seen yet later still.                                                                              | `--delay MS --uncached-delay MS`                                 |
-| `nxdomain-hijack` | The computer's resolver gives an address for names that do not exist.                                                                                         | `--address A` (default 203.0.113.80)                             |
-| `dnssec-off`      | The computer's resolver does not validate DNSSEC.                                                                                                             | —                                                                |
-| `dns-fragments`   | The ISP drops IP fragments, so large UDP DNS answers never arrive.                                                                                            | —                                                                |
+| Scenario          | What it does                                                                                                                                                     | Options                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `netem`           | Delay, jitter and random loss on the router–ISP link (`tc netem`).                                                                                               | `--delay MS --jitter MS --loss PERCENT --direction up/down/both` |
+| `dead-flows`      | The ISP drops a fixed subset of TCP/UDP flows: those whose 5-tuple hashes (nftables `jhash`, after NAT) into the first `PERCENT` of 100 buckets. ICMP passes.    | `--percent N --seed N --direction up/down/both`                  |
+| `icmp-block`      | The ISP drops all ICMP: through it, to it and from it (echo, Time Exceeded, unreachables).                                                                       | —                                                                |
+| `icmp-ratelimit`  | The ISP limits the ICMP it sends itself (Time Exceeded, unreachables, echo replies). Traffic through it is untouched.                                            | `--rate N --per second/minute --burst N`                         |
+| `mtu-blackhole`   | The router–ISP link gets a smaller MTU, and the "fragmentation needed" / "packet too big" messages are dropped: a path MTU discovery black hole.                 | `--mtu N --allow-icmp` (control)                                 |
+| `dns-intercept`   | The router redirects every IPv4 DNS query from the LAN to its own resolver, whatever server it was sent to.                                                      | —                                                                |
+| `captive-portal`  | The router lets only DNS through, redirects plain HTTP to its login page, resets other TCP and drops the rest, until `lab.sh portal-login`.                      | —                                                                |
+| `dns-block`       | The ISP drops DNS on chosen transports: port 53 to any address, or DoT, DoH and DoQ to the public resolver.                                                      | `--protocols udp,tcp,dot,doh,doq` (default `udp,tcp`)            |
+| `dns-slow`        | The computer's resolver answers late, and names it has not seen yet later still.                                                                                 | `--delay MS --uncached-delay MS`                                 |
+| `nxdomain-hijack` | The computer's resolver gives an address for names that do not exist.                                                                                            | `--address A` (default 203.0.113.80)                             |
+| `dnssec-off`      | The computer's resolver does not validate DNSSEC.                                                                                                                | —                                                                |
+| `dns-fragments`   | The ISP drops IP fragments, so large UDP DNS answers never arrive.                                                                                               | —                                                                |
+| `router-igd`      | The router answers UPnP (SSDP, its description, SOAP), NAT-PMP and PCP as an "ExampleNet EX-1000" (a model that does not exist), reporting a chosen WAN address. | `--wan A` (default its real one, 198.51.100.2)                   |
+| `router-dns`      | The router runs a DNS resolver of its own, which the computer does not use, and answers late.                                                                    | `--delay MS` (default 300)                                       |
+| `tls-intercept`   | The router sends every HTTPS connection from the LAN to its own TLS server, with a certificate the computer does not trust.                                      | —                                                                |
+| `port-block`      | The ISP drops chosen TCP and UDP ports to the web server.                                                                                                        | `--tcp LIST --udp LIST` (default UDP 443)                        |
+| `ipv6-broken`     | The computer has IPv6 addresses and a default route, but the ISP forwards no IPv6.                                                                               | —                                                                |
 
 `lab.sh usage <scenario>` lists the options and defaults. Scenarios name their nftables counters
 (for example `dead_up` and `dead_down`), which `lab.sh counter <node> <name>` reads. `dead-flows`
@@ -132,6 +137,11 @@ let report = lab.scan(env!("CARGO_BIN_EXE_lab-scan"), &quick_scan_with(&lab_targ
   no route to the public resolvers. `tests/diagnosis.rs` runs it for every scenario and checks
   the diagnosis engine's findings (S10, ADR 014). `lab_dns_targets()` does the same for the
   Full diagnostics' DNS tests (S21, ADR 026), and `tests/dns.rs` checks the DNS scenarios.
+- `Lab::net` runs the Full diagnostics' network tests (S21 part 2) on the computer through the
+  `lab-net` binary; `lab_net_targets()` points them at the lab: the web server's HTTPS, its
+  HTTP/3 endpoint (`lab-doq --alpn h3 --port 443`), its ports, `/generate_204` for the
+  connectivity check, and the router for UPnP, NAT-PMP and PCP. `tests/network.rs` checks the
+  network scenarios.
 - `Lab::run_in_host` runs any program there as the calling user.
 - Lab tests are `#[ignore]`d, so `cargo test --workspace` skips them on every OS.
 

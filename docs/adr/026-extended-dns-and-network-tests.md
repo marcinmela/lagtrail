@@ -1,7 +1,7 @@
 # ADR 026: Extended DNS and network tests
 
-- **Status:** proposed (S21, 2026-12-17). Part 1 of 2: DNS (E2–E8). Part 2 (C5–C7, D7, D9,
-  F5–F7, G4) follows in a second pull request and extends this ADR.
+- **Status:** proposed (S21, 2026-12-17). Part 1: DNS (E2–E8), decisions 1–7. Part 2: router,
+  route and services (C5–C7, D7, D9, F5–F7, G4), decisions 8–11, in a second pull request.
 - **Relates to:** DESIGN §4.3 (libraries), §5.2 (suites), §7 E2–E8, §8 (diagnosis), §10.1
   (monitors), §15 (network etiquette), §16 (lab); ADR 009 (probe engine), ADR 012 (fault lab),
   ADR 013 (Quick scan, public lookups), ADR 014 (diagnosis), ADR 017 (Diagnostics tab), ADR 018
@@ -252,9 +252,138 @@ with S21. DoQ (`quinn`) accounts for 0.6 MB, measured by building once with the 
 out. The other 1.6 MB are rustls, the platform verifier and hyper, which the CLI did not use
 before `--full` and which the app has shipped since S14.
 
+## Part 2: router, route and services (C5–C7, D7, D9, F5–F7, G4)
+
+Added in the second pull request (S21 part 2, 2026-12-17). Decisions 1–7 still hold.
+
+### 8. The network tests: `mynetdiag_probe::net_checks`
+
+One more step, `NetChecks`, in the Full diagnostics' last stage, next to the DNS tests (time
+limit 45 s; they run at the same time). Like `dns_checks` it is generic over `ProbeRunner`:
+`ProbeRunner::net` is a default method, so the core tests stay packet-free, and HTTP, TLS and
+QUIC run on a thread of their own on the crate's one stack (`http_timing`, `tls`). The targets
+(`NetCheckTargets::public()`) keep the gateway symbolic; the scan fills it in, and leaves D9 out
+without an IPv6 default route. `max_packets` bounds a run.
+
+| Test                 | What it sends                                                                                                                                                     | Result                                                     |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| C5 the router        | NAT-PMP "external address" and PCP ANNOUNCE (UDP 5351); UPnP IGD: an SSDP search, the description, `GetExternalIPAddress`, `GetStatusInfo`, the WAN byte counters | model, protocols, WAN address, uptime                      |
+| C6 CGNAT, double NAT | nothing new: C5's WAN address and the traceroute's hops                                                                                                           | shared (100.64.0.0/10), private or public                  |
+| C7 the router's DNS  | the DNS tests' round to the gateway's own resolver, when the system does not use it (`ServerRole::Router`)                                                        | answered, lost, median against the fastest public resolver |
+| D7 path MTU          | a small and a large HTTPS download (at least 32 KiB) from the same kind of server                                                                                 | `ok`, `stalled` or undetermined                            |
+| D9 IPv6              | TCP connects to 1.1.1.1 and 2606:4700:4700::1111 on 443                                                                                                           | answered and median per family                             |
+| F5 HTTPS             | GET of `example.com`, `one.one.one.one`, `dns.google`                                                                                                             | timings, and why one failed (certificate, TLS, timeout…)   |
+| F6 QUIC              | a QUIC handshake offering ALPN `h3` to 1.1.1.1 and 8.8.8.8 on UDP 443, next to a TCP connect                                                                      | handshake time or no answer                                |
+| F7 outgoing ports    | TCP connects to 1.1.1.1 on 80, 443 and 853, to 8.8.8.8 on 443 and 853                                                                                             | open, closed (refused), filtered (no answer)               |
+| G4 captive portal    | `http://connectivitycheck.gstatic.com/generate_204` (Android's and ChromeOS's check), expecting 204                                                               | open, portal, undetermined                                 |
+
+- **Only the gateway is asked (C5).** An SSDP answer from another address, or a description URL
+  on another host, is ignored: the test is about the router, and other devices on the LAN are
+  none of its business. Nothing is changed on the router: no port mapping is requested (PCP
+  ANNOUNCE and NAT-PMP opcode 0 only read).
+- **The router's answers stay on the computer.** Its model, WAN address and uptime go into the
+  run's report in the local database and on the screen, like the rest of the fingerprint; they
+  are never sent anywhere (ADR 007, DESIGN §15).
+- **SOAP needs POST bodies,** and the description needs the response body, so `http_timing`
+  gained both (`HttpSpec::post`, `keep_body`), with a body limit.
+- **G4 uses plain HTTP on purpose:** a portal can only rewrite unencrypted traffic. The URL is
+  Google's well-known check (Android, ChromeOS); it is disclosed in `scan --help` and in the
+  Full diagnostics' hint, with every other address above. A test keeps the help text and
+  `NetCheckTargets::public()` in step.
+- **Fix of E4 (part 1):** an error (port unreachable, refused) was counted as an answer. Only an
+  `ok` status is an answer now; an error is neither an answer nor loss.
+
+### 9. Diagnosis: facts, findings, rules
+
+17 facts (`RouterWanCgnat`, `RouterWanPrivate`, `TraceCgnatHop`, `RouterDns*`,
+`LargeTransferStalled`, `Ipv6Route`, `Ipv4Answered`, `Ipv6Answered`, `Ipv6SlowerMs`,
+`HttpsCertificateRejected`, `QuicBlocked`, `PortsFiltered`, `CaptivePortal`) and 11 findings.
+A Quick scan leaves every one of these facts unset, so none of the rules fires on it.
+
+| Finding              | Kind    | Stage    | When                                                                     |
+| -------------------- | ------- | -------- | ------------------------------------------------------------------------ |
+| `captive_portal`     | problem | Internet | the connectivity check got another answer (certain)                      |
+| `ipv6_broken`        | problem | Internet | an IPv6 route, no IPv6 connect, at least 3 over IPv4 (strong)            |
+| `ipv6_slower`        | note    | Internet | IPv6 connects at least 50 ms slower (circumstantial)                     |
+| `cgnat`              | note    | Internet | the router's WAN address is shared (strong) or a hop is (circumstantial) |
+| `double_nat`         | note    | Internet | the router's WAN address is private (strong)                             |
+| `router_dns_failing` | problem | DNS      | at least 3 queries lost and 1 answered                                   |
+| `router_dns_slow`    | problem | DNS      | ≥ 50 ms and ≥ 3× slower than the fastest public resolver, 2 answers      |
+| `tls_intercepted`    | problem | Services | a certificate the system did not accept (strong)                         |
+| `pmtu_black_hole`    | problem | Services | the large download stalled after the small one arrived (strong)          |
+| `quic_blocked`       | note    | Services | QUIC got no answer where TCP to the same address did                     |
+| `ports_blocked`      | note    | Services | a port got no answer where another port at that address opened           |
+
+- **A new stage, `Services`**, between DNS and the radio stage (S20). After merging S20 and S22
+  the order is Run, Permissions, Local, Gateway, Internet, Loss, Load, DNS, Services, Radio,
+  Verdict. Load stays right after Loss, where S22 put it; Radio stays after every path stage, so
+  a weak signal is the main finding only when nothing else is wrong.
+- **CGNAT and double NAT are notes:** they explain why port forwarding and some games fail, but
+  are not faults. QUIC and port filters are notes too: browsers and apps fall back to TCP.
+- Every text quotes only facts its rule's `when` guarantees (the unit test from part 1).
+
+### 10. The Diagnostics tab
+
+A **Network tests** card under the DNS tests card, for Full diagnostics runs only: the router
+(model, protocols, WAN kind, uptime), the login-page check, each HTTPS site, the large download,
+IPv4 against IPv6, each QUIC endpoint and each port. Red only where the finding is a problem;
+QUIC and port filters stay neutral; an untested part is a dash (§5.3). The DNS tests card names
+the router's own resolver ("the router's") instead of calling it public. "Suggested next steps"
+also got S20's `MoveCloser` and `CheckWifiChannel` into its effort order: missing, they sorted
+first; a test now requires every `Next` to have a place.
+
+### 11. The fault lab
+
+- A fake home router **"ExampleNet EX-1000"** (a model that does not exist) in `labsrv.py`:
+  SSDP, the IGD description and SOAP, NAT-PMP and PCP, with a chosen WAN address.
+- `lab-doq --alpn h3 --port 443` is the web server's HTTP/3 endpoint for F6; `labsrv.py` serves
+  `/generate_204` for G4; D7 uses S09's `/small` and `/big`. `lab-net` runs `net_checks` on the
+  computer, and `lab_net_targets()` points them at the lab's servers.
+
+| Scenario         | Where  | What it does                                                                     | Test   |
+| ---------------- | ------ | -------------------------------------------------------------------------------- | ------ |
+| `router-igd`     | router | answers UPnP, NAT-PMP and PCP; `--wan A` sets the WAN address                    | C5, C6 |
+| `router-dns`     | router | a resolver of its own that the computer does not use, answering late (`--delay`) | C7     |
+| `tls-intercept`  | router | sends LAN HTTPS to its own TLS server with an untrusted certificate              | F5     |
+| `port-block`     | ISP    | drops chosen TCP and UDP ports (`--tcp`, `--udp`, default UDP 443)               | F6, F7 |
+| `ipv6-broken`    | ISP    | forwards no IPv6; IPv4 untouched                                                 | D9     |
+| `mtu-blackhole`  | ISP    | (S09) smaller MTU, ICMP "too big" dropped                                        | D7     |
+| `captive-portal` | router | (S09) redirects plain HTTP to a login page                                       | G4     |
+
+- `tests/network.rs` checks `net_checks` on each scenario against the baseline;
+  `tests/diagnosis.rs` runs the Full diagnostics and checks the findings. `lab/run-tests.sh`
+  counts both.
+
+### Results of part 2
+
+**Fault lab** (the same container as part 1, Linux kernel 6.8, nftables 1.0.9): all 57 lab
+tests pass, of which 8 in `tests/network.rs` and 9 new Full-diagnostics cases in
+`tests/diagnosis.rs` (2026-12-17, on the branch merged with S20 and S22).
+
+| Test   | Lab scenario                              | `tests/network.rs` (net_checks)                                                                             | `tests/diagnosis.rs` (Full diagnostics) → finding                 |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| all    | baseline                                  | HTTPS 200, large download ok, no portal, QUIC ok, ports open, IPv4 = IPv6 = 5/5; the router answers nothing | no problem, no note                                               |
+| C5, C6 | `router-igd --wan 100.64.0.1`             | model "ExampleNet EX-1000", UPnP, NAT-PMP, PCP, shared WAN                                                  | note `cgnat` (strong), no problem                                 |
+| C6     | `router-igd --wan 10.44.0.1`              | —                                                                                                           | note `double_nat`, not `cgnat`                                    |
+| C5     | `router-igd` (its real WAN, 198.51.100.2) | —                                                                                                           | no note                                                           |
+| C7     | `router-dns --delay 300`                  | the router's resolver answers, slowly                                                                       | `router_dns_slow`                                                 |
+| D7     | `mtu-blackhole`                           | small download ok, large stalls                                                                             | `pmtu_black_hole`, not `flow_dependent_loss`                      |
+| D9     | `ipv6-broken`                             | IPv4 connects, IPv6 does not                                                                                | `ipv6_broken`                                                     |
+| F5     | `tls-intercept`                           | certificate rejected                                                                                        | `tls_intercepted`                                                 |
+| F6, F7 | `port-block --tcp 853 --udp 443`          | QUIC no answer, TCP 853 filtered                                                                            | notes `quic_blocked`, `ports_blocked`, no problem                 |
+| G4     | `captive-portal`                          | the connectivity check gets the login page                                                                  | `captive_portal` (certain, main finding) and `traffic_restricted` |
+
+The card's layout is covered by the UI tests only: no Full diagnostics run of part 2 on a real
+network was made for this ADR (ADR 007 would keep its measurements out anyway).
+
 ## Left out (and where it goes)
 
-- **Part 2:** C5–C7, D7, D9, F5–F7 and G4.
+- **UPnP beyond the gateway** (other IGDs, media servers on the LAN): not the router's
+  question, and a list of the user's devices is more than the diagnosis needs.
+- **Monitors and Tools for the network tests:** they run in the Full diagnostics only. A
+  captive-portal or QUIC monitor can reuse `net_checks` later.
+- **CGNAT from the public address alone** (comparing the router's WAN address with the address
+  the internet sees): needs the public lookup; C6 uses what the router and the traceroute say.
 - **DoQ in the public defaults:** no allowed public resolver speaks it (§2). DoQ is in the lab,
   the Tools tab and the monitors, for a resolver the user names.
 - **DoH over HTTP/2** (Quad9 and others that refuse HTTP/1.1): needs `h2`; a decision for later.
@@ -272,6 +401,11 @@ before `--full` and which the app has shipped since S14.
 - A run of the Full diagnostics sends about 30 DNS queries to each of the system's resolvers,
   1.1.1.1 and 8.8.8.8, on top of the Quick scan.
 - The lab needs `openssl` (checked by `preflight`) and builds `lab-doq` with the lab tests.
+- Part 2: a Full diagnostics run also sends at most `NetCheckTargets::max_packets()` probes and
+  requests (about 40: the router's few UDP packets and HTTP calls, 5 HTTPS GETs, 2 QUIC
+  handshakes, 10 TCP connects for ports and up to 10 for IPv6), all to the addresses in
+  `scan --help`. `StepKind`, `StepResult`, `Stage`, `FindingId`, `Fact` and `ServerRole` gain
+  variants; stored reports without the step still read.
 
 ## Verification
 
@@ -282,3 +416,8 @@ before `--full` and which the app has shipped since S14.
   request and its monitor mapping, the DNS tests view, and the UI (the card, the button, the DNS
   tool's fields, the monitor editor).
 - Fault lab: as in "Results", locally and in the `Fault lab (ubuntu-24.04)` workflow.
+- Part 2: unit tests of `net_checks` on a fake runner (each verdict; NAT-PMP, PCP and UPnP
+  description parsing; only a description on the gateway is followed), the suite step and its
+  bounds, each rule and its texts, the network tests view and its JSON names, the CLI help
+  naming every address, the effort order, and the UI (the card, its states, the router's DNS
+  role); the fault lab as in "Results of part 2".
