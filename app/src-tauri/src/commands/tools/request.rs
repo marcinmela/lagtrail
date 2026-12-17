@@ -70,6 +70,13 @@ pub enum ToolRequest {
     },
     /// "Who is answering me": the public address and its AS.
     Whoami,
+    /// The speed test (S22, ADR 027): only through `tools_speed_start`, which checks consent,
+    /// the metered connection and the data limit first. `allow_metered`: the user confirmed
+    /// this one test on a metered connection.
+    Speed {
+        #[serde(default)]
+        allow_metered: bool,
+    },
 }
 
 /// A field outside its limits; the UI names it.
@@ -182,7 +189,7 @@ impl ToolRequest {
                 }
                 within(*timeout_ms, HTTP_TIMEOUT_MS, "timeout")
             }
-            ToolRequest::Whoami => Ok(()),
+            ToolRequest::Whoami | ToolRequest::Speed { .. } => Ok(()),
         }
     }
 
@@ -215,6 +222,9 @@ impl ToolRequest {
             ToolRequest::Http { timeout_ms, .. } => ms(*timeout_ms) + slack,
             // Six DNS queries at most, 2 s each (ADR 013).
             ToolRequest::Whoami => Duration::from_secs(20),
+            // The lookup, 2 s idle, two directions of at most 15 s with their handshakes and
+            // the closing wait.
+            ToolRequest::Speed { .. } => Duration::from_secs(90),
         };
         limit.min(MAX_RUN)
     }
@@ -243,7 +253,7 @@ impl ToolRequest {
                 }
             }
             ToolRequest::Http { url, .. } => *url = normalize_url(url),
-            ToolRequest::Whoami => {}
+            ToolRequest::Whoami | ToolRequest::Speed { .. } => {}
         }
         self
     }

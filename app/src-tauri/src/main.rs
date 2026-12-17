@@ -17,6 +17,7 @@ mod instance;
 mod monitors;
 mod permissions;
 mod scan;
+mod speed;
 #[cfg(feature = "wifi-spike")]
 mod spike;
 #[cfg(feature = "spikes")]

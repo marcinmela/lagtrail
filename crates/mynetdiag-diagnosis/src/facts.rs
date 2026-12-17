@@ -42,6 +42,8 @@ pub enum Value {
     Measure(f64),
     /// A duration in milliseconds.
     Millis(u64),
+    /// Megabits per second (S22).
+    Mbps(f64),
 }
 
 impl Value {
@@ -50,7 +52,11 @@ impl Value {
         match self {
             Value::Flag(b) => f64::from(u8::from(b)),
             Value::Count(n) | Value::Millis(n) => n as f64,
-            Value::Share(x) | Value::PValue(x) | Value::Ratio(x) | Value::Measure(x) => x,
+            Value::Share(x)
+            | Value::PValue(x)
+            | Value::Ratio(x)
+            | Value::Measure(x)
+            | Value::Mbps(x) => x,
             Value::Hop(h) => f64::from(h),
         }
     }
@@ -69,6 +75,8 @@ impl Value {
             Value::Measure(x) => format!("{x:.1}"),
             Value::PValue(p) => scientific(p),
             Value::Millis(n) => format!("{n} ms"),
+            Value::Mbps(x) if x < 10.0 => format!("{x:.1} Mbit/s"),
+            Value::Mbps(x) => format!("{x:.0} Mbit/s"),
         }
     }
 }
@@ -255,10 +263,24 @@ pub enum Fact {
     DnsLargeUdpLost,
     /// Resolvers that truncate and cannot be asked over TCP (E8).
     DnsTcpFallbackBroken,
+    // Latency under load (F3, S22): from a speed test, not from a scan.
+    /// The median round trip while idle.
+    LoadIdleRtt,
+    /// Latency added under load: the worse of the two directions.
+    LoadIncrease,
+    LoadDownIncrease,
+    LoadUpIncrease,
+    /// Latency probes answered while loaded.
+    LoadAnswered,
+    /// Share of latency probes lost while loaded, and while idle.
+    LoadLoss,
+    LoadIdleLoss,
+    LoadDownRate,
+    LoadUpRate,
 }
 
 impl Fact {
-    pub const ALL: [Fact; 75] = [
+    pub const ALL: [Fact; 84] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -334,6 +356,15 @@ impl Fact {
         Fact::PublicDnsValidating,
         Fact::DnsLargeUdpLost,
         Fact::DnsTcpFallbackBroken,
+        Fact::LoadIdleRtt,
+        Fact::LoadIncrease,
+        Fact::LoadDownIncrease,
+        Fact::LoadUpIncrease,
+        Fact::LoadAnswered,
+        Fact::LoadLoss,
+        Fact::LoadIdleLoss,
+        Fact::LoadDownRate,
+        Fact::LoadUpRate,
     ];
 }
 
@@ -1065,4 +1096,65 @@ fn direction(report: &ScanReport, facts: &mut Facts) {
             _ => {}
         }
     }
+}
+
+/// Whole milliseconds, rounded down: the rules' thresholds are whole milliseconds, so `x < 30`
+/// holds exactly when `whole_ms(x) < 30` and the findings agree with the speed test's grade.
+pub(crate) fn whole_ms(ms: f64) -> u64 {
+    ms.max(0.0).floor() as u64
+}
+
+/// Reads the facts of a speed test (latency under load, F3; S22, ADR 027). A direction that did
+/// not run, or too few answered probes for a comparison, leaves its facts out.
+pub fn extract_load(report: &mynetdiag_core::speed::SpeedReport) -> Facts {
+    use mynetdiag_core::speed::grade::{LatencyStats, MIN_ANSWERED};
+    let mut facts = Facts::default();
+    let idle = report.idle;
+    let answered = |s: &LatencyStats| s.sent - s.lost;
+    if answered(&idle) >= MIN_ANSWERED {
+        if let Some(v) = idle.p50_ms {
+            facts.set(Fact::LoadIdleRtt, Value::Millis(whole_ms(v)), None);
+        }
+        facts.set(Fact::LoadIdleLoss, Value::Share(idle.loss()), None);
+    }
+    let mut loaded_sent = 0u32;
+    let mut loaded_lost = 0u32;
+    for (phase, increase, rate) in [
+        (
+            report.download.as_ref(),
+            Fact::LoadDownIncrease,
+            Fact::LoadDownRate,
+        ),
+        (
+            report.upload.as_ref(),
+            Fact::LoadUpIncrease,
+            Fact::LoadUpRate,
+        ),
+    ] {
+        let Some(phase) = phase else { continue };
+        loaded_sent += phase.latency.sent;
+        loaded_lost += phase.latency.lost;
+        if let Some(v) = phase.increase_ms {
+            facts.set(increase, Value::Millis(whole_ms(v)), None);
+        }
+        if let Some(bps) = phase.bps {
+            facts.set(rate, Value::Mbps(bps / 1e6), None);
+        }
+    }
+    if let Some(v) = report.increase_ms {
+        facts.set(Fact::LoadIncrease, Value::Millis(whole_ms(v)), None);
+    }
+    if loaded_sent > 0 {
+        facts.set(
+            Fact::LoadAnswered,
+            Value::Count(u64::from(loaded_sent - loaded_lost)),
+            None,
+        );
+        facts.set(
+            Fact::LoadLoss,
+            Value::Share(f64::from(loaded_lost) / f64::from(loaded_sent)),
+            None,
+        );
+    }
+    facts
 }

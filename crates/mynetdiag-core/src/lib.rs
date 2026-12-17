@@ -11,6 +11,8 @@
 //! - [`changes`] (S11): the network change watcher bridged into a run, for the CLI and the app.
 //! - [`monitor`] (S15): monitors, the scheduler and its executor (ADR 019); alerts with
 //!   hysteresis (S17, ADR 022).
+//! - [`speed`] (S22): the speed test: consent, metered connections and data limits, download and
+//!   upload over ndt7 or an own HTTP server, latency under load with an A–F grade (ADR 027).
 //! - [`export`] (S17): CSV, NDJSON and JSON export of samples, aggregates, runs and the timeline
 //!   (ADR 022).
 //! - [`wifi`] (S20): the Wi-Fi connection, the Wi-Fi monitor's samples, roaming and disconnects,
@@ -25,6 +27,7 @@ pub mod fingerprint;
 pub mod monitor;
 pub mod network;
 pub mod scan;
+pub mod speed;
 pub mod suite;
 pub mod wifi;
 

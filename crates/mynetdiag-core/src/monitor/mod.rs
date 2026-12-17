@@ -20,6 +20,8 @@ pub mod schedule;
 pub mod scheduler;
 
 #[cfg(test)]
+mod speed_tests;
+#[cfg(test)]
 mod tests;
 
 /// The ten monitors of the 24-hour soak run (ADR 019, "Verification"): name and configuration.

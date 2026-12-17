@@ -531,6 +531,84 @@ pub static RULES: &[Rule] = &[
     // §8.4: a hop that limits its ICMP answers, or never answers, is not loss.
     rule(F::HopRateLimited, &[AtLeast(RateLimitedHops, 1.0)], Strong),
     rule(F::SilentHops, &[AtLeast(SilentHops, 1.0)], Strong),
+    // --- Load (F3, from a speed test; S22, ADR 027) --------------------------------------------
+    // Latency added under load, with the grade thresholds of `mynetdiag_core::speed::grade`:
+    // from D (200 ms) the queue is a problem whatever else is going on; C (60 ms) is felt in
+    // calls and games. Twenty answered probes under load are enough for a median; ten are thin.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::EnableSqm, N::RepeatSpeedTest],
+        show: &[
+            LoadIdleRtt,
+            LoadDownIncrease,
+            LoadUpIncrease,
+            LoadDownRate,
+            LoadUpRate,
+        ],
+        ..rule(
+            F::Bufferbloat,
+            &[AtLeast(LoadIncrease, 200.0), AtLeast(LoadAnswered, 20.0)],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::EnableSqm, N::RepeatSpeedTest],
+        show: &[LoadIdleRtt, LoadDownIncrease, LoadUpIncrease],
+        ..rule(
+            F::Bufferbloat,
+            &[AtLeast(LoadIncrease, 60.0), AtLeast(LoadAnswered, 10.0)],
+            Circumstantial,
+        )
+    },
+    // DESIGN §8.2: loss that appears only under load is congestion (a queue that overflows),
+    // not random loss on the line.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::EnableSqm, N::ContactIsp],
+        show: &[LoadAnswered, LoadIncrease],
+        ..rule(
+            F::LossUnderLoad,
+            &[
+                AtLeast(LoadLoss, 0.05),
+                AtMost(LoadIdleLoss, 0.01),
+                AtLeast(LoadAnswered, 20.0),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        next: &[N::RepeatSpeedTest],
+        show: &[LoadIdleLoss, LoadAnswered],
+        ..rule(
+            F::LossUnderLoad,
+            &[AtLeast(LoadLoss, 0.05), AtMost(LoadIdleLoss, 0.05)],
+            Circumstantial,
+        )
+    },
+    Rule {
+        show: &[
+            LoadIdleRtt,
+            LoadDownIncrease,
+            LoadUpIncrease,
+            LoadDownRate,
+            LoadUpRate,
+        ],
+        ..rule(
+            F::LowLatencyUnderLoad,
+            &[
+                Below(LoadIncrease, 30.0),
+                AtLeast(LoadAnswered, 20.0),
+                Below(LoadLoss, 0.05),
+            ],
+            Strong,
+        )
+    },
+    // A test ran but its latency probes went unanswered: the grade is not known, not good.
+    Rule {
+        next: &[N::RepeatSpeedTest],
+        ..rule(F::LoadNotMeasured, &[AtMost(LoadAnswered, 4.0)], Certain)
+    },
     // --- DNS (E1, E5) ---------------------------------------------------------------------------
     // With flow-dependent loss, DNS failing is a symptom (DESIGN §2), not a resolver problem.
     Rule {

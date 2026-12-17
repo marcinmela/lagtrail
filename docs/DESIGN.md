@@ -777,7 +777,7 @@ In addition, a **CLI** (`mynetdiag-cli`) as a separate, small binary for servers
 | R5 | Background timer drift (App Nap, Windows power throttling) | 24 h of interval measurement on a laptop running on battery |
 | R6 | Chart performance with ~1 million points in WebKitGTK | ECharts prototype with downsampling + aggregates from the database |
 | R7 | PDF via Typst as a library (size, fonts with Polish diacritics) | 4-page report prototype |
-| R8 | Availability and terms of servers for speed and RPM tests | Review of ndt7 (Locate API v2), alternatives, the own-server option |
+| R8 | Availability and terms of servers for speed and RPM tests | Review of ndt7 (Locate API v2), alternatives, the own-server option. **S22:** closed for speed: M-Lab through Locate v2 with consent (results are published with the IP address; at most 4 automated tests a day), an own ndt7 or HTTP server as the alternative; accuracy checked against a shaped link in the lab. Still open for RPM: no public responsiveness server for third-party clients, so the app gives an approximate RPM (ADR 027). |
 | R9 | Linux: ICMP without root depends on the distribution; Flatpak | Test on Ubuntu, Fedora, Arch, Flatpak. **S02:** partly closed: verified on Ubuntu 24.04 with `ping_group_range` open and closed; UDP/TCP probes do not depend on it. Fedora, Arch and Flatpak **unverified** (ADR 004). |
 
 ---

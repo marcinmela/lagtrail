@@ -68,6 +68,13 @@ pub fn finding(id: FindingId) -> (&'static str, &'static str) {
         FindingId::LossStartsAtHop => ("diag-loss-starts-at-hop", "diag-loss-starts-at-hop-detail"),
         FindingId::HopRateLimited => ("diag-hop-rate-limited", "diag-hop-rate-limited-detail"),
         FindingId::SilentHops => ("diag-silent-hops", "diag-silent-hops-detail"),
+        FindingId::Bufferbloat => ("diag-bufferbloat", "diag-bufferbloat-detail"),
+        FindingId::LossUnderLoad => ("diag-loss-under-load", "diag-loss-under-load-detail"),
+        FindingId::LowLatencyUnderLoad => (
+            "diag-low-latency-under-load",
+            "diag-low-latency-under-load-detail",
+        ),
+        FindingId::LoadNotMeasured => ("diag-load-not-measured", "diag-load-not-measured-detail"),
         FindingId::SystemDnsFailing => {
             ("diag-system-dns-failing", "diag-system-dns-failing-detail")
         }
@@ -149,6 +156,8 @@ pub fn next(next: Next) -> &'static str {
         Next::ChangeDnsServer => "diag-next-change-dns-server",
         Next::UseEncryptedDns => "diag-next-use-encrypted-dns",
         Next::CheckBufferbloat => "diag-next-check-bufferbloat",
+        Next::EnableSqm => "diag-next-enable-sqm",
+        Next::RepeatSpeedTest => "diag-next-repeat-speed-test",
         Next::EnableMonitoring => "diag-next-enable-monitoring",
         Next::MoveCloser => "diag-next-move-closer",
         Next::CheckWifiChannel => "diag-next-check-wifi-channel",
@@ -233,6 +242,15 @@ pub fn fact(fact: Fact) -> &'static str {
         Fact::PublicDnsValidating => "diag-fact-public-dns-validating",
         Fact::DnsLargeUdpLost => "diag-fact-dns-large-udp-lost",
         Fact::DnsTcpFallbackBroken => "diag-fact-dns-tcp-fallback-broken",
+        Fact::LoadIdleRtt => "diag-fact-load-idle-rtt",
+        Fact::LoadIncrease => "diag-fact-load-increase",
+        Fact::LoadDownIncrease => "diag-fact-load-down-increase",
+        Fact::LoadUpIncrease => "diag-fact-load-up-increase",
+        Fact::LoadAnswered => "diag-fact-load-answered",
+        Fact::LoadLoss => "diag-fact-load-loss",
+        Fact::LoadIdleLoss => "diag-fact-load-idle-loss",
+        Fact::LoadDownRate => "diag-fact-load-down-rate",
+        Fact::LoadUpRate => "diag-fact-load-up-rate",
     }
 }
 
@@ -314,5 +332,14 @@ pub fn fact_arg(fact: Fact) -> &'static str {
         Fact::PublicDnsValidating => "public_dns_validating",
         Fact::DnsLargeUdpLost => "dns_large_udp_lost",
         Fact::DnsTcpFallbackBroken => "dns_tcp_fallback_broken",
+        Fact::LoadIdleRtt => "load_idle_rtt",
+        Fact::LoadIncrease => "load_increase",
+        Fact::LoadDownIncrease => "load_down_increase",
+        Fact::LoadUpIncrease => "load_up_increase",
+        Fact::LoadAnswered => "load_answered",
+        Fact::LoadLoss => "load_loss",
+        Fact::LoadIdleLoss => "load_idle_loss",
+        Fact::LoadDownRate => "load_down_rate",
+        Fact::LoadUpRate => "load_up_rate",
     }
 }

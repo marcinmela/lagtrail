@@ -9,6 +9,9 @@
     "allow-tools-run",
     "allow-tools-runs",
     "allow-tools-dns-servers",
-    "allow-tools-save-monitor"
+    "allow-tools-save-monitor",
+    "allow-tools-speed-start",
+    "allow-tools-speed-tests",
+    "allow-tools-speed-test"
   ]
 }

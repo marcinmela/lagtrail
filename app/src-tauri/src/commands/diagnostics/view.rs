@@ -35,7 +35,7 @@ pub enum Arg {
 }
 
 impl Arg {
-    fn of(value: Value) -> Arg {
+    pub(crate) fn of(value: Value) -> Arg {
         match value {
             Value::Count(n) => Arg::Number(n),
             Value::Hop(h) => Arg::Number(u64::from(h)),
@@ -84,7 +84,7 @@ pub struct FindingView {
 }
 
 impl FindingView {
-    fn of(f: &Finding) -> FindingView {
+    pub(crate) fn of(f: &Finding) -> FindingView {
         let (title_id, detail_id) = messages::finding(f.id);
         FindingView {
             id: f.id,
@@ -126,7 +126,7 @@ fn next_view(next: Next) -> NextView {
 /// effort first (DESIGN §9.2). Fixing the measurement comes before experiments; changing two
 /// things at once (a router restart) and leaving the router out come late; reporting to the
 /// ISP and long-term monitoring come last.
-const EFFORT: [Next; 15] = [
+const EFFORT: [Next; 17] = [
     Next::GrantLocalNetwork,
     Next::AllowIcmp,
     Next::RepeatScan,
@@ -140,6 +140,8 @@ const EFFORT: [Next; 15] = [
     Next::RestartRouter,
     Next::BypassRouter,
     Next::CheckBufferbloat,
+    Next::RepeatSpeedTest,
+    Next::EnableSqm,
     Next::ContactIsp,
     Next::EnableMonitoring,
 ];

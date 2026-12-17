@@ -52,6 +52,8 @@ function fieldError(t: T, field: FieldKey): string {
       return t('monitors-invalid-hops');
     case 'flows':
       return t('monitors-invalid-flows');
+    case 'durationS':
+      return t('monitors-invalid-duration');
     case 'interval':
       return t('monitors-invalid-interval');
   }
@@ -285,6 +287,26 @@ function KindFields({
         <Text size="sm" c="dimmed">
           {t('monitors-field-wifi-hint')}
         </Text>
+      );
+    case 'speed':
+    case 'bufferbloat':
+      return (
+        <>
+          <Text size="sm" c="dimmed">
+            {t('monitors-field-load-hint')}
+          </Text>
+          <NumberInput
+            label={t('monitors-field-load-duration')}
+            placeholder={form.kind === 'speed' ? '10' : '5'}
+            value={form.durationS}
+            onChange={number('durationS')}
+            min={3}
+            max={15}
+            suffix=" s"
+            error={error('durationS')}
+            w={200}
+          />
+        </>
       );
   }
 }

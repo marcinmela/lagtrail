@@ -4,6 +4,68 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S22: Speed test and bufferbloat (2026-12-17)
+
+- **Speed test in the Tools tab** (DESIGN §7 F2–F4, ADR 027). It measures:
+  - download and upload, against Cloudflare's speed test endpoints (speed.cloudflare.com,
+    nothing published; the default), M-Lab's nearest ndt7 server (Locate API v2), an own ndt7
+    server or an own HTTP server (parallel connections, set in Settings);
+  - latency idle and under load (ICMP, or TCP 443 when ICMP is filtered), with an **A–F
+    bufferbloat grade** (A < 30 ms … F ≥ 400 ms added).
+
+  No RPM is shown: the probes' round trips per minute are not the IETF figure macOS's
+  `networkQuality` reports (ADR 027 §6).
+
+  Findings: bufferbloat, loss only under load, low latency under load, latency not measured;
+  with "Why do we think so?" and next steps (turn on SQM, repeat the test). It also shows the
+  last 10 tests and "Turn into a monitor".
+
+- **Consent** (DESIGN §15): before the first test on M-Lab, a consent screen says that M-Lab
+  publishes every result with the public IP address and links to its privacy and acceptable use
+  policies. Cloudflare's consent says that Cloudflare sees the IP address like any website and
+  that no results are sent to it, and links to its privacy policy. An own server has its own
+  consent. Consents are versioned and can be withdrawn in Settings. Without consent nothing is
+  sent, not even the server lookup.
+- **Metered connections:** the test is off by default. The Tools tab offers "Run this one test
+  anyway", and the core checks again at start. Monitors never run on a metered connection.
+- **Data limits:** 500 MB per test and 2 000 MB a day for manual and scheduled tests together,
+  both set in the new "Speed test" section of Settings.
+- **M-Lab's limits:** at most 4 automated tests (by monitors) and 40 tests in all a day, refused
+  with `speed-mlab-limit` past them.
+- **Monitors:** new kinds `speed` (24 h) and `bufferbloat` (6 h), at least 6 h apart unless they
+  use an own server. Their value is the latency added under load, with the rates in `meta`. They
+  are created off, also from the "Gaming / video" template, which now includes bufferbloat.
+- While any speed test runs, other monitors pause with the new gap reason **`load`** ("A speed
+  test was running"), so the test's own load never reaches charts or alerts (DESIGN §8.4).
+- **Code:**
+  - `mynetdiag-probe`: new module `speed`, with the ndt7 client and its own small WebSocket
+    client (no new crate: SHA-1 and randomness come from `ring`, already the TLS provider) and
+    the HTTP option. Upload counts only data the server confirmed. `http_timing::fetch` returns
+    the body.
+  - `mynetdiag-core`: new module `speed` (policy, grading, the test itself). The scheduler gets
+    `Control::Load`.
+  - `mynetdiag-store`: migration **0004** with the `speed_test` table.
+  - `mynetdiag-diagnosis`: a `Load` stage with four findings, `Load*` facts and the fixture
+    `fixtures/speed-tests.json`.
+- **App commands:** `tools_speed_start`, `tools_speed_tests`, `tools_speed_test`,
+  `settings_speed`, `settings_speed_save`, `settings_speed_consent`, `settings_open_link` (only
+  M-Lab's two policy pages and Cloudflare's privacy policy).
+- **Lab:** `lab/servers/speedsrv.py`, a local ndt7 and HTTP server that reports the kernel's
+  `TCP_INFO`, and the example `speed_lab`. Against a shaped link:
+  - download was within 4–5 % below the limit (TCP/IP overhead);
+  - ndt7 client and server counts agreed within 1 %;
+  - upload was within 5 % below the limit.
+
+  On the real line, against macOS's `networkQuality` as the reference, download and upload agreed
+  within about 11 % and 8 %, inside that tool's own run-to-run spread. The end-to-end grade
+  check in the lab is a follow-up. A live M-Lab validation is an optional open item (it needs
+  the user's consent, since M-Lab publishes the IP address) (ADR 027).
+
+- Merged `main` with S20 (Wi-Fi) and S21 (extended DNS). The `Load` stage stays after `Loss`,
+  before `Dns` and `Radio`. Neither the Quick scan nor the Full diagnostics runs a speed test,
+  because a speed test needs consent. Load facts use S21's whole-millisecond `Millis`, rounded
+  down so the rules agree with the A–F grade (ADR 027 §13).
+
 ### S20: Wi-Fi (2026-12-17)
 
 - Wi-Fi tab (DESIGN §7 B1–B4, ADR 025): the connection (network, access point, RSSI, noise, SNR,

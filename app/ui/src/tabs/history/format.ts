@@ -40,6 +40,8 @@ export function gapText(t: T, reason: string | undefined): string {
       return t('history-gap-paused');
     case 'offline':
       return t('history-gap-offline');
+    case 'load':
+      return t('history-gap-load');
     default:
       return t('history-gap-not-running');
   }

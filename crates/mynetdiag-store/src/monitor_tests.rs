@@ -283,6 +283,7 @@ fn gaps_open_close_and_overlap_a_range() {
         GapReason::Paused,
         GapReason::NotRunning,
         GapReason::Offline,
+        GapReason::Load,
     ] {
         assert_eq!(GapReason::parse(reason.as_str()), Some(reason));
     }

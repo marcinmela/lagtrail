@@ -39,6 +39,16 @@ export function errorText(t: ReturnType<typeof useT>, error: unknown): string {
       return t('shell-error-export-failed');
     case 'wifi-scan-failed':
       return t('shell-error-wifi-scan-failed');
+    case 'speed-consent-required':
+      return t('shell-error-speed-consent-required');
+    case 'speed-metered':
+      return t('shell-error-speed-metered');
+    case 'speed-data-limit':
+      return t('shell-error-speed-data-limit');
+    case 'speed-mlab-limit':
+      return t('shell-error-speed-mlab-limit');
+    case 'settings-invalid':
+      return t('shell-error-settings-invalid');
     default:
       return t('shell-error-unknown');
   }

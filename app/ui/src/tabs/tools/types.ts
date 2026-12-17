@@ -1,8 +1,9 @@
 // Shapes of the Tools tab's commands (app/src-tauri/src/commands/tools*). Each mirrors the Rust
 // type named in its comment; keep the two in step (ADR 018).
+import type { SpeedView } from './speedTypes';
 
 /** `ToolRequest` tag. */
-export type ToolId = 'ping' | 'trace' | 'dns' | 'tcp' | 'http' | 'whoami';
+export type ToolId = 'ping' | 'trace' | 'dns' | 'tcp' | 'http' | 'whoami' | 'speed';
 
 /** `DnsRecordType` (mynetdiag-probe). */
 export type DnsRecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'NS' | 'PTR' | 'SOA' | 'TXT' | 'DNSKEY';
@@ -44,7 +45,8 @@ export type ToolRequest =
     }
   | { tool: 'tcp'; target: string; port: number; count: number; timeoutMs: number }
   | { tool: 'http'; url: string; method: HttpMethod; timeoutMs: number }
-  | { tool: 'whoami' };
+  | { tool: 'whoami' }
+  | { tool: 'speed'; allowMetered: boolean };
 
 /** `ErrorCode` (mynetdiag-probe). */
 export type ErrorCode =
@@ -256,7 +258,8 @@ export type ToolResult =
   | ({ tool: 'dns' } & DnsResult)
   | ({ tool: 'tcp' } & TcpResult)
   | ({ tool: 'http' } & HttpView)
-  | ({ tool: 'whoami' } & WhoamiResult);
+  | ({ tool: 'whoami' } & WhoamiResult)
+  | ({ tool: 'speed' } & SpeedView);
 
 /** `runs::RunState`. */
 export type RunState = 'running' | 'completed' | 'stopped' | 'timeLimit' | 'failed';

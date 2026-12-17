@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tools-speed-tests"
+description = "Enables the tools_speed_tests command without any pre-configured scope."
+commands.allow = ["tools_speed_tests"]
+
+[[permission]]
+identifier = "deny-tools-speed-tests"
+description = "Denies the tools_speed_tests command without any pre-configured scope."
+commands.deny = ["tools_speed_tests"]

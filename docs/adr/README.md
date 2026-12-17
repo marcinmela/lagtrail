@@ -31,3 +31,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [024](024-test-coverage.md)                      | Test coverage report                                       | —       |
 | [025](025-wifi.md)                               | Wi-Fi                                                      | S20     |
 | [026](026-extended-dns-and-network-tests.md)     | Extended DNS and network tests                             | S21     |
+| [027](027-speed-and-bufferbloat.md)              | Speed test, latency under load and the speed monitors      | S22     |

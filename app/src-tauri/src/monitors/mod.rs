@@ -306,9 +306,12 @@ impl Monitors {
         }
         let sink = start_writer(db.clone(), on_alerts);
         let env = AppEnv { db: db.clone() };
+        let speed_db = db.clone();
         let status = monitors.status.clone();
         engine.spawn(move |prober| async move {
-            scheduler::run(env, ProbeExecutor::new(prober), sink, rx, status).await;
+            let host = Arc::new(crate::speed::AppSpeedHost { db: speed_db });
+            let exec = ProbeExecutor::new(prober).with_speed(host);
+            scheduler::run(env, exec, sink, rx, status).await;
         });
         let control = monitors.control.clone();
         engine.spawn(move |_| forward_changes(control));
@@ -483,6 +486,11 @@ impl Monitors {
         let _ = self.control.send(Control::RunNow(id));
     }
 
+    /// A speed test from the Tools tab starts or ends: other monitors pause meanwhile (S22).
+    pub fn load(&self, on: bool) {
+        let _ = self.control.send(Control::Load(on));
+    }
+
     pub fn status(&self) -> Result<MonitorsStatus, CommandError> {
         let scheduler = self
             .status
@@ -580,7 +588,8 @@ impl Monitors {
                 kind: config.kind().to_owned(),
                 config: config.to_json(),
                 interval_ms: interval.as_millis() as i64,
-                enabled: true,
+                // A speed or bufferbloat monitor starts off (S22): it needs consent, uses data.
+                enabled: !config.loads_the_connection(),
                 created: 0,
                 updated: 0,
             });
@@ -624,7 +633,7 @@ impl Monitors {
                         kind: config.kind(),
                         config: &config.to_json(),
                         interval_ms: interval.as_millis() as i64,
-                        enabled: true,
+                        enabled: !config.loads_the_connection(),
                     },
                     now,
                 )
@@ -725,7 +734,7 @@ impl Environment for AppEnv {
 }
 
 /// Reads the local fingerprint (no LAN packets), the metered state and the network's id.
-fn identify(db: &Db) -> NetworkContext {
+pub(crate) fn identify(db: &Db) -> NetworkContext {
     let local = SystemEnv.local_fingerprint(false);
     let primary = local.interface.as_ref().map(|i| i.name.clone());
     let metered = mynetdiag_platform::local::metered::read(primary.as_deref()).unwrap_or(false);

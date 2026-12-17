@@ -51,6 +51,7 @@ history-gap-network-change = Zmieniła się sieć
 history-gap-metered = Wstrzymano na połączeniu taryfowym
 history-gap-paused = Monitorowanie wstrzymane
 history-gap-offline = Brak sieci
+history-gap-load = Trwał test prędkości
 history-gap-not-running = { -app-name } nie działał
 history-run-title = Pełna diagnostyka ({ $state })
 history-run-running = trwa

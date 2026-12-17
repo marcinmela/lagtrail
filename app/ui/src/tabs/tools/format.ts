@@ -1,3 +1,4 @@
+import type { SpeedView } from './speedTypes';
 import type { useT } from '../../i18n';
 import type {
   HopVerdict,
@@ -43,6 +44,8 @@ export function toolName(t: T, tool: ToolId): string {
       return t('tools-http');
     case 'whoami':
       return t('tools-whoami');
+    case 'speed':
+      return t('tools-speed');
   }
 }
 
@@ -211,7 +214,7 @@ function subject(run: ToolRun): string {
       ? `${r.name} ${r.recordType} @ ${r.server}`
       : r.tool === 'http'
         ? r.url
-        : r.tool === 'whoami'
+        : r.tool === 'whoami' || r.tool === 'speed'
           ? ''
           : r.tool === 'tcp'
             ? `${r.target}:${r.port}`
@@ -318,6 +321,9 @@ export function copyText(t: T, run: ToolRun, formatDateTime: (ms: number) => str
       lines.push(`${t('tools-http-total')}: ${ms(t, result.totalMs)}`);
       if (result.location) lines.push(`${t('tools-http-location')}: ${result.location}`);
       break;
+    case 'speed':
+      lines.push(...speedLines(t, result));
+      break;
     case 'whoami':
       lines.push(`${t('tools-whoami-address')}: ${result.address ?? t('tools-none')}`);
       if (result.origin) {
@@ -330,4 +336,36 @@ export function copyText(t: T, run: ToolRun, formatDateTime: (ms: number) => str
       break;
   }
   return lines.join('\n');
+}
+
+/** Mbit/s from bits per second. */
+export function mbps(t: T, bps: number | null | undefined): string {
+  return bps === null || bps === undefined
+    ? t('tools-none')
+    : t('tools-speed-mbps', { value: Math.round((bps / 1e6) * 10) / 10 });
+}
+
+/** Bytes as megabytes. */
+export function megabytes(t: T, bytes: number): string {
+  return t('tools-speed-mb', { value: Math.round(bytes / 1e5) / 10 });
+}
+
+/** A speed test's figures as text (no server name or address: it may be pasted anywhere). */
+export function speedLines(t: T, view: SpeedView): string[] {
+  const r = view.report;
+  const lines = [
+    `${t('tools-speed-download')}: ${mbps(t, view.downloadBps)}`,
+    `${t('tools-speed-upload')}: ${mbps(t, view.uploadBps)}`,
+  ];
+  if (!r) return lines;
+  lines.push(`${t('tools-speed-idle')}: ${ms(t, r.idle.p50Ms)}`);
+  for (const [label, phase] of [
+    [t('tools-speed-loaded-download'), r.download],
+    [t('tools-speed-loaded-upload'), r.upload],
+  ] as const) {
+    if (phase) lines.push(`${label}: ${ms(t, phase.latency.p50Ms)} (+${ms(t, phase.increaseMs)})`);
+  }
+  lines.push(`${t('tools-speed-grade')}: ${r.grade ?? t('tools-none')}`);
+  lines.push(`${t('tools-speed-data')}: ${megabytes(t, r.bytes)}`);
+  return lines;
 }

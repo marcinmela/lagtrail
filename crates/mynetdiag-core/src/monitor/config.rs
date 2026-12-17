@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use mynetdiag_probe::DnsRecordType;
 use mynetdiag_probe::dig::Transport;
+
+use crate::speed::ServerChoice;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 const SECOND: u64 = 1_000;
@@ -37,6 +39,11 @@ pub enum Target {
 }
 
 impl Target {
+    /// Parses an address, a host name, `gateway` or `system`.
+    pub fn parse_text(text: &str) -> Option<Target> {
+        Target::parse(text).ok()
+    }
+
     fn parse(text: &str) -> Result<Target, ConfigError> {
         let text = text.trim();
         match text {
@@ -96,7 +103,7 @@ pub fn is_host_name(text: &str) -> bool {
         })
 }
 
-/// The monitor types of DESIGN §10.1 (bufferbloat and speed arrive with S22).
+/// The monitor types of DESIGN §10.1 (Wi-Fi from S20; speed and bufferbloat from S22).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -175,7 +182,33 @@ pub enum MonitorConfig {
     /// The Wi-Fi connection (DESIGN §7 B2, B3; S20, ADR 025): RSSI, noise, TX rate, channel and
     /// access point, read from the OS. Sends nothing.
     Wifi {},
+    /// The speed test (DESIGN §7 F2–F4; S22, ADR 027): download, upload and latency under load,
+    /// on the Settings' server unless `server` names one. Created disabled; needs the consent of
+    /// its server and never runs on a metered connection.
+    Speed {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        server: Option<ServerChoice>,
+        #[serde(default = "ten_seconds")]
+        duration_s: u8,
+    },
+    /// Latency under load (F3): a shorter speed test whose value is the latency it adds.
+    Bufferbloat {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        server: Option<ServerChoice>,
+        #[serde(default = "five_seconds")]
+        duration_s: u8,
+    },
 }
+
+fn ten_seconds() -> u8 {
+    10
+}
+fn five_seconds() -> u8 {
+    5
+}
+
+/// Seconds a speed or bufferbloat monitor may load the connection each way.
+pub const LOAD_SECONDS: (u8, u8) = (3, 15);
 
 fn one() -> u8 {
     1
@@ -213,6 +246,8 @@ pub enum ConfigError {
     Url,
     Hops,
     Flows,
+    /// A speed or bufferbloat monitor's load time is outside [`LOAD_SECONDS`].
+    Duration,
     /// The interval is outside [`MonitorConfig::min_interval`] … [`MAX_INTERVAL`].
     Interval,
     /// Enabling it would take the monitors over [`BUDGET_PACKETS_PER_SECOND`].
@@ -243,6 +278,8 @@ impl MonitorConfig {
             MonitorConfig::PublicIp {} => "publicIp",
             MonitorConfig::Ntp { .. } => "ntp",
             MonitorConfig::Wifi {} => "wifi",
+            MonitorConfig::Speed { .. } => "speed",
+            MonitorConfig::Bufferbloat { .. } => "bufferbloat",
         }
     }
 
@@ -354,6 +391,15 @@ impl MonitorConfig {
                     return Err(ConfigError::Target);
                 }
             }
+            MonitorConfig::Speed { server, duration_s }
+            | MonitorConfig::Bufferbloat { server, duration_s } => {
+                if let Some(server) = server {
+                    server.validate().map_err(|_| ConfigError::Url)?;
+                }
+                if !(LOAD_SECONDS.0..=LOAD_SECONDS.1).contains(duration_s) {
+                    return Err(ConfigError::Duration);
+                }
+            }
         }
         Ok(())
     }
@@ -369,6 +415,8 @@ impl MonitorConfig {
             MonitorConfig::Mtr { .. } => 30 * SECOND,
             MonitorConfig::FlowTest { .. } => 15 * MINUTE,
             MonitorConfig::PublicIp {} | MonitorConfig::Ntp { .. } => HOUR,
+            MonitorConfig::Bufferbloat { .. } => 6 * HOUR,
+            MonitorConfig::Speed { .. } => 24 * HOUR,
         })
     }
 
@@ -387,6 +435,15 @@ impl MonitorConfig {
             MonitorConfig::Http { .. } | MonitorConfig::Mtr { .. } => 10 * SECOND,
             MonitorConfig::FlowTest { .. } => 5 * MINUTE,
             MonitorConfig::PublicIp {} | MonitorConfig::Ntp { .. } => 10 * MINUTE,
+            // M-Lab asks automated clients for at most 4 tests a day (ADR 027); a server of the
+            // user's own may be tested hourly. Without a server of its own a monitor uses the
+            // Settings' server, which may be M-Lab.
+            MonitorConfig::Speed { server, .. } | MonitorConfig::Bufferbloat { server, .. } => {
+                match server {
+                    Some(s) if s.kind() == crate::speed::ServerKind::Own => HOUR,
+                    _ => 6 * HOUR,
+                }
+            }
         })
     }
 
@@ -414,7 +471,21 @@ impl MonitorConfig {
             MonitorConfig::PublicIp {} => 6,
             // Read from the OS; nothing is sent.
             MonitorConfig::Wifi {} => 0,
+            // Latency probes (idle, and ten a second under load each way) and the handshakes;
+            // the bulk data counts against the daily data limit instead (ADR 027).
+            MonitorConfig::Speed { duration_s, .. }
+            | MonitorConfig::Bufferbloat { duration_s, .. } => {
+                crate::speed::run::IDLE_PROBES * 2 + 20 * u32::from(*duration_s) + 10
+            }
         }
+    }
+
+    /// The run saturates the connection: other monitors pause meanwhile (DESIGN §8.4).
+    pub fn loads_the_connection(&self) -> bool {
+        matches!(
+            self,
+            MonitorConfig::Speed { .. } | MonitorConfig::Bufferbloat { .. }
+        )
     }
 
     /// Samples one run writes (for choosing a chart's resolution).
@@ -495,6 +566,8 @@ mod tests {
             r#"{"kind":"publicIp"}"#,
             r#"{"kind":"ntp","server":"time.example.com"}"#,
             r#"{"kind":"wifi"}"#,
+            r#"{"kind":"speed","durationS":10}"#,
+            r#"{"kind":"bufferbloat","server":{"kind":"http","downloadUrl":"https://speed.example.com/big","streams":4},"durationS":5}"#,
         ] {
             let c = MonitorConfig::from_json(json).unwrap();
             assert_eq!(MonitorConfig::from_json(&c.to_json()).unwrap(), c, "{json}");
@@ -622,6 +695,46 @@ mod tests {
         );
         assert!(flow.check_interval(flow.default_interval()).is_ok());
         assert_eq!(flow.packets_per_run(), 40);
+    }
+
+    #[test]
+    fn speed_monitors_are_rare_and_checked() {
+        let speed = MonitorConfig::from_json(r#"{"kind":"speed"}"#).unwrap();
+        assert_eq!(
+            speed,
+            MonitorConfig::Speed {
+                server: None,
+                duration_s: 10
+            }
+        );
+        assert!(speed.loads_the_connection());
+        assert_eq!(speed.default_interval(), Duration::from_secs(24 * 3600));
+        // M-Lab (or the Settings' server): at most four a day.
+        assert_eq!(
+            speed.check_interval(Duration::from_secs(3600)),
+            Err(ConfigError::Interval)
+        );
+        let own = MonitorConfig::from_json(
+            r#"{"kind":"bufferbloat","server":{"kind":"ndt7","url":"ws://192.0.2.10:8080"}}"#,
+        )
+        .unwrap();
+        assert_eq!(own.default_interval(), Duration::from_secs(6 * 3600));
+        assert!(own.check_interval(Duration::from_secs(3600)).is_ok());
+        assert_eq!(own.packets_per_run(), 40 + 100 + 10);
+        let e = |json: &str| MonitorConfig::from_json(json).unwrap_err();
+        assert_eq!(
+            e(r#"{"kind":"speed","durationS":60}"#),
+            ConfigError::Duration
+        );
+        assert_eq!(
+            e(r#"{"kind":"speed","server":{"kind":"ndt7","url":"https://x.example.com"}}"#),
+            ConfigError::Url
+        );
+        assert!(
+            !MonitorConfig::from_json(r#"{"kind":"icmp","target":"gateway"}"#)
+                .unwrap()
+                .loads_the_connection()
+        );
     }
 
     #[test]

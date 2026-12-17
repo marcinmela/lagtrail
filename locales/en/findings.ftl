@@ -119,6 +119,17 @@ diag-silent-hops-detail =
        *[other] { $silent_hops } routers never answer while later ones do. They forward traffic but do not reply to traceroute.
     } This is not loss.
 
+## Findings: latency under load (speed test, S22)
+
+diag-bufferbloat = Latency grows under load (bufferbloat)
+diag-bufferbloat-detail = While the connection was busy, round trips took { $load_increase } longer than when it was idle. A queue in the router or the modem fills up: calls, games and browsing lag whenever someone downloads or uploads.
+diag-loss-under-load = Packets are lost only under load
+diag-loss-under-load-detail = { $load_loss } of the latency probes were lost while the connection was busy, but hardly any while it was idle. A queue overflows under load (congestion); this is not random loss on the line.
+diag-low-latency-under-load = Latency stays low under load
+diag-low-latency-under-load-detail = Round trips grew by only { $load_increase } while the connection was busy: no bufferbloat.
+diag-load-not-measured = Latency under load could not be measured
+diag-load-not-measured-detail = Only { $load_answered } latency probes were answered during the test, too few to compare with the idle connection. The speeds stand; the bufferbloat grade is unknown.
+
 ## Findings: DNS
 
 diag-system-dns-failing = The DNS server of this network does not answer
@@ -189,7 +200,9 @@ diag-next-contact-isp = Report the problem to the internet provider, with this e
 diag-next-log-in-to-network = Open a web page in the browser and log in to the network if asked.
 diag-next-change-dns-server = Use a different DNS server.
 diag-next-use-encrypted-dns = Use encrypted DNS (DNS over HTTPS or TLS) in the system or the browser.
-diag-next-check-bufferbloat = Check whether latency grows under load (bufferbloat), once that test is available.
+diag-next-check-bufferbloat = Run the speed test (Tools) to see whether latency grows under load (bufferbloat).
+diag-next-enable-sqm = Turn on smart queue management (SQM, for example fq_codel or CAKE) on the router, set a little below the line's speed.
+diag-next-repeat-speed-test = Repeat the speed test while nothing else uses the connection.
 diag-next-enable-monitoring = Keep watching the connection with monitors.
 diag-next-move-closer = Move closer to the router or the access point, or move it somewhere more open.
 diag-next-check-wifi-channel = Look at the radio environment in the Wi-Fi tab: another channel or band may be less busy.
@@ -316,3 +329,12 @@ diag-fact-system-dns-not-validating = DNS servers of this computer not checking 
 diag-fact-public-dns-validating = Public DNS servers checking DNSSEC: { $value }
 diag-fact-dns-large-udp-lost = DNS servers whose large answers are lost over UDP: { $value }
 diag-fact-dns-tcp-fallback-broken = DNS servers whose shortened answers cannot be fetched over TCP: { $value }
+diag-fact-load-idle-rtt = Round trip while idle: { $value }
+diag-fact-load-increase = Latency added under load: { $value }
+diag-fact-load-down-increase = Latency added during the download: { $value }
+diag-fact-load-up-increase = Latency added during the upload: { $value }
+diag-fact-load-answered = Latency probes answered under load: { $value }
+diag-fact-load-loss = Latency probes lost under load: { $value }
+diag-fact-load-idle-loss = Latency probes lost while idle: { $value }
+diag-fact-load-down-rate = Download speed: { $value }
+diag-fact-load-up-rate = Upload speed: { $value }

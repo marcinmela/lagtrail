@@ -300,6 +300,13 @@ impl Schedule {
         }
     }
 
+    /// Marks a monitor's run as in progress again (a speed test that started a pause, S22).
+    pub fn mark_running(&mut self, id: MonitorId) {
+        if let Some(slot) = self.slots.get_mut(&id) {
+            slot.running = true;
+        }
+    }
+
     /// Forgets that runs are in progress (they were cancelled).
     pub fn clear_running(&mut self) {
         for slot in self.slots.values_mut() {

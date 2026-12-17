@@ -1,8 +1,19 @@
 // What the monitors commands (app/src-tauri/src/commands/monitors.rs; S15, ADR 019; S16,
 // ADR 020) send and take. Field names are the Rust ones in camelCase.
+import type { ServerChoice } from '../tools/speedTypes';
 
 export type MonitorKind =
-  'icmp' | 'tcp' | 'dns' | 'http' | 'mtr' | 'flowTest' | 'publicIp' | 'ntp' | 'wifi';
+  | 'icmp'
+  | 'tcp'
+  | 'dns'
+  | 'http'
+  | 'mtr'
+  | 'flowTest'
+  | 'publicIp'
+  | 'ntp'
+  | 'wifi'
+  | 'speed'
+  | 'bufferbloat';
 
 export const MONITOR_KINDS: readonly MonitorKind[] = [
   'icmp',
@@ -14,6 +25,8 @@ export const MONITOR_KINDS: readonly MonitorKind[] = [
   'publicIp',
   'ntp',
   'wifi',
+  'bufferbloat',
+  'speed',
 ];
 
 /** `mynetdiag_probe::dig::Transport`: how a DNS monitor asks (S21). */
@@ -41,7 +54,9 @@ export type MonitorConfig =
   | { kind: 'publicIp' }
   | { kind: 'ntp'; server: string }
   /** S20: the Wi-Fi connection, read from the OS (macOS only until stage 7). */
-  | { kind: 'wifi' };
+  | { kind: 'wifi' }
+  | { kind: 'speed'; server?: ServerChoice; durationS?: number }
+  | { kind: 'bufferbloat'; server?: ServerChoice; durationS?: number };
 
 /** DESIGN §5.3. */
 export type SampleStatus = 'ok' | 'timeout' | 'error' | 'skipped' | 'blocked';
@@ -96,7 +111,7 @@ export interface MonitorsStatus {
 }
 
 export type GapReason =
-  'sleep' | 'network-change' | 'metered' | 'offline' | 'paused' | 'not-running';
+  'sleep' | 'network-change' | 'metered' | 'offline' | 'paused' | 'not-running' | 'load';
 
 export interface GapView {
   start: number;

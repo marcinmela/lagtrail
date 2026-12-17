@@ -51,6 +51,7 @@ history-gap-network-change = The network changed
 history-gap-metered = Paused on a metered connection
 history-gap-paused = Monitoring paused
 history-gap-offline = No network
+history-gap-load = A speed test was running
 history-gap-not-running = { -app-name } was not running
 history-run-title = Full diagnostics ({ $state })
 history-run-running = running
