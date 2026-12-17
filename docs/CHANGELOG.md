@@ -8,8 +8,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 - `mynetdiag_probe::net_checks` (ADR 026 §8), a step of the Full diagnostics next to the DNS
   tests:
-  - **C5 the router:** NAT-PMP and PCP (UDP 5351) and UPnP IGD (SSDP, description, SOAP), from
-    the gateway only and read-only: model, WAN address, uptime;
+  - **C5 the router:** NAT-PMP and PCP (UDP 5351) and UPnP IGD (SSDP, description, SOAP), using
+    only the gateway's answers, read-only: model, WAN address, uptime;
   - **C6** carrier-grade NAT or a double NAT, from the router's WAN address and the traceroute;
   - **C7** the router's own resolver as a third DNS role, against the fastest public resolver;
   - **D7** a path MTU black hole (a large download stalls after a small one arrived);
@@ -18,8 +18,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   - **F6** a QUIC (HTTP/3) handshake next to TCP; **F7** blocked outgoing ports;
   - **G4** a captive portal, from Google's connectivity check
     (`http://connectivitycheck.gstatic.com/generate_204`).
-- Every address the network tests contact is named in `mynetdiag scan --help` and in the Full
-  diagnostics' hint; a test keeps the help in step with the code.
+- Every address the network tests contact is named in `mynetdiag scan --help` (a test keeps it
+  in step with the code), and the operators in the Full diagnostics' hint.
 - `http_timing` sends POST bodies and can keep the response body (SOAP, the UPnP description).
 - Diagnosis: 17 facts and 11 findings (problems `captive_portal`, `ipv6_broken`,
   `router_dns_failing`, `router_dns_slow`, `tls_intercepted`, `pmtu_black_hole`; notes

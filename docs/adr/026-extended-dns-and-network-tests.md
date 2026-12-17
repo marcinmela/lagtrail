@@ -270,25 +270,26 @@ without an IPv6 default route. `max_packets` bounds a run.
 | C5 the router        | NAT-PMP "external address" and PCP ANNOUNCE (UDP 5351); UPnP IGD: an SSDP search, the description, `GetExternalIPAddress`, `GetStatusInfo`, the WAN byte counters | model, protocols, WAN address, uptime                      |
 | C6 CGNAT, double NAT | nothing new: C5's WAN address and the traceroute's hops                                                                                                           | shared (100.64.0.0/10), private or public                  |
 | C7 the router's DNS  | the DNS tests' round to the gateway's own resolver, when the system does not use it (`ServerRole::Router`)                                                        | answered, lost, median against the fastest public resolver |
-| D7 path MTU          | a small and a large HTTPS download (at least 32 KiB) from the same kind of server                                                                                 | `ok`, `stalled` or undetermined                            |
+| D7 path MTU          | a small HTTPS download (`example.com`) and a large one (at least 32 KiB, `one.one.one.one`)                                                                       | `ok`, `stalled` or undetermined                            |
 | D9 IPv6              | TCP connects to 1.1.1.1 and 2606:4700:4700::1111 on 443                                                                                                           | answered and median per family                             |
 | F5 HTTPS             | GET of `example.com`, `one.one.one.one`, `dns.google`                                                                                                             | timings, and why one failed (certificate, TLS, timeout…)   |
 | F6 QUIC              | a QUIC handshake offering ALPN `h3` to 1.1.1.1 and 8.8.8.8 on UDP 443, next to a TCP connect                                                                      | handshake time or no answer                                |
 | F7 outgoing ports    | TCP connects to 1.1.1.1 on 80, 443 and 853, to 8.8.8.8 on 443 and 853                                                                                             | open, closed (refused), filtered (no answer)               |
 | G4 captive portal    | `http://connectivitycheck.gstatic.com/generate_204` (Android's and ChromeOS's check), expecting 204                                                               | open, portal, undetermined                                 |
 
-- **Only the gateway is asked (C5).** An SSDP answer from another address, or a description URL
-  on another host, is ignored: the test is about the router, and other devices on the LAN are
-  none of its business. Nothing is changed on the router: no port mapping is requested (PCP
-  ANNOUNCE and NAT-PMP opcode 0 only read).
+- **Only the gateway's answers are used (C5).** The SSDP search goes to the multicast group, as the
+  protocol asks, and to the gateway directly; an answer from another address, or a description URL
+  on another host, is ignored: the test is about the router, and other devices on the LAN are none
+  of its business. NAT-PMP, PCP and the HTTP calls go to the gateway only. Nothing is changed on the
+  router: no port mapping is requested (PCP ANNOUNCE and NAT-PMP opcode 0 only read).
 - **The router's answers stay on the computer.** Its model, WAN address and uptime go into the
   run's report in the local database and on the screen, like the rest of the fingerprint; they
   are never sent anywhere (ADR 007, DESIGN §15).
 - **SOAP needs POST bodies,** and the description needs the response body, so `http_timing`
   gained both (`HttpSpec::post`, `keep_body`), with a body limit.
 - **G4 uses plain HTTP on purpose:** a portal can only rewrite unencrypted traffic. The URL is
-  Google's well-known check (Android, ChromeOS); it is disclosed in `scan --help` and in the
-  Full diagnostics' hint, with every other address above. A test keeps the help text and
+  Google's well-known check (Android, ChromeOS); it is disclosed in `scan --help` with every other
+  address above, and by operator in the Full diagnostics' hint. A test keeps the help text and
   `NetCheckTargets::public()` in step.
 - **Fix of E4 (part 1):** an error (port unreachable, refused) was counted as an answer. Only an
   `ok` status is an answer now; an error is neither an answer nor loss.
@@ -373,8 +374,11 @@ tests pass, of which 8 in `tests/network.rs` and 9 new Full-diagnostics cases in
 | F6, F7 | `port-block --tcp 853 --udp 443`          | QUIC no answer, TCP 853 filtered                                                                            | notes `quic_blocked`, `ports_blocked`, no problem                 |
 | G4     | `captive-portal`                          | the connectivity check gets the login page                                                                  | `captive_portal` (certain, main finding) and `traffic_restricted` |
 
-The card's layout is covered by the UI tests only: no Full diagnostics run of part 2 on a real
-network was made for this ADR (ADR 007 would keep its measurements out anyway).
+**On a real network** (one `mynetdiag scan --full` from the CLI, 2026-12-17): no finding of part 2.
+The three HTTPS sites, the large download (over 32 KiB), the connectivity check, both QUIC
+handshakes and every port worked. C5, C7 and D9 rest on the lab: the unsigned CLI has no Local
+Network permission, so it does not ask the gateway (by design). The card's layout is covered by the
+UI tests only. Measurements of that network stay out of the repository (ADR 007).
 
 ## Left out (and where it goes)
 
