@@ -290,7 +290,9 @@ without an IPv6 default route. `max_packets` bounds a run.
 - **G4 uses plain HTTP on purpose:** a portal can only rewrite unencrypted traffic. The URL is
   Google's well-known check (Android, ChromeOS); it is disclosed in `scan --help` with every other
   address above, and by operator in the Full diagnostics' hint. A test keeps the help text and
-  `NetCheckTargets::public()` in step.
+  `NetCheckTargets::public()` in step. G4 has no opt-out of its own (maintainer's decision,
+  2026-12-17): it is one light, disclosed request, and the other network tests contact the same
+  operators without one; `--no-public-lookup` keeps covering the public address lookups only.
 - **Fix of E4 (part 1):** an error (port unreachable, refused) was counted as an answer. Only an
   `ok` status is an answer now; an error is neither an answer nor loss.
 
