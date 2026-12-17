@@ -113,6 +113,8 @@ pub fn monitor_for(request: &ToolRequest) -> Result<(&'static str, Value, Durati
         }
         // "On network change + 1 h".
         ToolRequest::Whoami => ("publicIp", json!({"kind": "publicIp"}), s(3600)),
+        // DESIGN §10.1: once a day, disabled until the user turns it on (saved monitors are).
+        ToolRequest::Speed { .. } => ("speed", json!({"kind": "speed"}), s(24 * 3600)),
     })
 }
 

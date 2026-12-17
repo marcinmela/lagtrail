@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-settings-speed"
+description = "Enables the settings_speed command without any pre-configured scope."
+commands.allow = ["settings_speed"]
+
+[[permission]]
+identifier = "deny-settings-speed"
+description = "Denies the settings_speed command without any pre-configured scope."
+commands.deny = ["settings_speed"]

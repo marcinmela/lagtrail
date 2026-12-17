@@ -48,3 +48,34 @@ settings-permissions-checked = Sprawdzono { $time }
 settings-permissions-checked-scan = Sprawdzono podczas skanu z { $time }
 settings-permissions-check = Sprawdź teraz
 settings-permissions-refresh = Odśwież
+
+## Test prędkości (S22, ADR 027)
+
+settings-speed = Test prędkości
+settings-speed-help = Dokąd test prędkości wysyła dane, ile może ich zużyć i jakie zgody wyrażono. Monitory i testy ręczne mają wspólny limit dzienny.
+settings-speed-server = Serwer
+settings-speed-server-mlab = M-Lab
+settings-speed-server-ndt7 = Własny serwer ndt7
+settings-speed-server-http = Własny serwer HTTP
+settings-speed-server-mlab-help = Najbliższy serwer Measurement Lab, wybierany automatycznie. M-Lab publikuje każdy test razem z Twoim publicznym adresem IP.
+settings-speed-ndt7-url = Adres serwera ndt7
+settings-speed-ndt7-url-help = Adres bazowy Twojego ndt-server, zaczynający się od wss:// lub ws://.
+settings-speed-download-url = Adres URL pobierania
+settings-speed-download-url-help = Duży plik lub adres, który przesyła dane strumieniem; gdy się skończy, jest pobierany ponownie.
+settings-speed-upload-url = Adres URL wysyłania
+settings-speed-upload-url-help = Przyjmuje żądania POST z treścią i odpowiada po jej odczytaniu. Bez niego mierzone jest tylko pobieranie.
+settings-speed-streams = Równoległe połączenia
+settings-speed-per-test = Dane na test
+settings-speed-daily = Dane na dzień
+settings-speed-latency-target = Opóźnienie mierzone do
+# $used – MB zużyte dziś; $daily – MB na dzień
+settings-speed-used-today = Zużyte dziś: { $used } z { $daily } MB.
+settings-speed-save = Zapisz
+settings-speed-saved = Zapisano.
+settings-speed-consents = Zgody
+settings-speed-consent-mlab = Testy na M-Lab (wyniki publikowane)
+settings-speed-consent-own = Testy na własnym serwerze
+# $time – kiedy wyrażono zgodę
+settings-speed-consent-given = Wyrażona { $time }
+settings-speed-consent-none = Brak zgody
+settings-speed-consent-withdraw = Wycofaj

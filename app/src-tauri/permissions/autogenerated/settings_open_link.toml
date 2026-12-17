@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-settings-open-link"
+description = "Enables the settings_open_link command without any pre-configured scope."
+commands.allow = ["settings_open_link"]
+
+[[permission]]
+identifier = "deny-settings-open-link"
+description = "Denies the settings_open_link command without any pre-configured scope."
+commands.deny = ["settings_open_link"]

@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings",
+  "description": "Commands of src/commands/settings.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-settings-speed",
+    "allow-settings-speed-save",
+    "allow-settings-speed-consent",
+    "allow-settings-open-link"
+  ]
+}

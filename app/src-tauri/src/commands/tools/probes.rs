@@ -420,6 +420,8 @@ pub async fn run(
             http_request(prober.clone(), spec, cancel.clone(), publish).await;
         }
         ToolRequest::Whoami => whoami(prober, cancel, publish).await,
+        // Started by `tools_speed_start` only (its policy check comes first).
+        ToolRequest::Speed { .. } => {}
     }
     Ok(())
 }

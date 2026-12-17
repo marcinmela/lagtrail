@@ -569,3 +569,129 @@ fn finding_texts_use_only_facts_their_rules_guarantee() {
         }
     }
 }
+
+// --- Latency under load (S22, ADR 027) ---------------------------------------------------------
+
+const SPEED_FIXTURE: &str = include_str!("../../../fixtures/speed-tests.json");
+
+#[test]
+fn the_committed_speed_fixture_is_the_builders_output() {
+    let built = serde_json::to_string_pretty(&fixture::speed_reports()).unwrap() + "\n";
+    assert!(
+        built == SPEED_FIXTURE,
+        "regenerate: cargo run -p mynetdiag-diagnosis --example speed_tests > \
+         fixtures/speed-tests.json"
+    );
+    let parsed: Vec<(fixture::LoadScenario, mynetdiag_core::speed::SpeedReport)> =
+        serde_json::from_str(SPEED_FIXTURE).expect("fixture parses");
+    assert_eq!(parsed.len(), fixture::LoadScenario::ALL.len());
+    // Documentation addresses and names only.
+    assert!(!SPEED_FIXTURE.contains("access_token"));
+    for (_, report) in &parsed {
+        assert_eq!(report.latency_target, "192.0.2.10");
+        assert_eq!(report.server.machine.as_deref(), Some("ndt.example.com"));
+    }
+}
+
+fn load(scenario: fixture::LoadScenario) -> Diagnosis {
+    crate::diagnose_load(&fixture::speed_report(scenario))
+}
+
+#[test]
+fn a_bloated_uplink_is_strong_bufferbloat_in_the_router_or_the_isp() {
+    let d = load(fixture::LoadScenario::BloatedUpload);
+    let f = d.main_finding().unwrap();
+    assert_eq!((f.id, f.level), (FindingId::Bufferbloat, Level::Strong));
+    assert_eq!(f.suspects, [Segment::RouterWanNat, Segment::Isp]);
+    assert_eq!(f.next[0], Next::EnableSqm);
+    assert_eq!(
+        f.evidence_value(Fact::LoadIncrease),
+        Some(Value::Millis(380.0))
+    );
+    assert_eq!(
+        f.evidence_value(Fact::LoadUpIncrease),
+        Some(Value::Millis(380.0))
+    );
+    assert_eq!(
+        f.evidence_value(Fact::LoadDownRate),
+        Some(Value::Mbps(95.0))
+    );
+    assert!(!has(&d, FindingId::LossUnderLoad));
+    assert!(!has(&d, FindingId::LowLatencyUnderLoad));
+    // Nothing from the scan's stages: their facts are absent.
+    assert!(d.findings.iter().all(|f| f.id.stage() == Stage::Load));
+}
+
+#[test]
+fn loss_only_under_load_is_congestion_and_a_c_is_circumstantial_bufferbloat() {
+    let d = load(fixture::LoadScenario::LossUnderLoad);
+    assert_eq!(ids(&d), [FindingId::Bufferbloat, FindingId::LossUnderLoad]);
+    assert_eq!(
+        d.finding(FindingId::Bufferbloat).unwrap().level,
+        Level::Circumstantial
+    );
+    let loss = d.finding(FindingId::LossUnderLoad).unwrap();
+    assert_eq!(loss.level, Level::Strong);
+    assert_eq!(loss.evidence_value(Fact::LoadLoss), Some(Value::Share(0.1)));
+}
+
+#[test]
+fn a_clean_line_is_healthy_and_an_unanswered_test_is_not_graded() {
+    let d = load(fixture::LoadScenario::Clean);
+    assert_eq!(ids(&d), [FindingId::LowLatencyUnderLoad]);
+    assert_eq!(d.main_finding().unwrap().kind, Kind::Healthy);
+    let d = load(fixture::LoadScenario::Unanswered);
+    assert_eq!(ids(&d), [FindingId::LoadNotMeasured]);
+    assert_eq!(d.findings[0].kind, Kind::Warning);
+    // No grade, so no "healthy" either.
+    assert!(d.main_finding().is_none());
+}
+
+#[test]
+fn the_increase_thresholds_follow_the_grades() {
+    let base = || {
+        Facts::default()
+            .with(Fact::LoadAnswered, Value::Count(100))
+            .with(Fact::LoadLoss, Value::Share(0.0))
+            .with(Fact::LoadIdleLoss, Value::Share(0.0))
+    };
+    for (ms, expect) in [
+        (29.0, Some(FindingId::LowLatencyUnderLoad)),
+        (45.0, None),
+        (60.0, Some(FindingId::Bufferbloat)),
+        (250.0, Some(FindingId::Bufferbloat)),
+    ] {
+        let d = engine::evaluate_builtin(&base().with(Fact::LoadIncrease, Value::Millis(ms)));
+        assert_eq!(d.findings.first().map(|f| f.id), expect, "{ms} ms");
+    }
+    let strong = engine::evaluate_builtin(&base().with(Fact::LoadIncrease, Value::Millis(250.0)));
+    assert_eq!(strong.findings[0].level, Level::Strong);
+    // A thin sample never gives a strong finding (§8.4).
+    let thin = engine::evaluate_builtin(
+        &base()
+            .with(Fact::LoadAnswered, Value::Count(12))
+            .with(Fact::LoadIncrease, Value::Millis(250.0)),
+    );
+    assert_eq!(thin.findings[0].level, Level::Circumstantial);
+}
+
+#[test]
+fn a_scan_with_random_loss_and_a_speed_test_answers_the_load_branch() {
+    // DESIGN §8.2: random loss → "loss grows under load?" → bufferbloat / congestion.
+    let scan = fixture::original_session();
+    let d = crate::diagnose_with_load(
+        &scan,
+        &fixture::speed_report(fixture::LoadScenario::LossUnderLoad),
+    );
+    assert!(has(&d, FindingId::FlowDependentLoss));
+    assert!(has(&d, FindingId::LossUnderLoad));
+    // Without the speed test, the scan's diagnosis is unchanged.
+    assert!(!has(&diagnose(&scan), FindingId::LossUnderLoad));
+}
+
+#[test]
+fn milliseconds_and_rates_display_without_locale() {
+    assert_eq!(Value::Millis(380.4).display(), "380 ms");
+    assert_eq!(Value::Mbps(95.04).display(), "95 Mbit/s");
+    assert_eq!(Value::Mbps(4.25).display(), "4.2 Mbit/s");
+}

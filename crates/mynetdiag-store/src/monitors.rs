@@ -137,6 +137,8 @@ pub enum GapReason {
     NotRunning,
     /// No network (no default route).
     Offline,
+    /// A speed test loaded the connection; other monitors wait (DESIGN §8.4, S22).
+    Load,
 }
 
 impl GapReason {
@@ -148,6 +150,7 @@ impl GapReason {
             GapReason::Paused => "paused",
             GapReason::NotRunning => "not-running",
             GapReason::Offline => "offline",
+            GapReason::Load => "load",
         }
     }
 
@@ -159,6 +162,7 @@ impl GapReason {
             "paused" => GapReason::Paused,
             "not-running" => GapReason::NotRunning,
             "offline" => GapReason::Offline,
+            "load" => GapReason::Load,
             _ => return None,
         })
     }

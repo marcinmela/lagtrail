@@ -82,6 +82,8 @@ pub enum Stage {
     Internet,
     /// Partly: flow-dependent or random loss (D3, D4, D5, D2)?
     Loss,
+    /// Does latency or loss grow under load (F3, from a speed test; S22)?
+    Load,
     /// DNS (E1, E5).
     Dns,
     /// Nothing found.
@@ -89,13 +91,14 @@ pub enum Stage {
 }
 
 impl Stage {
-    pub const ALL: [Stage; 8] = [
+    pub const ALL: [Stage; 9] = [
         Stage::Run,
         Stage::Permissions,
         Stage::Local,
         Stage::Gateway,
         Stage::Internet,
         Stage::Loss,
+        Stage::Load,
         Stage::Dns,
         Stage::Verdict,
     ];
@@ -137,6 +140,11 @@ pub enum FindingId {
     LossStartsAtHop,
     HopRateLimited,
     SilentHops,
+    // Load (S22)
+    Bufferbloat,
+    LossUnderLoad,
+    LowLatencyUnderLoad,
+    LoadNotMeasured,
     // DNS
     SystemDnsFailing,
     OneDnsServerFailing,
@@ -147,7 +155,7 @@ pub enum FindingId {
 }
 
 impl FindingId {
-    pub const ALL: [FindingId; 31] = [
+    pub const ALL: [FindingId; 35] = [
         FindingId::RunInvalidated,
         FindingId::NoMeasurements,
         FindingId::RunIncomplete,
@@ -174,6 +182,10 @@ impl FindingId {
         FindingId::LossStartsAtHop,
         FindingId::HopRateLimited,
         FindingId::SilentHops,
+        FindingId::Bufferbloat,
+        FindingId::LossUnderLoad,
+        FindingId::LowLatencyUnderLoad,
+        FindingId::LoadNotMeasured,
         FindingId::SystemDnsFailing,
         FindingId::OneDnsServerFailing,
         FindingId::DnsBlocked,
@@ -202,6 +214,7 @@ impl FindingId {
             | LossStartsAtHop
             | HopRateLimited
             | SilentHops => Stage::Loss,
+            Bufferbloat | LossUnderLoad | LowLatencyUnderLoad | LoadNotMeasured => Stage::Load,
             SystemDnsFailing | OneDnsServerFailing | DnsBlocked | DnsIntercepted => Stage::Dns,
             NoProblemFound => Stage::Verdict,
         }
@@ -216,7 +229,8 @@ impl FindingId {
             | WatchdogFired
             | LocalNetworkBlocked
             | ProbesBlocked
-            | DirectionUndetermined => Kind::Warning,
+            | DirectionUndetermined
+            | LoadNotMeasured => Kind::Warning,
             ThroughVpn | GatewayIgnoresPing | IcmpFiltered | IcmpSplitIntoFlows
             | HopRateLimited | SilentHops => Kind::Note,
             LossOnThisComputer
@@ -227,8 +241,10 @@ impl FindingId {
             | LossStartsAtHop => Kind::Location,
             NoConnection | GatewayUnreachable | GatewayLoss | InternetUnreachable
             | TrafficRestricted | FlowDependentLoss | RandomLoss | SystemDnsFailing
-            | OneDnsServerFailing | DnsBlocked | DnsIntercepted => Kind::Problem,
-            NoProblemFound => Kind::Healthy,
+            | OneDnsServerFailing | DnsBlocked | DnsIntercepted | Bufferbloat | LossUnderLoad => {
+                Kind::Problem
+            }
+            NoProblemFound | LowLatencyUnderLoad => Kind::Healthy,
         }
     }
 
@@ -286,12 +302,17 @@ pub enum Next {
     ChangeDnsServer,
     /// Measure latency under load (F3, not part of the Quick scan).
     CheckBufferbloat,
+    /// Turn on smart queue management (SQM: fq_codel, CAKE) on the router, set a little below
+    /// the line's speed (S22).
+    EnableSqm,
+    /// Repeat the speed test while nothing else uses the connection (S22).
+    RepeatSpeedTest,
     /// Keep watching with monitors.
     EnableMonitoring,
 }
 
 impl Next {
-    pub const ALL: [Next; 14] = [
+    pub const ALL: [Next; 16] = [
         Next::RepeatScan,
         Next::GrantLocalNetwork,
         Next::AllowIcmp,
@@ -305,6 +326,8 @@ impl Next {
         Next::LogInToNetwork,
         Next::ChangeDnsServer,
         Next::CheckBufferbloat,
+        Next::EnableSqm,
+        Next::RepeatSpeedTest,
         Next::EnableMonitoring,
     ];
 }

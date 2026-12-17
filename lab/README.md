@@ -29,6 +29,26 @@ GitHub runner and runs one integration test per scenario.
 - No node rate-limits ICMP and the computer may open ping sockets, unless a scenario says
   otherwise.
 
+## Speed-test server
+
+`servers/speedsrv.py` (S22, [ADR 027](../docs/adr/027-speed-and-bufferbloat.md); Python standard
+library, Linux) serves ndt7 over cleartext WebSocket (`/ndt/v7/download`, `/ndt/v7/upload`, with
+server measurements from the kernel's `TCP_INFO`) and the "own HTTP server" option
+(`GET /download?bytes=N`, `POST /upload`). It is not started by `lab.sh`; run it in a container of
+your own and shape that container's link with `tc` (a `tbf` with a deep queue for bufferbloat,
+`htb` with `fq_codel` for a managed queue; upload through an `ifb` device):
+
+```sh
+docker network create s22-net
+docker run -d --name s22-speedsrv --network s22-net --cap-add NET_ADMIN \
+  -p 127.0.0.1:18080:8080 -v "$PWD/lab/servers:/srv:ro" mnd-lab-dev python3 /srv/speedsrv.py
+cargo run -p mynetdiag-core --example speed_lab -- ndt7 ws://127.0.0.1:18080 127.0.0.1 10
+docker rm -f s22-speedsrv && docker network rm s22-net
+```
+
+The client's latency probes do not cross Colima's port forwarder, so the bufferbloat grade needs
+the client inside Linux (ADR 027, follow-ups).
+
 ## Scenarios
 
 | Scenario         | What it does                                                                                                                                                  | Options                                                          |

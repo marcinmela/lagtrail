@@ -673,3 +673,139 @@ fn build(run: &RunSpec) -> ScanReport {
         watchdog_overruns: Some(0),
     }
 }
+
+// --- Speed tests (S22, ADR 027) -----------------------------------------------------------------
+
+/// The speed tests of the load rules' fixtures (`fixtures/speed-tests.json`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LoadScenario {
+    /// A line with smart queueing: 6 ms more under load.
+    Clean,
+    /// A deep queue on the uplink: the download adds 15 ms, the upload 380 ms (grade D).
+    BloatedUpload,
+    /// Latency grows by 90 ms and one probe in ten is lost, only under load.
+    LossUnderLoad,
+    /// ICMP and TCP probes unanswered: speeds without a grade.
+    Unanswered,
+}
+
+impl LoadScenario {
+    pub const ALL: [LoadScenario; 4] = [
+        LoadScenario::Clean,
+        LoadScenario::BloatedUpload,
+        LoadScenario::LossUnderLoad,
+        LoadScenario::Unanswered,
+    ];
+}
+
+/// A speed test of `scenario`, built from a few numbers with the real statistics and grading of
+/// `mynetdiag_core::speed`. Documentation addresses only; fixed times.
+pub fn speed_report(scenario: LoadScenario) -> mynetdiag_core::speed::SpeedReport {
+    use mynetdiag_core::speed::grade::{self, LatencyStats};
+    use mynetdiag_core::speed::run::{
+        LatencyProtocol, LatencySample, Outcome, Phase, PhaseReport, ServerReport, SpeedReport,
+    };
+    use mynetdiag_probe::speed::{Direction, RatePoint, StopReason, TransferResult};
+
+    // (idle ms, download ms, upload ms, every n-th loaded probe lost, all unanswered)
+    let (idle_ms, down_ms, up_ms, lose_every, silent) = match scenario {
+        LoadScenario::Clean => (14.0, 20.0, 19.0, 0, false),
+        LoadScenario::BloatedUpload => (14.0, 29.0, 394.0, 0, false),
+        LoadScenario::LossUnderLoad => (14.0, 104.0, 60.0, 10, false),
+        LoadScenario::Unanswered => (0.0, 0.0, 0.0, 0, true),
+    };
+    // A little deterministic spread around each level.
+    let wobble = |i: u32| f64::from(i % 5) * 0.4 - 0.8;
+    let series = |phase: Phase, n: u32, level: f64, lose: u32| -> Vec<LatencySample> {
+        (0..n)
+            .map(|i| LatencySample {
+                phase,
+                at_ms: i * 100,
+                rtt_ms: (!silent && !(lose > 0 && i % lose == lose - 1))
+                    .then(|| ((level + wobble(i)) * 10.0).round() / 10.0),
+            })
+            .collect()
+    };
+    let idle = series(Phase::Idle, 20, idle_ms, 0);
+    let idle_stats = LatencyStats::from_samples(&idle.iter().map(|s| s.rtt_ms).collect::<Vec<_>>());
+    let phase = |direction: Direction, level: f64, mbps: f64| {
+        let samples = series(direction.into(), 60, level, lose_every);
+        let stats =
+            LatencyStats::from_samples(&samples.iter().map(|s| s.rtt_ms).collect::<Vec<_>>());
+        let increase = grade::increase(&idle_stats, &stats);
+        let bps = mbps * 1e6;
+        let transfer = TransferResult {
+            direction,
+            stop: StopReason::Completed,
+            error: None,
+            streams: 1,
+            connect: Some(Duration::from_millis(42)),
+            elapsed: Duration::from_secs(10),
+            bytes: (bps / 8.0 * 10.0) as u64,
+            client_bps: Some(bps),
+            server_bps: None,
+            server_tcp: None,
+            timeline: (1..=10)
+                .map(|i| RatePoint {
+                    at_ms: i * 1000,
+                    bps,
+                })
+                .collect(),
+        };
+        let report = PhaseReport {
+            bps: Some(bps),
+            grade: increase.map(|i| grade::grade(i, stats.loss())),
+            transfer,
+            latency: stats,
+            increase_ms: increase,
+        };
+        (report, samples)
+    };
+    let (download, down_samples) = phase(Direction::Download, down_ms, 95.0);
+    let (upload, up_samples) = phase(Direction::Upload, up_ms, 19.0);
+    let worst = [&download, &upload]
+        .into_iter()
+        .filter_map(|p| Some((p.increase_ms?, p.grade?)))
+        .max_by(|a, b| a.1.cmp(&b.1).then(a.0.total_cmp(&b.0)));
+    let loaded: Vec<Option<f64>> = down_samples
+        .iter()
+        .chain(&up_samples)
+        .map(|s| s.rtt_ms)
+        .collect();
+    let loaded = LatencyStats::from_samples(&loaded);
+    let mut samples = idle;
+    samples.extend(down_samples);
+    samples.extend(up_samples);
+    SpeedReport {
+        started_at: 1_765_000_000_000,
+        duration_ms: 24_600,
+        server: ServerReport {
+            kind: "ndt7".into(),
+            machine: Some("ndt.example.com".into()),
+        },
+        latency_target: "192.0.2.10".into(),
+        latency_protocol: LatencyProtocol::Icmp,
+        idle: idle_stats,
+        bytes: download.transfer.bytes + upload.transfer.bytes,
+        download: Some(download),
+        upload: Some(upload),
+        increase_ms: worst.map(|w| w.0),
+        grade: worst.map(|w| w.1),
+        rpm: (loaded.sent - loaded.lost >= grade::MIN_ANSWERED)
+            .then_some(loaded.p50_ms)
+            .flatten()
+            .and_then(grade::rpm),
+        outcome: Outcome::Completed,
+        failure: None,
+        samples,
+    }
+}
+
+/// Every scenario's report, for the committed file.
+pub fn speed_reports() -> Vec<(LoadScenario, mynetdiag_core::speed::SpeedReport)> {
+    LoadScenario::ALL
+        .iter()
+        .map(|s| (*s, speed_report(*s)))
+        .collect()
+}

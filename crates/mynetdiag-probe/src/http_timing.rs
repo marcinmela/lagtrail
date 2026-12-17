@@ -239,6 +239,27 @@ pub async fn request(
     spec: &HttpSpec,
     cancel: &CancellationToken,
 ) -> HttpResult {
+    request_into(limiter, spec, cancel, None).await
+}
+
+/// Like [`request`], and also returns the body read (up to [`HttpSpec::max_body`] bytes). For
+/// small documents such as M-Lab's server list (S22, ADR 027).
+pub async fn fetch(
+    limiter: &PacketLimiter,
+    spec: &HttpSpec,
+    cancel: &CancellationToken,
+) -> (HttpResult, Vec<u8>) {
+    let sink = Mutex::new(Vec::new());
+    let result = request_into(limiter, spec, cancel, Some(&sink)).await;
+    (result, sink.into_inner().unwrap_or_else(|e| e.into_inner()))
+}
+
+async fn request_into(
+    limiter: &PacketLimiter,
+    spec: &HttpSpec,
+    cancel: &CancellationToken,
+    sink: Option<&Mutex<Vec<u8>>>,
+) -> HttpResult {
     let begun = Instant::now();
     let fail = |phase, kind, detail: Option<String>| HttpError {
         phase,
@@ -261,7 +282,7 @@ pub async fn request(
     }
     // The body records progress into `state`, so a timeout or cancel keeps what was measured.
     let state = Mutex::new((HttpResult::empty(), HttpPhase::Dns));
-    let body = run(limiter, spec, &target, &state);
+    let body = run(limiter, spec, &target, &state, sink);
     let deadline = begun + spec.timeout;
     let stopped = tokio::select! {
         biased;
@@ -295,7 +316,13 @@ fn set_error(state: &State, kind: HttpErrorKind, detail: Option<String>) {
     });
 }
 
-async fn run(limiter: &PacketLimiter, spec: &HttpSpec, target: &Target, state: &State) {
+async fn run(
+    limiter: &PacketLimiter,
+    spec: &HttpSpec,
+    target: &Target,
+    state: &State,
+    sink: Option<&Mutex<Vec<u8>>>,
+) {
     // DNS.
     let address = match target.host.parse::<IpAddr>() {
         Ok(ip) => SocketAddr::new(ip, target.port),
@@ -327,7 +354,7 @@ async fn run(limiter: &PacketLimiter, spec: &HttpSpec, target: &Target, state: &
     let _ = stream.set_nodelay(true);
     update(state, |r, _| r.timings.connect = Some(started.elapsed()));
     if !target.https {
-        return exchange(stream, spec, target, state).await;
+        return exchange(stream, spec, target, state, sink).await;
     }
     // TLS.
     update(state, |_, phase| *phase = HttpPhase::Tls);
@@ -368,12 +395,17 @@ async fn run(limiter: &PacketLimiter, spec: &HttpSpec, target: &Target, state: &
         r.timings.tls = Some(started.elapsed());
         r.tls = Some(info);
     });
-    exchange(tls, spec, target, state).await;
+    exchange(tls, spec, target, state, sink).await;
 }
 
 /// The request and its answer over an open connection.
-async fn exchange<S>(stream: S, spec: &HttpSpec, target: &Target, state: &State)
-where
+async fn exchange<S>(
+    stream: S,
+    spec: &HttpSpec,
+    target: &Target,
+    state: &State,
+    sink: Option<&Mutex<Vec<u8>>>,
+) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     use hyper::header;
@@ -472,6 +504,9 @@ where
                 Some(Ok(frame)) => {
                     if let Some(data) = frame.data_ref() {
                         read += data.len() as u64;
+                        if let Some(sink) = sink {
+                            sink.lock().unwrap_or_else(|e| e.into_inner()).extend_from_slice(data);
+                        }
                         update(state, |r, _| r.body_bytes = read);
                         if read >= spec.max_body {
                             update(state, |r, _| r.body_truncated = true);
@@ -560,7 +595,7 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Timed<S> {
 
 /// The client configuration, built once: the `ring` provider, TLS 1.2 and 1.3, the system's
 /// certificate verifier, HTTP/1.1 only.
-fn tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
+pub(crate) fn tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
     static CONFIG: OnceLock<Result<Arc<rustls::ClientConfig>, String>> = OnceLock::new();
     CONFIG
         .get_or_init(|| {
@@ -581,7 +616,7 @@ fn tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
         .clone()
 }
 
-fn tls_error(err: &io::Error) -> (HttpErrorKind, String) {
+pub(crate) fn tls_error(err: &io::Error) -> (HttpErrorKind, String) {
     let tls = err
         .get_ref()
         .and_then(|inner| inner.downcast_ref::<rustls::Error>());
@@ -594,7 +629,7 @@ fn tls_error(err: &io::Error) -> (HttpErrorKind, String) {
     }
 }
 
-fn io_kind(err: &io::Error) -> HttpErrorKind {
+pub(crate) fn io_kind(err: &io::Error) -> HttpErrorKind {
     use io::ErrorKind as K;
     match err.kind() {
         K::ConnectionRefused => HttpErrorKind::ConnectionRefused,
@@ -616,7 +651,7 @@ fn io_kind(err: &io::Error) -> HttpErrorKind {
     }
 }
 
-fn hyper_kind(err: &hyper::Error) -> HttpErrorKind {
+pub(crate) fn hyper_kind(err: &hyper::Error) -> HttpErrorKind {
     if err.is_parse() || err.is_parse_status() {
         HttpErrorKind::Protocol
     } else if err.is_incomplete_message() || err.is_canceled() || err.is_closed() {

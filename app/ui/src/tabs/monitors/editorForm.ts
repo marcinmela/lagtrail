@@ -29,6 +29,8 @@ export interface EditorForm {
   maxHops: number | '';
   flows: number | '';
   repetitions: number | '';
+  /** Speed and bufferbloat: seconds of load each way. */
+  durationS: number | '';
 }
 
 /** DESIGN §10.1 default intervals (ms), as the core has them. */
@@ -41,6 +43,8 @@ export const DEFAULT_INTERVAL_MS: Record<MonitorKind, number> = {
   flowTest: 15 * 60_000,
   publicIp: 3_600_000,
   ntp: 3_600_000,
+  bufferbloat: 6 * 3_600_000,
+  speed: 24 * 3_600_000,
 };
 
 const UNIT_MS: Record<IntervalUnit, number> = { s: 1_000, min: 60_000, h: 3_600_000 };
@@ -68,6 +72,7 @@ const blank: Omit<EditorForm, 'kind' | 'interval' | 'unit'> = {
   maxHops: '',
   flows: '',
   repetitions: '',
+  durationS: '',
 };
 
 /** A new monitor of `kind`, with sensible targets filled in. */
@@ -89,6 +94,10 @@ export function newForm(kind: MonitorKind): EditorForm {
       return { ...form, server: 'time.cloudflare.com' };
     case 'publicIp':
       return form;
+    // DESIGN §10.1: they use data and need the speed test's consent, so they start off.
+    case 'speed':
+    case 'bufferbloat':
+      return { ...form, enabled: false };
   }
 }
 
@@ -138,6 +147,9 @@ export function formFromMonitor(m: MonitorView): EditorForm {
       return { ...form, server: c.server };
     case 'publicIp':
       return form;
+    case 'speed':
+    case 'bufferbloat':
+      return { ...form, durationS: num(c.durationS) };
   }
 }
 
@@ -189,6 +201,9 @@ export function configFromForm(f: EditorForm): MonitorConfig {
       return { kind: 'publicIp' };
     case 'ntp':
       return { kind: 'ntp', server };
+    case 'speed':
+    case 'bufferbloat':
+      return { kind: f.kind, ...opt('durationS', f.durationS) };
   }
 }
 
@@ -213,6 +228,7 @@ export type FieldKey =
   | 'url'
   | 'maxHops'
   | 'flows'
+  | 'durationS'
   | 'interval';
 
 export function fieldOfError(kind: MonitorKind, detail: string | undefined): FieldKey | null {
@@ -233,6 +249,8 @@ export function fieldOfError(kind: MonitorKind, detail: string | undefined): Fie
       return 'maxHops';
     case 'flows':
       return 'flows';
+    case 'duration':
+      return 'durationS';
     case 'interval':
       return 'interval';
     default:

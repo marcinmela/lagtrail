@@ -13,6 +13,11 @@
 //! | Flow test | median RTT | `flows`, `dead`, `loss`, `p` |
 //! | Public IP | — | `address`, `asn` |
 //! | NTP | round trip | `offsetMs`, `stratum` |
+//! | Speed, bufferbloat | latency added under load | `down`, `up` (Mbit/s), `idle` (ms), `grade`, `rpm`, `bytes` |
+//!
+//! Speed and bufferbloat runs (S22, ADR 027) go through [`crate::speed::start`], so the policy
+//! (consent, metered, data limit) applies to them as to a manual test; a refusal is a `skipped`
+//! sample with the refusal's code. The whole report goes to the [`SpeedHost`], which stores it.
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -29,17 +34,29 @@ use super::config::{MonitorConfig, Target};
 use super::schedule::Monitor;
 use super::scheduler::{Executor, Measurement, NetworkContext};
 use crate::fingerprint::{self, Lookup};
+use crate::speed::{self, SpeedReport};
+use mynetdiag_store::{MonitorId, NetworkId};
+use std::sync::Arc;
 
 /// The most body bytes an HTTP monitor reads (it measures the response, not a download).
 const HTTP_MAX_BODY: u64 = 256 * 1024;
 /// Spacing of the requests of one ICMP cycle.
 const ICMP_SPACING: Duration = Duration::from_millis(200);
 
+/// What speed and bufferbloat runs need from the app: the policy's state and where reports go.
+pub trait SpeedHost: Send + Sync + 'static {
+    /// Settings, consents and today's data use (the network's metered state is the loop's).
+    fn context(&self, metered: bool) -> Option<speed::Context>;
+    /// A test ran: store it (and count its data).
+    fn finished(&self, monitor: MonitorId, network: Option<NetworkId>, report: &SpeedReport);
+}
+
 /// Runs monitors with a [`Prober`].
 #[derive(Clone)]
 pub struct ProbeExecutor {
     prober: Prober,
     pacer: HopPacer,
+    speed: Option<Arc<dyn SpeedHost>>,
 }
 
 impl ProbeExecutor {
@@ -47,7 +64,14 @@ impl ProbeExecutor {
         ProbeExecutor {
             prober,
             pacer: HopPacer::default(),
+            speed: None,
         }
+    }
+
+    /// Enables speed and bufferbloat monitors (without a host they are skipped).
+    pub fn with_speed(mut self, host: Arc<dyn SpeedHost>) -> ProbeExecutor {
+        self.speed = Some(host);
+        self
     }
 }
 
@@ -59,7 +83,13 @@ impl Executor for ProbeExecutor {
         cancel: CancellationToken,
     ) -> impl std::future::Future<Output = Vec<Measurement>> + 'static {
         let this = self.clone();
-        async move { this.measure(&monitor.config, &network, &cancel).await }
+        async move {
+            if monitor.config.loads_the_connection() {
+                this.speed_run(&monitor, &network, &cancel).await
+            } else {
+                this.measure(&monitor.config, &network, &cancel).await
+            }
+        }
     }
 }
 
@@ -287,7 +317,121 @@ impl ProbeExecutor {
                     ntp::query(&self.prober, SocketAddr::new(address, 123), timeout, cancel).await;
                 vec![ntp_measurement(&r)]
             }
+            MonitorConfig::Speed { .. } | MonitorConfig::Bufferbloat { .. } => {
+                not_measured("speed")
+            }
         }
+    }
+
+    /// A speed or bufferbloat run: the policy, the test, one sample.
+    async fn speed_run(
+        &self,
+        monitor: &Monitor,
+        network: &NetworkContext,
+        cancel: &CancellationToken,
+    ) -> Vec<Measurement> {
+        let (MonitorConfig::Speed { server, duration_s }
+        | MonitorConfig::Bufferbloat { server, duration_s }) = &monitor.config
+        else {
+            return not_measured("speed");
+        };
+        let Some(host) = &self.speed else {
+            return not_measured("speed-unavailable");
+        };
+        let Some(context) = host.context(network.metered) else {
+            return not_measured("speed-unavailable");
+        };
+        let options = speed::Options {
+            origin: speed::Origin::Monitor,
+            allow_metered: false,
+            server: server.clone(),
+            duration: Some(Duration::from_secs(u64::from(*duration_s))),
+        };
+        // The policy first: a refusal sends nothing, not even a name lookup.
+        if let Err(refusal) =
+            speed::plan(&context, &options, std::net::Ipv4Addr::UNSPECIFIED.into())
+        {
+            return not_measured(refusal.code());
+        }
+        let target = match resolve(
+            &Target::parse_text(&context.settings.latency_target).unwrap_or(Target::Gateway),
+            network,
+        )
+        .await
+        {
+            Ok(a) => a,
+            Err(reason) => return not_measured(reason),
+        };
+        let transfers = speed::ThreadTransfers {
+            prober: self.prober.clone(),
+        };
+        let started = now_ms();
+        match speed::start(
+            &self.prober,
+            &transfers,
+            &context,
+            &options,
+            target,
+            cancel,
+            &mut |_| {},
+        )
+        .await
+        {
+            Err(refusal) => not_measured(refusal.code()),
+            Ok(report) => {
+                if report.bytes > 0 || report.outcome != speed::run::Outcome::Cancelled {
+                    host.finished(monitor.id, network.network_id, &report);
+                }
+                vec![speed_measurement(&report, started)]
+            }
+        }
+    }
+}
+
+/// A speed test as a sample: the latency it added under load, and the rates in `meta`. No
+/// server name or address (they would locate the user in exports).
+pub fn speed_measurement(report: &SpeedReport, started: i64) -> Measurement {
+    use mynetdiag_probe::speed::Direction;
+    use speed::run::Outcome;
+    let mut meta = json!({ "bytes": report.bytes });
+    let round = |v: f64| (v * 10.0).round() / 10.0;
+    if let Some(v) = report.mbps(Direction::Download) {
+        meta["down"] = json!(round(v));
+    }
+    if let Some(v) = report.mbps(Direction::Upload) {
+        meta["up"] = json!(round(v));
+    }
+    if let Some(v) = report.idle.p50_ms {
+        meta["idle"] = json!(round(v));
+    }
+    if let Some(g) = report.grade {
+        meta["grade"] = json!(g.as_str());
+    }
+    if let Some(r) = report.rpm {
+        meta["rpm"] = json!(r);
+    }
+    let status = match report.outcome {
+        Outcome::Completed if report.increase_ms.is_some() => SampleStatus::Ok,
+        Outcome::Completed => {
+            // Data moved, but too few latency answers for a grade.
+            meta["reason"] = json!("no-latency");
+            SampleStatus::Error
+        }
+        Outcome::Cancelled => SampleStatus::Skipped,
+        Outcome::Failed => {
+            meta["error"] = json!(report.failure);
+            SampleStatus::Error
+        }
+    };
+    Measurement {
+        t: started,
+        seq: 0,
+        value_ms: (status == SampleStatus::Ok)
+            .then_some(report.increase_ms)
+            .flatten()
+            .map(round),
+        status,
+        meta: Some(meta.to_string()),
     }
 }
 

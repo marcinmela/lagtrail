@@ -68,6 +68,13 @@ pub fn finding(id: FindingId) -> (&'static str, &'static str) {
         FindingId::LossStartsAtHop => ("diag-loss-starts-at-hop", "diag-loss-starts-at-hop-detail"),
         FindingId::HopRateLimited => ("diag-hop-rate-limited", "diag-hop-rate-limited-detail"),
         FindingId::SilentHops => ("diag-silent-hops", "diag-silent-hops-detail"),
+        FindingId::Bufferbloat => ("diag-bufferbloat", "diag-bufferbloat-detail"),
+        FindingId::LossUnderLoad => ("diag-loss-under-load", "diag-loss-under-load-detail"),
+        FindingId::LowLatencyUnderLoad => (
+            "diag-low-latency-under-load",
+            "diag-low-latency-under-load-detail",
+        ),
+        FindingId::LoadNotMeasured => ("diag-load-not-measured", "diag-load-not-measured-detail"),
         FindingId::SystemDnsFailing => {
             ("diag-system-dns-failing", "diag-system-dns-failing-detail")
         }
@@ -117,6 +124,8 @@ pub fn next(next: Next) -> &'static str {
         Next::LogInToNetwork => "diag-next-log-in-to-network",
         Next::ChangeDnsServer => "diag-next-change-dns-server",
         Next::CheckBufferbloat => "diag-next-check-bufferbloat",
+        Next::EnableSqm => "diag-next-enable-sqm",
+        Next::RepeatSpeedTest => "diag-next-repeat-speed-test",
         Next::EnableMonitoring => "diag-next-enable-monitoring",
     }
 }
@@ -175,6 +184,15 @@ pub fn fact(fact: Fact) -> &'static str {
         Fact::DirectionPathEndsAfter => "diag-fact-direction-path-ends-after",
         Fact::DirectionBeforeThisComputer => "diag-fact-direction-before-this-computer",
         Fact::DirectionUndetermined => "diag-fact-direction-undetermined",
+        Fact::LoadIdleRtt => "diag-fact-load-idle-rtt",
+        Fact::LoadIncrease => "diag-fact-load-increase",
+        Fact::LoadDownIncrease => "diag-fact-load-down-increase",
+        Fact::LoadUpIncrease => "diag-fact-load-up-increase",
+        Fact::LoadAnswered => "diag-fact-load-answered",
+        Fact::LoadLoss => "diag-fact-load-loss",
+        Fact::LoadIdleLoss => "diag-fact-load-idle-loss",
+        Fact::LoadDownRate => "diag-fact-load-down-rate",
+        Fact::LoadUpRate => "diag-fact-load-up-rate",
     }
 }
 
@@ -232,5 +250,14 @@ pub fn fact_arg(fact: Fact) -> &'static str {
         Fact::DirectionPathEndsAfter => "direction_path_ends_after",
         Fact::DirectionBeforeThisComputer => "direction_before_this_computer",
         Fact::DirectionUndetermined => "direction_undetermined",
+        Fact::LoadIdleRtt => "load_idle_rtt",
+        Fact::LoadIncrease => "load_increase",
+        Fact::LoadDownIncrease => "load_down_increase",
+        Fact::LoadUpIncrease => "load_up_increase",
+        Fact::LoadAnswered => "load_answered",
+        Fact::LoadLoss => "load_loss",
+        Fact::LoadIdleLoss => "load_idle_loss",
+        Fact::LoadDownRate => "load_down_rate",
+        Fact::LoadUpRate => "load_up_rate",
     }
 }

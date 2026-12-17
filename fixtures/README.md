@@ -10,11 +10,14 @@ addresses from RFC 7042 and AS numbers 64496–64511. Never a capture from a rea
 
 | `original-experiment.json` | The five runs of that session's experiment (S18, ADR 021): cable, Wi-Fi, an unintended different network (gateway `10.44.0.1`, AS64501), the router restart, cable. Each run is a `ScanReport` with the change made before it. Its second run is `original-session.json`. |
 
-Both files are generated, not edited by hand: their description is
+| `speed-tests.json` | Four speed tests (S22, ADR 027) as `SpeedReport`s: a clean line (grade A), a bloated uplink (D), loss only under load (C) and unanswered latency probes. The load rules' findings are tested on them. |
+
+The files are generated, not edited by hand: their description is
 `crates/mynetdiag-diagnosis/src/fixture.rs`, and unit tests fail when a file and the builder
 differ.
 
 ```sh
 cargo run -p mynetdiag-diagnosis --example original_session > fixtures/original-session.json
 cargo run -p mynetdiag-diagnosis --example original_experiment > fixtures/original-experiment.json
+cargo run -p mynetdiag-diagnosis --example speed_tests > fixtures/speed-tests.json
 ```

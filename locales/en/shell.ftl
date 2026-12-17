@@ -46,6 +46,11 @@ shell-error-alert-not-found = This alert rule no longer exists.
 shell-error-annotation-invalid = The note needs a text of at most 500 characters, and its end cannot be before its start.
 shell-error-annotation-not-found = This note no longer exists.
 shell-error-export-failed = The file could not be written.
+shell-error-speed-consent-required = The speed test needs your consent first.
+shell-error-speed-metered = The connection is metered: the speed test is off unless you allow it for this test.
+shell-error-speed-data-limit = Today's data limit for speed tests is used up.
+shell-error-speed-mlab-limit = M-Lab's tests for today are used up (4 by monitors, 40 in all). Try again tomorrow or use your own server.
+shell-error-settings-invalid = A setting is outside its limits.
 shell-error-unknown = Something went wrong.
 
 ## Export and screenshots (S17, ADR 022)

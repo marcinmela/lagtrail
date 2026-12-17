@@ -91,6 +91,17 @@ diag-hop-rate-limited-detail = Routery na ścieżce pomijają część odpowiedz
 diag-silent-hops = Router na ścieżce nigdy nie odpowiada traceroute
 diag-silent-hops-detail = Routery nigdy nie odpowiadają, choć dalsze tak (liczba: { $silent_hops }). Przekazują ruch, ale nie odpowiadają na traceroute. To nie są straty.
 
+## Wnioski: opóźnienie pod obciążeniem (test prędkości, S22)
+
+diag-bufferbloat = Opóźnienie rośnie pod obciążeniem (bufferbloat)
+diag-bufferbloat-detail = Gdy łącze było zajęte, pakiety wracały o { $load_increase } później niż na wolnym łączu. Kolejka w routerze lub modemie się zapełnia: rozmowy, gry i strony zwalniają, gdy ktoś coś pobiera lub wysyła.
+diag-loss-under-load = Pakiety giną tylko pod obciążeniem
+diag-loss-under-load-detail = Pod obciążeniem zginęło { $load_loss } pakietów pomiaru opóźnienia, a na wolnym łączu prawie żaden. Pod obciążeniem przepełnia się kolejka (przeciążenie); to nie są losowe straty na łączu.
+diag-low-latency-under-load = Opóźnienie pod obciążeniem pozostaje niskie
+diag-low-latency-under-load-detail = Gdy łącze było zajęte, opóźnienie wzrosło tylko o { $load_increase }: bufferbloatu nie ma.
+diag-load-not-measured = Nie udało się zmierzyć opóźnienia pod obciążeniem
+diag-load-not-measured-detail = Podczas testu odpowiedziało tylko { $load_answered } pakietów pomiaru opóźnienia, za mało do porównania z wolnym łączem. Prędkości są wiarygodne; ocena bufferbloatu jest nieznana.
+
 ## Wnioski: DNS
 
 diag-system-dns-failing = Serwer DNS tej sieci nie odpowiada
@@ -121,7 +132,9 @@ diag-next-check-this-computer = Sprawdź zaporę, VPN i oprogramowanie zabezpiec
 diag-next-contact-isp = Zgłoś problem dostawcy internetu, razem z tymi dowodami.
 diag-next-log-in-to-network = Otwórz stronę w przeglądarce i zaloguj się do sieci, jeśli pojawi się taka prośba.
 diag-next-change-dns-server = Użyj innego serwera DNS.
-diag-next-check-bufferbloat = Sprawdź, czy opóźnienie rośnie pod obciążeniem (bufferbloat), gdy ten test będzie dostępny.
+diag-next-check-bufferbloat = Uruchom test prędkości (Narzędzia), aby sprawdzić, czy opóźnienie rośnie pod obciążeniem (bufferbloat).
+diag-next-enable-sqm = Włącz w routerze inteligentne zarządzanie kolejką (SQM, na przykład fq_codel lub CAKE), ustawione nieco poniżej prędkości łącza.
+diag-next-repeat-speed-test = Powtórz test prędkości, gdy nic innego nie korzysta z łącza.
 diag-next-enable-monitoring = Obserwuj połączenie dalej za pomocą monitorów.
 
 ## Dowody („Skąd to wiemy?”)
@@ -214,3 +227,12 @@ diag-fact-direction-replies-lost = Żadna odpowiedź nie dociera do interfejsu; 
 diag-fact-direction-path-ends-after = Żadna odpowiedź nie dociera do interfejsu; martwy przepływ kończy się po przeskoku { $value }
 diag-fact-direction-before-this-computer = Żadna odpowiedź nie dociera do interfejsu sieciowego
 diag-fact-direction-undetermined = Nie udało się zmierzyć kierunku strat
+diag-fact-load-idle-rtt = Czas odpowiedzi na wolnym łączu: { $value }
+diag-fact-load-increase = Opóźnienie dodane pod obciążeniem: { $value }
+diag-fact-load-down-increase = Opóźnienie dodane podczas pobierania: { $value }
+diag-fact-load-up-increase = Opóźnienie dodane podczas wysyłania: { $value }
+diag-fact-load-answered = Odpowiedzi na pomiar opóźnienia pod obciążeniem: { $value }
+diag-fact-load-loss = Utracone pakiety pomiaru opóźnienia pod obciążeniem: { $value }
+diag-fact-load-idle-loss = Utracone pakiety pomiaru opóźnienia na wolnym łączu: { $value }
+diag-fact-load-down-rate = Prędkość pobierania: { $value }
+diag-fact-load-up-rate = Prędkość wysyłania: { $value }

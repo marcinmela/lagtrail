@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tools-speed-start"
+description = "Enables the tools_speed_start command without any pre-configured scope."
+commands.allow = ["tools_speed_start"]
+
+[[permission]]
+identifier = "deny-tools-speed-start"
+description = "Denies the tools_speed_start command without any pre-configured scope."
+commands.deny = ["tools_speed_start"]

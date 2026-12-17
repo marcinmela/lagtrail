@@ -121,14 +121,14 @@ verdict.
 
 **Not evaluated, because the Quick scan does not measure them:**
 
-| Branch                          | Test         | Where it comes from                |
-| ------------------------------- | ------------ | ---------------------------------- |
-| Wi-Fi signal and power save     | B2, B6       | S20 (the CLI cannot hold Location) |
-| Loss under load (bufferbloat)   | F3           | S22                                |
-| Path MTU black hole             | D7           | S21                                |
-| Blocked QUIC, HTTP timings      | F5, F6       | S21                                |
-| Captive portal proper           | G4           | S21                                |
-| DNS protocols, NXDOMAIN, DNSSEC | E2–E4, E6–E8 | S21                                |
+| Branch                          | Test         | Where it comes from                              |
+| ------------------------------- | ------------ | ------------------------------------------------ |
+| Wi-Fi signal and power save     | B2, B6       | S20 (the CLI cannot hold Location)               |
+| Loss under load (bufferbloat)   | F3           | S22: from a speed test, not a scan (ADR 027 §13) |
+| Path MTU black hole             | D7           | S21                                              |
+| Blocked QUIC, HTTP timings      | F5, F6       | S21                                              |
+| Captive portal proper           | G4           | S21                                              |
+| DNS protocols, NXDOMAIN, DNSSEC | E2–E4, E6–E8 | S21                                              |
 
 E5 (interception) is found without new probes: the DNS sweep to a public resolver reaches "its
 destination" sooner than the ICMP sweep to the same address.

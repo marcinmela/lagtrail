@@ -1,7 +1,18 @@
 // What the monitors commands (app/src-tauri/src/commands/monitors.rs; S15, ADR 019; S16,
 // ADR 020) send and take. Field names are the Rust ones in camelCase.
+import type { ServerChoice } from '../tools/speedTypes';
 
-export type MonitorKind = 'icmp' | 'tcp' | 'dns' | 'http' | 'mtr' | 'flowTest' | 'publicIp' | 'ntp';
+export type MonitorKind =
+  | 'icmp'
+  | 'tcp'
+  | 'dns'
+  | 'http'
+  | 'mtr'
+  | 'flowTest'
+  | 'publicIp'
+  | 'ntp'
+  | 'speed'
+  | 'bufferbloat';
 
 export const MONITOR_KINDS: readonly MonitorKind[] = [
   'icmp',
@@ -12,6 +23,8 @@ export const MONITOR_KINDS: readonly MonitorKind[] = [
   'flowTest',
   'publicIp',
   'ntp',
+  'bufferbloat',
+  'speed',
 ];
 
 /** `mynetdiag_core::monitor::MonitorConfig`: tagged by `kind`, unknown fields refused. */
@@ -30,7 +43,9 @@ export type MonitorConfig =
   | { kind: 'mtr'; target: string; maxHops?: number }
   | { kind: 'flowTest'; target: string; flows?: number; repetitions?: number; port?: number }
   | { kind: 'publicIp' }
-  | { kind: 'ntp'; server: string };
+  | { kind: 'ntp'; server: string }
+  | { kind: 'speed'; server?: ServerChoice; durationS?: number }
+  | { kind: 'bufferbloat'; server?: ServerChoice; durationS?: number };
 
 /** DESIGN §5.3. */
 export type SampleStatus = 'ok' | 'timeout' | 'error' | 'skipped' | 'blocked';
@@ -85,7 +100,7 @@ export interface MonitorsStatus {
 }
 
 export type GapReason =
-  'sleep' | 'network-change' | 'metered' | 'offline' | 'paused' | 'not-running';
+  'sleep' | 'network-change' | 'metered' | 'offline' | 'paused' | 'not-running' | 'load';
 
 export interface GapView {
   start: number;

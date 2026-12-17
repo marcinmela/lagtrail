@@ -34,6 +34,10 @@ pub enum Value {
     Hop(u8),
     /// A plain ratio.
     Ratio(f64),
+    /// Milliseconds (latency under load, S22).
+    Millis(f64),
+    /// Megabits per second (S22).
+    Mbps(f64),
 }
 
 impl Value {
@@ -42,7 +46,11 @@ impl Value {
         match self {
             Value::Flag(b) => f64::from(u8::from(b)),
             Value::Count(n) => n as f64,
-            Value::Share(x) | Value::PValue(x) | Value::Ratio(x) => x,
+            Value::Share(x)
+            | Value::PValue(x)
+            | Value::Ratio(x)
+            | Value::Millis(x)
+            | Value::Mbps(x) => x,
             Value::Hop(h) => f64::from(h),
         }
     }
@@ -57,6 +65,9 @@ impl Value {
             Value::Share(x) => format!("{:.0}%", x * 100.0),
             Value::Ratio(x) => format!("{x:.2}"),
             Value::PValue(p) => scientific(p),
+            Value::Millis(x) => format!("{x:.0} ms"),
+            Value::Mbps(x) if x < 10.0 => format!("{x:.1} Mbit/s"),
+            Value::Mbps(x) => format!("{x:.0} Mbit/s"),
         }
     }
 }
@@ -196,10 +207,24 @@ pub enum Fact {
     DirectionPathEndsAfter,
     DirectionBeforeThisComputer,
     DirectionUndetermined,
+    // Latency under load (F3, S22): from a speed test, not from a scan.
+    /// The median round trip while idle.
+    LoadIdleRtt,
+    /// Latency added under load: the worse of the two directions.
+    LoadIncrease,
+    LoadDownIncrease,
+    LoadUpIncrease,
+    /// Latency probes answered while loaded.
+    LoadAnswered,
+    /// Share of latency probes lost while loaded, and while idle.
+    LoadLoss,
+    LoadIdleLoss,
+    LoadDownRate,
+    LoadUpRate,
 }
 
 impl Fact {
-    pub const ALL: [Fact; 51] = [
+    pub const ALL: [Fact; 60] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -251,6 +276,15 @@ impl Fact {
         Fact::DirectionPathEndsAfter,
         Fact::DirectionBeforeThisComputer,
         Fact::DirectionUndetermined,
+        Fact::LoadIdleRtt,
+        Fact::LoadIncrease,
+        Fact::LoadDownIncrease,
+        Fact::LoadUpIncrease,
+        Fact::LoadAnswered,
+        Fact::LoadLoss,
+        Fact::LoadIdleLoss,
+        Fact::LoadDownRate,
+        Fact::LoadUpRate,
     ];
 }
 
@@ -742,4 +776,59 @@ fn direction(report: &ScanReport, facts: &mut Facts) {
             _ => {}
         }
     }
+}
+
+/// Reads the facts of a speed test (latency under load, F3; S22, ADR 027). A direction that did
+/// not run, or too few answered probes for a comparison, leaves its facts out.
+pub fn extract_load(report: &mynetdiag_core::speed::SpeedReport) -> Facts {
+    use mynetdiag_core::speed::grade::{LatencyStats, MIN_ANSWERED};
+    let mut facts = Facts::default();
+    let idle = report.idle;
+    let answered = |s: &LatencyStats| s.sent - s.lost;
+    if answered(&idle) >= MIN_ANSWERED {
+        if let Some(v) = idle.p50_ms {
+            facts.set(Fact::LoadIdleRtt, Value::Millis(v), None);
+        }
+        facts.set(Fact::LoadIdleLoss, Value::Share(idle.loss()), None);
+    }
+    let mut loaded_sent = 0u32;
+    let mut loaded_lost = 0u32;
+    for (phase, increase, rate) in [
+        (
+            report.download.as_ref(),
+            Fact::LoadDownIncrease,
+            Fact::LoadDownRate,
+        ),
+        (
+            report.upload.as_ref(),
+            Fact::LoadUpIncrease,
+            Fact::LoadUpRate,
+        ),
+    ] {
+        let Some(phase) = phase else { continue };
+        loaded_sent += phase.latency.sent;
+        loaded_lost += phase.latency.lost;
+        if let Some(v) = phase.increase_ms {
+            facts.set(increase, Value::Millis(v), None);
+        }
+        if let Some(bps) = phase.bps {
+            facts.set(rate, Value::Mbps(bps / 1e6), None);
+        }
+    }
+    if let Some(v) = report.increase_ms {
+        facts.set(Fact::LoadIncrease, Value::Millis(v), None);
+    }
+    if loaded_sent > 0 {
+        facts.set(
+            Fact::LoadAnswered,
+            Value::Count(u64::from(loaded_sent - loaded_lost)),
+            None,
+        );
+        facts.set(
+            Fact::LoadLoss,
+            Value::Share(f64::from(loaded_lost) / f64::from(loaded_sent)),
+            None,
+        );
+    }
+    facts
 }

@@ -1,5 +1,5 @@
 tools-tab = Narzędzia
-tools-description = Narzędzia ręczne: ping, traceroute, zapytanie DNS, port TCP, czasy HTTP.
+tools-description = Narzędzia ręczne: ping, traceroute, zapytanie DNS, port TCP, czasy HTTP, test prędkości.
 
 ## Nazwy narzędzi
 
@@ -9,6 +9,7 @@ tools-dns = Zapytanie DNS
 tools-tcp = Port TCP
 tools-http = Czasy HTTP
 tools-whoami = Kto mi odpowiada
+tools-speed = Test prędkości
 
 tools-ping-help = Wysyła zapytania ICMP echo i mierzy czas odpowiedzi, straty i jitter.
 tools-trace-help = Pokazuje routery na drodze do hosta. Jedna runda to traceroute; więcej rund daje statystyki MTR dla każdego przeskoku. Router, który nie odpowiada, nie musi gubić pakietów.
@@ -210,3 +211,63 @@ tools-whoami-registry = Rejestr
 tools-whoami-not-found = Nie znaleziono.
 tools-whoami-failed = Zapytanie pozostało bez odpowiedzi.
 tools-whoami-skipped = Nie sprawdzano.
+
+## Test prędkości (S22)
+
+tools-speed-help = Mierzy prędkość pobierania i wysyłania oraz to, o ile rośnie opóźnienie, gdy łącze jest zajęte (bufferbloat), z oceną od A do F. Inne monitory czekają, dopóki test trwa.
+tools-speed-start = Uruchom test prędkości
+tools-speed-server-mlab = Serwer: najbliższy serwer M-Lab
+tools-speed-server-own-settings = Serwer: własny (Ustawienia)
+# $host – nazwa lub adres serwera
+tools-speed-server-own = Serwer: { $host }
+# $perTest – MB na test; $used – MB zużyte dziś; $daily – MB na dzień
+tools-speed-limits = Do { $perTest } MB na test · dziś zużyto { $used } z { $daily } MB
+tools-speed-consent-title = Przed pierwszym testem prędkości
+tools-speed-consent-mlab-what = Test korzysta z Measurement Lab (M-Lab), publicznej platformy badawczej. Twój komputer przez około 20 sekund pobiera i wysyła dane do najbliższego serwera M-Lab.
+tools-speed-consent-mlab-published = M-Lab publikuje każdy test jako otwarte dane, razem z Twoim publicznym adresem IP, czasem i wynikiem. Opublikowane dane są przechowywane bezterminowo.
+# $limit – MB na test
+tools-speed-consent-mlab-data = Test zużywa do { $limit } MB danych; na szybkim łączu kończy się wcześniej, po osiągnięciu limitu.
+tools-speed-consent-mlab-alternative = Jeśli nie chcesz, aby Twój adres był publikowany, ustaw w Ustawieniach własny serwer: wtedy nic nie jest publikowane.
+tools-speed-consent-privacy = Polityka prywatności M-Lab
+tools-speed-consent-aup = Zasady korzystania z M-Lab
+tools-speed-consent-accept-mlab = Zgadzam się: testy na M-Lab
+tools-speed-consent-own-what = Test przez około 20 sekund pobiera i wysyła dane do serwera ustawionego w Ustawieniach. Nic nie jest publikowane.
+# $limit – MB na test
+tools-speed-consent-own-data = Test zużywa do { $limit } MB danych.
+tools-speed-consent-accept = Zgadzam się: testy na moim serwerze
+tools-speed-metered-title = Połączenie taryfowe
+tools-speed-metered-body = To połączenie jest taryfowe (na przykład hotspot telefonu albo tryb niskiego zużycia danych). Test prędkości jest tu domyślnie wyłączony: może zużyć dużo danych.
+tools-speed-metered-allow = Mimo to wykonaj ten jeden test
+tools-speed-phase-locate = Szukam najbliższego serwera…
+tools-speed-phase-idle = Mierzę opóźnienie na wolnym łączu…
+tools-speed-phase-download = Pobieranie, z pomiarem opóźnienia pod obciążeniem…
+tools-speed-phase-upload = Wysyłanie, z pomiarem opóźnienia pod obciążeniem…
+tools-speed-download = Pobieranie
+tools-speed-upload = Wysyłanie
+tools-speed-idle = Opóźnienie (wolne łącze)
+tools-speed-grade = Ocena bufferbloatu
+# $grade – od A do F
+tools-speed-grade-label = Ocena bufferbloatu { $grade }
+# $value – milisekundy dodane pod obciążeniem
+tools-speed-added = +{ $value } ms pod obciążeniem
+tools-speed-latency = Opóźnienie pod obciążeniem
+tools-speed-loaded-download = Podczas pobierania
+tools-speed-loaded-upload = Podczas wysyłania
+tools-speed-col-median = Mediana
+tools-speed-col-p90 = 90. percentyl
+tools-speed-col-added = Dodane
+tools-speed-col-lost = Utracone
+tools-speed-col-when = Kiedy
+tools-speed-rpm = Responsywność (ok. RPM)
+tools-speed-data = Zużyte dane
+# $target – mierzony adres
+tools-speed-probe-icmp = Opóźnienie: ping do { $target }
+tools-speed-probe-tcp = Opóźnienie: połączenia TCP do { $target }
+tools-speed-failed-locate = Nie znaleziono serwera M-Lab (może być zajęty). Spróbuj później albo użyj własnego serwera.
+tools-speed-failed-transfer = Nie udało się przesłać żadnych danych do serwera ani z niego.
+tools-speed-history = Ostatnie testy
+tools-speed-by-monitor = monitor
+# $value – megabity na sekundę
+tools-speed-mbps = { NUMBER($value, maximumFractionDigits: 1) } Mbit/s
+# $value – megabajty
+tools-speed-mb = { NUMBER($value, maximumFractionDigits: 1) } MB

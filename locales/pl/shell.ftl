@@ -46,6 +46,11 @@ shell-error-alert-not-found = Ta reguła alertu już nie istnieje.
 shell-error-annotation-invalid = Notatka musi mieć tekst o długości najwyżej 500 znaków, a jej koniec nie może być przed początkiem.
 shell-error-annotation-not-found = Ta notatka już nie istnieje.
 shell-error-export-failed = Nie udało się zapisać pliku.
+shell-error-speed-consent-required = Test prędkości wymaga najpierw Twojej zgody.
+shell-error-speed-metered = Połączenie jest taryfowe: test prędkości jest wyłączony, chyba że zezwolisz na ten jeden test.
+shell-error-speed-data-limit = Dzisiejszy limit danych na testy prędkości został wykorzystany.
+shell-error-speed-mlab-limit = Dzisiejsze testy M-Lab zostały wykorzystane (4 przez monitory, 40 łącznie). Spróbuj jutro albo użyj własnego serwera.
+shell-error-settings-invalid = Ustawienie jest poza dozwolonym zakresem.
 shell-error-unknown = Coś poszło nie tak.
 
 ## Eksport i zrzuty ekranu (S17, ADR 022)

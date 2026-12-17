@@ -29,6 +29,9 @@
 //!
 //! For the monitors (S15, ADR 019): [`ntp`], one SNTP query on its own socket, taking one packet
 //! from the prober's budget.
+//!
+//! For the speed test (S22, ADR 027): [`speed`], download and upload transfers over M-Lab's ndt7
+//! protocol or against an HTTP server of the user's own, with byte and time limits.
 
 pub mod dig;
 pub mod direction;
@@ -43,6 +46,7 @@ mod probes;
 mod result;
 mod runner;
 mod spec;
+pub mod speed;
 mod sys;
 pub mod trace;
 mod watchdog;
