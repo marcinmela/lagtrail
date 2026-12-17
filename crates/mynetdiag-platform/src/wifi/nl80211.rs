@@ -332,6 +332,8 @@ pub fn to_connection(
             .and_then(|s| s.tx_bitrate_100kbps)
             .map(|r| f64::from(r) / 10.0),
         signal_quality_percent: None,
+        standard: None,
+        security: None,
         api_calls,
     }
 }

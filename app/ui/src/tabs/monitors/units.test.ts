@@ -11,10 +11,12 @@ import {
   inputFromForm,
   newForm,
 } from './editorForm';
-import { autoName, intervalText, monitorState } from './format';
+import { autoName, intervalText, monitorState, valueUnit } from './format';
+import { defaultRule } from './AlertRules';
+import { sparkPath } from './Sparkline';
 import { chartRows, type AggSeries } from './series';
 import { anchorTime } from './MonitorsPage';
-import type { MonitorView } from './types';
+import { alertMetrics, type MonitorView } from './types';
 
 const t = (id: string, args?: Record<string, unknown>) =>
   args ? `${id}(${Object.values(args).join(',')})` : id;
@@ -281,5 +283,70 @@ describe('chart data', () => {
     ];
     expect(anchorTime(2_000_000_000, list, false)).toBe(2_000_000_000);
     expect(anchorTime(2_000_000_000, list, true)).toBe(1_000_080_000);
+  });
+});
+
+describe('the Wi-Fi monitor (S20)', () => {
+  it('has no fields, a 10 s default and dBm as its unit', () => {
+    const form = newForm('wifi');
+    expect(inputFromForm(form)).toEqual({
+      name: '',
+      intervalMs: 10_000,
+      config: { kind: 'wifi' },
+      enabled: true,
+    });
+    const wifi = monitor({ kind: 'wifi', config: { kind: 'wifi' }, intervalMs: 10_000 });
+    expect(configFromForm(formFromMonitor(wifi))).toEqual({ kind: 'wifi' });
+    expect(autoName(t as never, wifi.config)).toBe('monitors-name-wifi');
+    expect(valueUnit(t as never, 'wifi')).toBe('monitors-chart-dbm');
+    expect(valueUnit(t as never, 'icmp')).toBe('monitors-chart-ms');
+  });
+
+  it('alerts on a weak signal, and only Wi-Fi monitors do', () => {
+    expect(alertMetrics('wifi')).toEqual(['signal-p50']);
+    expect(alertMetrics('icmp')).not.toContain('signal-p50');
+    expect(defaultRule(3, 'wifi')).toMatchObject({ metric: 'signal-p50', threshold: -75 });
+    expect(defaultRule(3)).toMatchObject({ metric: 'failures', threshold: 5 });
+  });
+
+  it('draws a sparkline of negative values between their extremes', () => {
+    const signal = { ...spark([6, 6, 6], [0, 0, 0]), p50: Float64Array.from([-60, -70, -80]) };
+    const path = sparkPath(signal, 0, 180_000, 60, 20);
+    expect(path.startsWith('M0.0 ')).toBe(true);
+    const ys = path
+      .split(/[ML]/)
+      .filter(Boolean)
+      .map((p) => Number(p.trim().split(' ')[1]));
+    // The strongest signal is highest (smallest y), the weakest near the bottom.
+    expect(ys[0]).toBeLessThan(ys[1]!);
+    expect(ys[1]).toBeLessThan(ys[2]!);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(19);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('draws negative values below zero', () => {
+    const option = latencyOption([], [], { from: 0, to: 1 }, labels, false) as {
+      yAxis: { min: (e: { min: number }) => number };
+    };
+    expect(option.yAxis.min({ min: -83 })).toBe(-90);
+    // The p10–p90 band stacks on p10 even when it is negative.
+    const banded = latencyOption(
+      [
+        {
+          id: 1,
+          name: 'Wi-Fi',
+          color: '#000',
+          rows: chartRows(spark([6], [0]), 10_000),
+          primary: true,
+        },
+      ],
+      [],
+      { from: 0, to: 60_000 },
+      labels,
+      false,
+    ) as { series: { id?: string; stackStrategy?: string }[] };
+    const band = banded.series.filter((s) => s.id === '1:p10' || s.id === '1:band');
+    expect(band.map((s) => s.stackStrategy)).toEqual(['all', 'all']);
+    expect(option.yAxis.min({ min: 12 })).toBe(0);
   });
 });

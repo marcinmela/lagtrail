@@ -4,8 +4,9 @@
 //
 // - a stamp in the corner with the date, the tab, the network's name and "MyNetDiag";
 // - with "hide addresses", every IP and MAC address in the page's text and inputs is replaced
-//   (charts redraw with masked names through `useCaptureStore`).
-import { maskIdentifiers } from './mask';
+//   (charts redraw with masked names through `useCaptureStore`), and so is all text inside an
+//   element marked `data-mask="wifi-name"` (a Wi-Fi network name has no shape to find; S20).
+import { MASKS, maskIdentifiers } from './mask';
 
 /** What the stamp says. */
 export interface Stamp {
@@ -22,7 +23,9 @@ export function maskPage(root: HTMLElement): Restore {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     const original = node.data;
-    const masked = maskIdentifiers(original);
+    const masked = node.parentElement?.closest('[data-mask="wifi-name"]')
+      ? MASKS.wifiName
+      : maskIdentifiers(original);
     if (masked !== original) {
       node.data = masked;
       changed.push({ node, original, masked });

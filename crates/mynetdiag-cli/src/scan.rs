@@ -398,6 +398,7 @@ fn field(l10n: &Localizer, f: FingerprintField) -> String {
         FingerprintField::GatewayMac => msg(l10n, "cli-scan-field-gateway-mac", &[]),
         FingerprintField::DhcpServer => msg(l10n, "cli-scan-field-dhcp-server", &[]),
         FingerprintField::Vpn => msg(l10n, "cli-scan-field-vpn", &[]),
+        FingerprintField::WifiNetwork => msg(l10n, "cli-scan-field-wifi-network", &[]),
     }
 }
 

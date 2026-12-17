@@ -58,7 +58,8 @@ fn the_fixture_survives_the_database_unchanged() {
     assert_eq!(main, diagnosis.main);
     let test_ids: Vec<&str> = stored.results.iter().map(|r| r.test_id.as_str()).collect();
     assert_eq!(test_ids.first(), Some(&"fingerprint"));
-    assert_eq!(test_ids.last(), Some(&"multipath"));
+    // The fixture's run went over Wi-Fi, so its radio comes last (S20).
+    assert_eq!(test_ids[test_ids.len() - 2..], ["multipath", "wifi"]);
     assert!(test_ids.contains(&"flow_test"));
 }
 

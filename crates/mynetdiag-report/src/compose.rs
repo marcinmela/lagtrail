@@ -726,6 +726,29 @@ impl Cx {
                 }
             }
         }
+        // The Wi-Fi networks of the home runs (S20), by name: hidden as `[wifi-n]` by default.
+        let mut ssids: Vec<String> = Vec::new();
+        for &i in &home {
+            for ssid in source.runs[i]
+                .fingerprint()
+                .map(|f| f.local.ssids.as_slice())
+                .unwrap_or_default()
+                .iter()
+                .take(1)
+            {
+                let shown = self.anon.ssid(ssid);
+                if !ssids.contains(&shown) {
+                    ssids.push(shown);
+                }
+            }
+        }
+        if !links.is_empty() && !ssids.is_empty() {
+            links.push(format!(
+                "{}: {}",
+                self.t("reports-doc-field-wifi-network", &[]),
+                ssids.join(", ")
+            ));
+        }
         fields.push(Field {
             label: self.t("reports-doc-field-connection", &[]),
             value: if links.is_empty() {

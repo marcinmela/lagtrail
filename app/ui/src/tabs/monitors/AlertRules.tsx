@@ -17,20 +17,25 @@ import { useFormatDateTime, useT } from '../../i18n';
 import { isActive, metricText, metricUnit, PHASE_COLORS, phaseText, ruleSummary } from './format';
 import { useAlertRules, useDeleteAlertRule, useSaveAlertRule } from './queries';
 import {
-  ALERT_METRICS,
+  alertMetrics,
   type AlertMetric,
   type AlertRuleInput,
   type AlertRuleView,
+  type MonitorKind,
   type MonitorView,
 } from './types';
 
-/** Mockup 03's rule: timeouts and errors above 5 % for 3 minutes, a notification. */
-export function defaultRule(monitorId: number): AlertRuleInput {
+/**
+ * Mockup 03's rule: timeouts and errors above 5 % for 3 minutes, a notification. For a Wi-Fi
+ * monitor, DESIGN §10.3's "RSSI < −75 dBm".
+ */
+export function defaultRule(monitorId: number, kind: MonitorKind = 'icmp'): AlertRuleInput {
+  const metric = alertMetrics(kind)[0]!;
   return {
     id: null,
     monitorId,
-    metric: 'failures',
-    threshold: 5,
+    metric,
+    threshold: thresholdFor(metric),
     triggerMin: 3,
     clearMin: 5,
     notify: true,
@@ -41,10 +46,27 @@ export function defaultRule(monitorId: number): AlertRuleInput {
 
 /** A sensible threshold when the metric changes. */
 function thresholdFor(metric: AlertMetric): number {
-  return metric === 'failures' ? 5 : metric === 'latency-p50' ? 100 : 200;
+  switch (metric) {
+    case 'failures':
+      return 5;
+    case 'latency-p50':
+      return 100;
+    case 'latency-p95':
+      return 200;
+    case 'signal-p50':
+      return -75;
+  }
 }
 
-function RuleForm({ initial, onDone }: { initial: AlertRuleInput; onDone: () => void }) {
+function RuleForm({
+  initial,
+  kind,
+  onDone,
+}: {
+  initial: AlertRuleInput;
+  kind: MonitorKind;
+  onDone: () => void;
+}) {
   const t = useT();
   const save = useSaveAlertRule();
   const [rule, setRule] = useState(initial);
@@ -59,7 +81,7 @@ function RuleForm({ initial, onDone }: { initial: AlertRuleInput; onDone: () => 
       <Group gap="xs" align="flex-end" wrap="wrap">
         <Select
           label={t('monitors-alert-field-metric')}
-          data={ALERT_METRICS.map((m) => ({ value: m, label: metricText(t, m) }))}
+          data={alertMetrics(kind).map((m) => ({ value: m, label: metricText(t, m) }))}
           value={rule.metric}
           onChange={(v) =>
             v && set({ metric: v as AlertMetric, threshold: thresholdFor(v as AlertMetric) })
@@ -72,8 +94,8 @@ function RuleForm({ initial, onDone }: { initial: AlertRuleInput; onDone: () => 
           label={t('monitors-alert-field-threshold', { unit: metricUnit(t, rule.metric) })}
           value={rule.threshold}
           onChange={(v) => set({ threshold: typeof v === 'number' ? v : Number(v) })}
-          min={0}
-          max={rule.metric === 'failures' ? 99 : 59_999}
+          min={rule.metric === 'signal-p50' ? -120 : 0}
+          max={rule.metric === 'failures' ? 99 : rule.metric === 'signal-p50' ? -1 : 59_999}
           decimalScale={1}
           w={110}
           size="xs"
@@ -171,7 +193,7 @@ export function AlertRules({ monitor }: { monitor: MonitorView | null }) {
             size="compact-xs"
             variant="subtle"
             leftSection={<IconPlus size={12} />}
-            onClick={() => setEditing(defaultRule(monitor.id))}
+            onClick={() => setEditing(defaultRule(monitor.id, monitor.kind))}
           >
             {t('monitors-alert-add')}
           </Button>
@@ -184,7 +206,12 @@ export function AlertRules({ monitor }: { monitor: MonitorView | null }) {
       )}
       {own.map((rule) =>
         editing?.id === rule.id ? (
-          <RuleForm key={rule.id} initial={editing} onDone={() => setEditing(null)} />
+          <RuleForm
+            key={rule.id}
+            initial={editing}
+            kind={monitor.kind}
+            onDone={() => setEditing(null)}
+          />
         ) : (
           <Group key={rule.id} justify="space-between" wrap="nowrap" gap="xs">
             <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
@@ -221,7 +248,9 @@ export function AlertRules({ monitor }: { monitor: MonitorView | null }) {
           </Group>
         ),
       )}
-      {editing?.id === null && <RuleForm initial={editing} onDone={() => setEditing(null)} />}
+      {editing?.id === null && (
+        <RuleForm initial={editing} kind={monitor.kind} onDone={() => setEditing(null)} />
+      )}
     </Stack>
   );
 }

@@ -25,6 +25,9 @@
 //! and the fault gone after the router restart, over Wi-Fi and over cable. The run above is its
 //! second run. The other network uses the allowlisted gateway placeholder `10.44.0.1`, a second
 //! RFC 7042 MAC and AS64501; its probes record no local address.
+//!
+//! The Wi-Fi runs (S20) carry the synthetic network names `ExampleNet-5G` (home) and
+//! `Neighbour-1` (the other network), RFC 7042 access points and a good signal.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::{Duration, SystemTime};
@@ -37,9 +40,11 @@ use mynetdiag_core::scan::{
     StepStatus,
 };
 use mynetdiag_core::suite::{Probe, QuickScanTargets, StepKind, Target, quick_scan_for};
+use mynetdiag_core::wifi::{Radio, RunWifi};
 use mynetdiag_platform::local::events::InterfaceRef;
 use mynetdiag_platform::local::interfaces::InterfaceKind;
 use mynetdiag_platform::permissions::PermissionState;
+use mynetdiag_platform::wifi::{Band, Standard};
 use mynetdiag_probe::direction::{
     CounterUnit, RxMeasurement, RxVerdict, RxWindow, WindowKind, analyze_rx, infer_direction,
 };
@@ -275,6 +280,9 @@ struct Net {
     prefix: &'static str,
     name: &'static str,
     hops: &'static [Option<Ipv4Addr>; 5],
+    /// The Wi-Fi network's name and access point (S20), for runs over Wi-Fi.
+    ssid: &'static str,
+    bssid: &'static str,
 }
 
 /// The home network: the router of the original session, its provider ExampleNet (AS64500).
@@ -287,6 +295,8 @@ const HOME: Net = Net {
     prefix: "203.0.113.0/24",
     name: "ExampleNet",
     hops: &HOPS,
+    ssid: "ExampleNet-5G",
+    bssid: "00:00:5e:00:53:10",
 };
 
 /// The network the computer joined by mistake: another router (the allowlisted placeholder
@@ -300,6 +310,8 @@ const OTHER: Net = Net {
     prefix: "198.51.100.0/24",
     name: "ExampleMobile",
     hops: &OTHER_HOPS,
+    ssid: "Neighbour-1",
+    bssid: "00:00:5e:00:53:20",
 };
 
 /// The fault of the original session: which flows of each flow test group are dead
@@ -343,6 +355,91 @@ const RUN_B: RunSpec = RunSpec {
 /// The Quick scan report of the original session.
 pub fn original_session() -> ScanReport {
     build(&RUN_B)
+}
+
+/// A Quick scan over a weak Wi-Fi signal (S20, ADR 025): the home network after the router
+/// restart (no fault on the path), the Local Network permission granted, the computer far from
+/// the router. Four of the ten pings to the router are lost, the RSSI is −80 dBm at a noise
+/// floor of −90 dBm. The diagnosis must find loss to the router, placed on the radio.
+pub fn weak_wifi_session() -> ScanReport {
+    let mut report = build(&RunSpec {
+        offset: 3600,
+        duration: 71,
+        interface: ("en0", InterfaceKind::WiFi),
+        client: Some(Ipv4Addr::new(192, 168, 50, 23)),
+        net: &HOME,
+        fault: None,
+    });
+    if let Some(f) = &mut report.fingerprint {
+        f.local.local_network = PermissionState::Granted;
+    }
+    let ctx = Ctx {
+        started: report.started_at,
+        client: Some(v4(192, 168, 50, 23)),
+    };
+    let gateway = IpAddr::V4(HOME.gateway);
+    // Round trips over a weak radio: retries make them uneven; `None` is lost.
+    let rtts = [
+        Some(7),
+        None,
+        Some(12),
+        None,
+        Some(9),
+        Some(15),
+        None,
+        Some(6),
+        None,
+        Some(11),
+    ];
+    for step in &mut report.steps {
+        if let StepKind::Series {
+            target: Target::Gateway,
+            probe,
+            ..
+        } = &step.step.kind
+        {
+            let spec = probe.spec(gateway, ms(1000), Duration::ZERO);
+            let results: Vec<ProbeResult> = rtts
+                .iter()
+                .map(|rtt| match rtt {
+                    Some(rtt) => answered(ctx, &spec, *rtt, 0),
+                    None => lost(ctx, &spec, 0),
+                })
+                .map(|mut r| {
+                    // One echo identifier for the whole series, as the real ping uses.
+                    r.local_addr = None;
+                    r
+                })
+                .collect();
+            step.status = StepStatus::Done;
+            step.result = Some(StepResult::Series {
+                series: vec![Series {
+                    target: gateway,
+                    summary: SeriesSummary::from_results(&results),
+                    results,
+                }],
+            });
+        }
+    }
+    let weak = Radio {
+        rssi_dbm: Some(-79),
+        noise_dbm: Some(-90),
+        tx_rate_mbps: Some(58.5),
+        channel: Some(36),
+        band: Some(Band::Ghz5),
+        channel_width_mhz: Some(80),
+        standard: Some(Standard::Wifi6),
+    };
+    report.wifi = Some(RunWifi {
+        start: weak,
+        end: Some(Radio {
+            rssi_dbm: Some(-80),
+            tx_rate_mbps: Some(43.3),
+            ..weak
+        }),
+        roamed: Some(false),
+    });
+    report
 }
 
 /// The five runs of the original session's experiment (DESIGN §16, PLAN.md S18): cable, Wi-Fi,
@@ -449,6 +546,7 @@ fn build(run: &RunSpec) -> ScanReport {
         record_type: DnsRecordType::A,
     };
 
+    let wifi = run.interface.1 == InterfaceKind::WiFi;
     let fingerprint = Fingerprint {
         local: LocalFingerprint {
             interface: Some(InterfaceRef {
@@ -465,6 +563,8 @@ fn build(run: &RunSpec) -> ScanReport {
             }),
             proxy: Some(false),
             local_network: PermissionState::Denied,
+            ssids: wifi.then(|| net.ssid.to_owned()).into_iter().collect(),
+            bssid: wifi.then(|| net.bssid.to_owned()),
         },
         public: PublicFingerprint {
             address: Lookup::Found {
@@ -673,5 +773,25 @@ fn build(run: &RunSpec) -> ScanReport {
             ttls: Vec::new(),
         }],
         watchdog_overruns: Some(0),
+        // A good signal on every Wi-Fi run: the radio is not what the session was about.
+        wifi: wifi.then(|| {
+            let radio = Radio {
+                rssi_dbm: Some(-58),
+                noise_dbm: Some(-92),
+                tx_rate_mbps: Some(866.7),
+                channel: Some(36),
+                band: Some(Band::Ghz5),
+                channel_width_mhz: Some(80),
+                standard: Some(Standard::Wifi6),
+            };
+            RunWifi {
+                start: radio,
+                end: Some(Radio {
+                    rssi_dbm: Some(-60),
+                    ..radio
+                }),
+                roamed: Some(false),
+            }
+        }),
     }
 }

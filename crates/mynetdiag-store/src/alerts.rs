@@ -14,7 +14,7 @@ pub type AlertRuleId = i64;
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewAlertRule<'a> {
     pub monitor_id: MonitorId,
-    /// `failures`, `latency-p50`, `latency-p95`.
+    /// `failures`, `latency-p50`, `latency-p95`, `signal-p50` (S20, below the threshold).
     pub metric: &'a str,
     pub threshold: f64,
     /// Measured minutes above the threshold before the alert is raised.

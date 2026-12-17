@@ -99,6 +99,7 @@ fn run_time(config: &MonitorConfig) -> Duration {
         MonitorConfig::FlowTest { .. } => 45_000,
         MonitorConfig::PublicIp {} => 200,
         MonitorConfig::Ntp { .. } => 40,
+        MonitorConfig::Wifi {} => 5,
     })
 }
 
@@ -119,6 +120,10 @@ fn meta(config: &MonitorConfig) -> Option<String> {
         }
         MonitorConfig::PublicIp {} => Some(r#"{"address":"203.0.113.7","asn":64500}"#.into()),
         MonitorConfig::Ntp { .. } => Some(r#"{"offsetMs":-1.3,"stratum":2}"#.into()),
+        MonitorConfig::Wifi {} => Some(
+            r#"{"band":"5 GHz","bssid":"00:00:5e:00:53:10","ch":36,"noise":-92,"rate":866.7,"std":"wifi6","width":80}"#
+                .into(),
+        ),
         _ => None,
     }
 }

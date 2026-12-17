@@ -176,6 +176,7 @@ pub fn texts(
         Metric::Failures => l10n.format("monitors-alert-body-failures", Some(&args)),
         Metric::LatencyP50 => l10n.format("monitors-alert-body-latency-p50", Some(&args)),
         Metric::LatencyP95 => l10n.format("monitors-alert-body-latency-p95", Some(&args)),
+        Metric::SignalP50 => l10n.format("monitors-alert-body-signal-p50", Some(&args)),
     };
     if diagnosing {
         body.push(' ');

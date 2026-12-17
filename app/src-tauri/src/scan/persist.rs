@@ -3,7 +3,8 @@
 //! - `run`: the suite, start time, duration, outcome and watchdog count of the report.
 //! - `result`: one row per part, in order: `fingerprint`, then each step (`test_id` is the
 //!   step's kind: `series`, `flow_test`, `trace`, `dead_flow_path`, `loss_direction`), then
-//!   `multipath`. The data is the part's own JSON, as in `mynetdiag scan --json`.
+//!   `multipath`, then `wifi` for a run over Wi-Fi (S20). The data is the part's own JSON, as in
+//!   `mynetdiag scan --json`.
 //! - `finding`: one row per finding, in the diagnosis order; `evidence` is the whole finding.
 //!
 //! Times are stored in milliseconds, so a report read back loses its sub-millisecond digits.
@@ -18,6 +19,8 @@ use serde::Serialize;
 
 const FINGERPRINT: &str = "fingerprint";
 const MULTIPATH: &str = "multipath";
+/// The Wi-Fi radio of a run over Wi-Fi (S20); absent otherwise and in older runs.
+const WIFI: &str = "wifi";
 
 pub fn unix_ms(t: SystemTime) -> i64 {
     t.duration_since(UNIX_EPOCH)
@@ -69,6 +72,12 @@ pub fn to_rows(
         test_id: MULTIPATH.into(),
         data: serde_json::to_string(&report.multipath)?,
     });
+    if let Some(wifi) = &report.wifi {
+        results.push(ResultRow {
+            test_id: WIFI.into(),
+            data: serde_json::to_string(wifi)?,
+        });
+    }
     let findings = diagnosis
         .findings
         .iter()
@@ -120,11 +129,13 @@ pub fn report(stored: &StoredRun) -> serde_json::Result<Option<ScanReport>> {
         watchdog_overruns: stored
             .watchdog_overruns
             .map(|n| u64::try_from(n).unwrap_or(0)),
+        wifi: None,
     };
     for row in &stored.results {
         match row.test_id.as_str() {
             FINGERPRINT => report.fingerprint = serde_json::from_str(&row.data)?,
             MULTIPATH => report.multipath = serde_json::from_str(&row.data)?,
+            WIFI => report.wifi = Some(serde_json::from_str(&row.data)?),
             _ => report.steps.push(serde_json::from_str(&row.data)?),
         }
     }

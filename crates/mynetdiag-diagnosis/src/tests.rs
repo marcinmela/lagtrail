@@ -9,6 +9,7 @@ use Fact::*;
 use Value::*;
 
 const FIXTURE: &str = include_str!("../../../fixtures/original-session.json");
+const WEAK_WIFI: &str = include_str!("../../../fixtures/weak-wifi-session.json");
 
 fn ids(d: &Diagnosis) -> Vec<FindingId> {
     d.findings.iter().map(|f| f.id).collect()
@@ -260,6 +261,186 @@ fn a_gateway_that_ignores_pings_is_not_a_fault() {
         ids(&d),
         [FindingId::GatewayIgnoresPing, FindingId::NoProblemFound]
     );
+}
+
+// --- The radio segment (S20, ADR 025) --------------------------------------------------------
+
+/// A healthy run over Wi-Fi with a good signal and a fast router.
+fn on_wifi() -> Facts {
+    healthy()
+        .with(OnWifi, Flag(true))
+        .with(WifiRssi, Measure(-58.0))
+        .with(WifiSnr, Measure(34.0))
+        .with(WifiRoamed, Flag(false))
+        .with(GatewayRttMin, Measure(1.8))
+        .with(GatewayRttMedian, Measure(3.1))
+        .with(GatewayRttMax, Measure(6.0))
+        .with(GatewaySlowShare, Share(0.0))
+}
+
+#[test]
+fn the_original_session_over_wifi_has_a_good_signal() {
+    let d = diagnose(&fixture::original_session());
+    assert_eq!(d.facts.value(OnWifi), Some(Flag(true)));
+    assert_eq!(d.facts.value(WifiRssi), Some(Measure(-60.0)));
+    for id in [
+        FindingId::WeakWifiSignal,
+        FindingId::LossOnWifiLink,
+        FindingId::SlowWifiLink,
+        FindingId::WifiPowerSave,
+        FindingId::WifiRoamedDuringRun,
+    ] {
+        assert!(!has(&d, id), "{id:?}");
+    }
+}
+
+#[test]
+fn the_weak_wifi_fixture_is_loss_on_the_radio() {
+    let built = serde_json::to_string_pretty(&fixture::weak_wifi_session()).unwrap() + "\n";
+    assert!(
+        built == WEAK_WIFI,
+        "regenerate: cargo run -p mynetdiag-diagnosis --example weak_wifi_session > \
+         fixtures/weak-wifi-session.json"
+    );
+    let committed: ScanReport = serde_json::from_str(WEAK_WIFI).expect("fixture parses");
+    let d = diagnose(&committed);
+    let main = d.main_finding().unwrap();
+    assert_eq!(
+        (main.id, main.level),
+        (FindingId::GatewayLoss, Level::Circumstantial),
+        "{:?}",
+        ids(&d)
+    );
+    assert_eq!(
+        d.finding(FindingId::WeakWifiSignal).map(|f| f.level),
+        Some(Level::Strong)
+    );
+    let radio = d.finding(FindingId::LossOnWifiLink).expect("on the radio");
+    assert_eq!(radio.level, Level::Strong);
+    assert_eq!(d.facts.value(WifiRssi), Some(Measure(-80.0)));
+    assert_eq!(d.facts.value(WifiSnr), Some(Measure(10.0)));
+    assert_eq!(d.facts.value(GatewayRttMin), Some(Measure(6.0)));
+    assert!(!has(&d, FindingId::NoProblemFound));
+    assert!(!has(&d, FindingId::SlowWifiLink));
+}
+
+#[test]
+fn a_good_wifi_run_is_healthy() {
+    let d = evaluate_builtin(&on_wifi());
+    assert_eq!(ids(&d), [FindingId::NoProblemFound]);
+}
+
+#[test]
+fn a_weak_signal_alone_is_the_main_finding_and_its_level_follows_the_evidence() {
+    let weak = on_wifi()
+        .with(WifiRssi, Measure(-80.0))
+        .with(WifiSnr, Measure(11.0));
+    let d = evaluate_builtin(&weak);
+    let main = d.main_finding().unwrap();
+    assert_eq!(
+        (main.id, main.level),
+        (FindingId::WeakWifiSignal, Level::Strong)
+    );
+    assert_eq!(main.suspects, [Segment::LocalLink]);
+    assert!(main.next.contains(&Next::MoveCloser));
+    assert!(!has(&d, FindingId::NoProblemFound));
+
+    // One of the two: circumstantial. Neither: nothing.
+    let d = evaluate_builtin(&on_wifi().with(WifiRssi, Measure(-78.0)));
+    assert_eq!(
+        d.finding(FindingId::WeakWifiSignal).map(|f| f.level),
+        Some(Level::Circumstantial)
+    );
+    let d = evaluate_builtin(&on_wifi().with(WifiSnr, Measure(12.0)).without(WifiRssi));
+    assert_eq!(
+        d.finding(FindingId::WeakWifiSignal).map(|f| f.level),
+        Some(Level::Circumstantial)
+    );
+    let d = evaluate_builtin(&on_wifi().with(WifiRssi, Measure(-75.0)));
+    assert!(!has(&d, FindingId::WeakWifiSignal));
+    // Not over Wi-Fi (the radio was not read), or not measured: nothing.
+    let d = evaluate_builtin(&weak.clone().with(OnWifi, Flag(false)));
+    assert!(!has(&d, FindingId::WeakWifiSignal));
+}
+
+#[test]
+fn a_weak_signal_never_hides_a_problem_further_on_the_path() {
+    let facts = flow_dependent()
+        .with(OnWifi, Flag(true))
+        .with(WifiRssi, Measure(-80.0))
+        .with(WifiSnr, Measure(11.0));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(d.main_finding().unwrap().id, FindingId::FlowDependentLoss);
+    assert!(has(&d, FindingId::WeakWifiSignal));
+}
+
+#[test]
+fn loss_to_the_router_over_a_weak_signal_points_at_the_radio() {
+    let facts = on_wifi()
+        .with(WifiRssi, Measure(-81.0))
+        .with(WifiSnr, Measure(9.0))
+        .with(GatewayAnswered, Count(4))
+        .with(GatewayLoss, Share(0.6));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(d.main_finding().unwrap().id, FindingId::GatewayLoss);
+    let radio = d.finding(FindingId::LossOnWifiLink).expect("located");
+    assert_eq!((radio.kind, radio.level), (Kind::Location, Level::Strong));
+    assert_eq!(radio.suspects, [Segment::LocalLink]);
+    assert!(radio.next.contains(&Next::TryCable));
+    // With a good signal the loss stays the router's or the link's, unlocated.
+    let d = evaluate_builtin(
+        &on_wifi()
+            .with(GatewayAnswered, Count(4))
+            .with(GatewayLoss, Share(0.6)),
+    );
+    assert!(!has(&d, FindingId::LossOnWifiLink));
+}
+
+#[test]
+fn power_save_and_a_slow_link_are_notes() {
+    // B6: fast minimum, many pings around a beacon interval, nothing lost.
+    let power_save = on_wifi()
+        .with(GatewayRttMin, Measure(2.1))
+        .with(GatewayRttMedian, Measure(41.0))
+        .with(GatewayRttMax, Measure(98.0))
+        .with(GatewaySlowShare, Share(0.6));
+    let d = evaluate_builtin(&power_save);
+    let note = d.finding(FindingId::WifiPowerSave).expect("power save");
+    assert_eq!((note.kind, note.level), (Kind::Note, Level::Circumstantial));
+    assert_eq!(d.main_finding().unwrap().id, FindingId::NoProblemFound);
+    assert!(!has(&d, FindingId::SlowWifiLink));
+    // Over a cable the same pattern is not power save.
+    let d = evaluate_builtin(&power_save.with(OnWifi, Flag(false)));
+    assert!(!has(&d, FindingId::WifiPowerSave));
+
+    // B5: even the fastest ping is slow.
+    let slow = on_wifi()
+        .with(GatewayRttMin, Measure(14.0))
+        .with(GatewayRttMedian, Measure(38.0))
+        .with(GatewayRttMax, Measure(120.0))
+        .with(GatewaySlowShare, Share(0.9));
+    let d = evaluate_builtin(&slow);
+    let note = d.finding(FindingId::SlowWifiLink).expect("a slow link");
+    assert_eq!((note.kind, note.level), (Kind::Note, Level::Circumstantial));
+    assert!(note.next.contains(&Next::TryCable));
+    // A router slow to answer pings is not a fault on its own (§8.4).
+    assert_eq!(d.main_finding().unwrap().id, FindingId::NoProblemFound);
+    assert!(!has(&d, FindingId::WifiPowerSave));
+}
+
+#[test]
+fn roaming_during_a_run_is_noted() {
+    let d = evaluate_builtin(&on_wifi().with(WifiRoamed, Flag(true)));
+    let note = d.finding(FindingId::WifiRoamedDuringRun).unwrap();
+    assert_eq!((note.kind, note.level), (Kind::Note, Level::Certain));
+    assert_eq!(d.main_finding().unwrap().id, FindingId::NoProblemFound);
+}
+
+#[test]
+fn measures_display_in_whole_units_or_one_decimal() {
+    assert_eq!(Measure(-72.0).display(), "-72");
+    assert_eq!(Measure(35.46).display(), "35");
+    assert_eq!(Measure(2.44).display(), "2.4");
 }
 
 #[test]

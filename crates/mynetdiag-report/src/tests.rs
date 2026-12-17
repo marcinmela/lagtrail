@@ -3,8 +3,9 @@
 //!
 //! - A Polish PDF keeps its Polish characters (checked in the PDF's own text).
 //! - With anonymisation on, no output (HTML, Markdown, ticket, PDF text, every file of the
-//!   bundle) contains a local address or a MAC address. The search is independent of the
-//!   anonymiser, and the same search with anonymisation off must find them, so it is not empty.
+//!   bundle) contains a local address, a MAC address (the Wi-Fi access points' BSSIDs among them)
+//!   or a Wi-Fi network name (S20). The search is independent of the anonymiser, and the same
+//!   search with anonymisation off must find them, so it is not empty.
 //! - A bundle reads back to the same document; a damaged or foreign one is refused.
 
 use std::io::{Cursor, Read};
@@ -62,6 +63,9 @@ fn bundle_files(zip: &[u8]) -> Vec<(String, String)> {
         })
         .collect()
 }
+
+/// The Wi-Fi network names of the fixture's runs (home, and the other network).
+const SSIDS: [&str; 2] = ["ExampleNet-5G", "Neighbour-1"];
 
 // ---- An identifier search written apart from the anonymiser ----
 
@@ -168,6 +172,17 @@ fn search_finds_identifiers_without_anonymisation() {
                 found.iter().any(|f| f == "00:00:5e:00:53:01"),
                 "{name}: the router's MAC should be there without anonymisation"
             );
+            assert!(
+                text.contains(SSIDS[0]),
+                "{name}: the home Wi-Fi name should be there without anonymisation"
+            );
+        }
+        if name == "bundle:data/runs.ndjson" {
+            assert!(text.contains(SSIDS[1]), "the other network's name");
+            assert!(
+                found.iter().any(|f| f == "00:00:5e:00:53:10"),
+                "the access point's BSSID"
+            );
         }
     }
 }
@@ -180,6 +195,13 @@ fn anonymised_outputs_contain_no_local_or_mac_addresses() {
         for (name, text) in outputs(&report) {
             let found = identifiers_anywhere(&text);
             assert!(found.is_empty(), "{language} {name}: {found:?}");
+            let joined: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+            for ssid in SSIDS {
+                assert!(
+                    !text.contains(ssid) && !joined.contains(ssid),
+                    "{language} {name} has the Wi-Fi name {ssid}"
+                );
+            }
             assert!(
                 !text.contains("/Users/") && !text.contains("/home/"),
                 "{name}"
@@ -206,6 +228,12 @@ fn replacements_are_consistent_and_counted() {
     let counts = &report.replaced;
     assert!(counts[&crate::IdentifierKind::LocalAddress] >= 2);
     assert!(counts[&crate::IdentifierKind::MacAddress] >= 1);
+    // Both Wi-Fi networks: home in the environment, the other one in the raw data.
+    assert_eq!(counts[&crate::IdentifierKind::Ssid], 2);
+    assert!(
+        html.contains("Wi-Fi network: [wifi-1]"),
+        "the home network's name"
+    );
     // The gateway is the same replacement in the environment and in the matrix.
     let gateway = report
         .document

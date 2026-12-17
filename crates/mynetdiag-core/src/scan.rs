@@ -39,6 +39,10 @@ use crate::suite::{
     DnsServerDecl, FINAL_CHECK_LIMIT, FINGERPRINT_LIMIT, MAX_SYSTEM_DNS, Step, StepKind, Suite,
     SuiteId, Target,
 };
+use crate::wifi::{self, Radio, RunWifi, WifiRead};
+
+/// How long reading the Wi-Fi radio may take (CoreWLAN answers in milliseconds).
+const WIFI_READ_LIMIT: Duration = Duration::from_secs(2);
 
 /// What a run needs from the computer besides sending probes.
 pub trait ScanEnv: Clone + Send + Sync + 'static {
@@ -47,6 +51,10 @@ pub trait ScanEnv: Clone + Send + Sync + 'static {
     fn local_fingerprint(&self, local_network_check: bool) -> LocalFingerprint;
     /// A receive counter of `interface` for the loss direction, if it can be read.
     fn rx_counter(&self, interface: &str) -> Option<Box<dyn RxCounter>>;
+    /// Reads the Wi-Fi (blocking, S20). The default reads nothing, so test networks have none.
+    fn wifi(&self) -> WifiRead {
+        WifiRead::Unsupported
+    }
 }
 
 /// The real computer, through `mynetdiag-platform`.
@@ -63,7 +71,13 @@ impl ScanEnv for SystemEnv {
             Some(d) => local::dhcp::server(&d.interface),
             None => local::Section::Ok { value: None },
         };
-        LocalFingerprint::from_snapshot(&snapshot, &dhcp)
+        let mut local = LocalFingerprint::from_snapshot(&snapshot, &dhcp);
+        local.add_wifi(wifi::read().connection());
+        local
+    }
+
+    fn wifi(&self) -> WifiRead {
+        wifi::read()
     }
 
     fn rx_counter(&self, interface: &str) -> Option<Box<dyn RxCounter>> {
@@ -328,6 +342,10 @@ pub struct ScanReport {
     pub multipath: Vec<Multipath>,
     /// Probes the engine's watchdog had to stop (set by the caller, which owns the engine).
     pub watchdog_overruns: Option<u64>,
+    /// The Wi-Fi radio, when the run went over Wi-Fi (S20). No network name or access point:
+    /// those are in the fingerprint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wifi: Option<RunWifi>,
 }
 
 impl ScanReport {
@@ -374,6 +392,7 @@ pub async fn run<R: ProbeRunner, E: ScanEnv>(
         steps: Vec::new(),
         multipath: Vec::new(),
         watchdog_overruns: None,
+        wifi: None,
     };
 
     // `body` borrows `report` and `progress` until the end of this block.
@@ -416,7 +435,7 @@ pub async fn run<R: ProbeRunner, E: ScanEnv>(
 
     if report.outcome != ScanOutcome::NoFingerprint
         && !report.invalidated()
-        && let Some(reason) = final_check(env, &report, &mut changes, &mut progress).await
+        && let Some(reason) = final_check(env, &mut report, &mut changes, &mut progress).await
     {
         report.outcome = ScanOutcome::Invalidated { reason };
     }
@@ -441,6 +460,19 @@ async fn first_path_change(changes: &mut UnboundedReceiver<Change>) -> Change {
     }
 }
 
+/// The Wi-Fi radio, when `local`'s route goes over the Wi-Fi interface that was read.
+async fn read_radio<E: ScanEnv>(env: &E, local: &LocalFingerprint) -> Option<Radio> {
+    let env = env.clone();
+    let task = tokio::task::spawn_blocking(move || env.wifi());
+    let read = tokio::time::timeout(WIFI_READ_LIMIT, task)
+        .await
+        .ok()?
+        .ok()?;
+    let c = read.connection()?;
+    let route = local.interface.as_ref()?;
+    (c.interface.as_deref() == Some(route.name.as_str())).then(|| Radio::of(c))
+}
+
 /// Reads the local fingerprint on a blocking thread, within `limit`.
 async fn read_local<E: ScanEnv>(env: &E, check: bool, limit: Duration) -> Option<LocalFingerprint> {
     let env = env.clone();
@@ -448,16 +480,31 @@ async fn read_local<E: ScanEnv>(env: &E, check: bool, limit: Duration) -> Option
     tokio::time::timeout(limit, task).await.ok()?.ok()
 }
 
-/// The end-of-run backstop: changes still queued, then the local fingerprint read again.
+/// The end-of-run backstop: changes still queued, then the local fingerprint read again. Also
+/// reads the Wi-Fi radio again, and whether the computer roamed meanwhile.
 async fn final_check<E: ScanEnv>(
     env: &E,
-    report: &ScanReport,
+    report: &mut ScanReport,
     changes: &mut UnboundedReceiver<Change>,
     progress: &mut (impl FnMut(Progress) + Send),
 ) -> Option<Invalidation> {
     let before = &report.fingerprint.as_ref()?.local;
     progress(Progress::FinalCheck);
     let after = read_local(env, false, FINAL_CHECK_LIMIT).await;
+    if report.wifi.is_some()
+        && let Some(after) = &after
+    {
+        let end = read_radio(env, after).await;
+        let roamed = match (&before.bssid, &after.bssid) {
+            (Some(a), Some(b)) => Some(a != b),
+            _ => None,
+        };
+        if let Some(w) = &mut report.wifi {
+            w.end = end;
+            w.roamed = roamed;
+        }
+    }
+    let before = &report.fingerprint.as_ref()?.local;
     while let Ok(change) = changes.try_recv() {
         if change.affects_path() {
             return Some(Invalidation::NetworkChange { change });
@@ -506,6 +553,11 @@ async fn body<R: ProbeRunner, E: ScanEnv>(
             }
         }
     };
+    report.wifi = read_radio(env, &local).await.map(|start| RunWifi {
+        start,
+        end: None,
+        roamed: None,
+    });
     report.fingerprint = Some(Fingerprint {
         local: local.clone(),
         public,

@@ -110,10 +110,14 @@ impl Monitors {
         )
         .map_err(rule_error)?;
         let store = self.db.lock();
-        store
+        let monitor = store
             .monitor(input.monitor_id)
             .map_err(storage)?
             .ok_or_else(|| CommandError::new("monitor-not-found"))?;
+        // The Wi-Fi signal for Wi-Fi monitors only, and only it (ADR 025).
+        if alerts::Metric::parse(&input.metric).is_some_and(|m| !m.fits(&monitor.kind)) {
+            return Err(rule_error(RuleError::Metric));
+        }
         let rule = NewAlertRule {
             monitor_id: input.monitor_id,
             metric: &input.metric,

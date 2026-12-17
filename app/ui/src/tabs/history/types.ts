@@ -19,7 +19,7 @@ export interface EntryData {
   // alert
   eventId?: number;
   ruleId?: number;
-  metric?: 'failures' | 'latency-p50' | 'latency-p95';
+  metric?: 'failures' | 'latency-p50' | 'latency-p95' | 'signal-p50';
   threshold?: number;
   trigger?: number;
   clear?: number;

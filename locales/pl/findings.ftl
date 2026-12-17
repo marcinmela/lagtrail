@@ -129,6 +129,19 @@ diag-dns-tcp-fallback-broken-detail = Serwer DNS skrócił dużą odpowiedź i p
 diag-dnssec-not-validated = Serwer DNS nie sprawdza DNSSEC
 diag-dnssec-not-validated-detail = Serwer DNS tego komputera podał adres dla nazwy testowej z celowo uszkodzonym podpisem DNSSEC. Nie sprawdza podpisów, więc nie zauważyłby podrobionej odpowiedzi. Tak działają serwery wielu dostawców; to nie jest usterka połączenia.
 
+## Wnioski: radio (Wi-Fi, S20)
+
+diag-weak-wifi-signal = Słaby sygnał Wi-Fi
+diag-weak-wifi-signal-detail = Sygnał jest słabszy niż −75 dBm albo mniej niż 15 dB ponad szumem. Należy się spodziewać utraconych i powtarzanych pakietów oraz mniejszej prędkości. Pomoże zbliżenie się do routera, inny kanał lub pasmo albo kabel.
+diag-loss-on-wifi-link = Straty są prawdopodobnie na Wi-Fi
+diag-loss-on-wifi-link-detail = { $gateway_loss } pingów do routera zginęło przy słabym sygnale Wi-Fi. Prawdopodobnym miejscem jest radio między tym komputerem a routerem; rozstrzygnie to kabel do tego samego routera.
+diag-slow-wifi-link = Połączenie Wi-Fi z routerem jest wolne
+diag-slow-wifi-link-detail = Nawet najszybszy ping do routera trwał { $gateway_rtt_min } ms (mediana { $gateway_rtt_median } ms); przez kabel router odpowiada w około milisekundę. Prawdopodobnie kanał jest zajęty lub zaszumiony albo router wolno odpowiada na pingi. Kabel do tego samego routera pozwoli to rozróżnić.
+diag-wifi-power-save = Wi-Fi oszczędza energię między pakietami
+diag-wifi-power-save-detail = Router odpowiadał w { $gateway_rtt_min } ms, a mimo to { $gateway_slow_share } pingów czekało 20 ms lub dłużej. To typowy obraz oszczędzania energii przez Wi-Fi: radio usypia między sygnałami nawigacyjnymi routera. Opóźnia to pierwsze pakiety po przerwie, co mogą zauważyć rozmowy i gry; nie są to straty ani usterka sieci.
+diag-wifi-roamed-during-run = Komputer zmienił punkt dostępowy w trakcie skanu
+diag-wifi-roamed-during-run-detail = W trakcie skanu komputer przełączył się na inny punkt dostępowy tej samej sieci Wi-Fi (węzeł mesh, wzmacniacz lub drugie pasmo). Straty z tej chwili mogą wynikać z samego przełączenia.
+
 ## Wnioski: werdykt
 
 diag-no-problem-found = Nie znaleziono problemu
@@ -151,6 +164,8 @@ diag-next-change-dns-server = Użyj innego serwera DNS.
 diag-next-use-encrypted-dns = Włącz szyfrowany DNS (DNS przez HTTPS lub TLS) w systemie lub w przeglądarce.
 diag-next-check-bufferbloat = Sprawdź, czy opóźnienie rośnie pod obciążeniem (bufferbloat), gdy ten test będzie dostępny.
 diag-next-enable-monitoring = Obserwuj połączenie dalej za pomocą monitorów.
+diag-next-move-closer = Zbliż się do routera lub punktu dostępowego albo przestaw go w bardziej otwarte miejsce.
+diag-next-check-wifi-channel = Sprawdź otoczenie radiowe na karcie Wi-Fi: inny kanał lub pasmo może być mniej zajęte.
 
 ## Dowody („Skąd to wiemy?”)
 # $value to wartość faktu: liczba, sformatowany udział lub wartość p albo „true”/„false”.
@@ -242,6 +257,22 @@ diag-fact-direction-replies-lost = Żadna odpowiedź nie dociera do interfejsu; 
 diag-fact-direction-path-ends-after = Żadna odpowiedź nie dociera do interfejsu; martwy przepływ kończy się po przeskoku { $value }
 diag-fact-direction-before-this-computer = Żadna odpowiedź nie dociera do interfejsu sieciowego
 diag-fact-direction-undetermined = Nie udało się zmierzyć kierunku strat
+diag-fact-on-wifi =
+    { $value ->
+        [true] Połączenie przez Wi-Fi
+       *[false] Połączenie nie przez Wi-Fi
+    }
+diag-fact-wifi-rssi = Sygnał Wi-Fi (RSSI): { $value } dBm
+diag-fact-wifi-snr = Sygnał ponad szumem (SNR): { $value } dB
+diag-fact-wifi-roamed =
+    { $value ->
+        [true] Inny punkt dostępowy w trakcie skanu
+       *[false] Ten sam punkt dostępowy przez cały skan
+    }
+diag-fact-gateway-rtt-min = Najszybszy ping do routera: { $value } ms
+diag-fact-gateway-rtt-median = Mediana pingu do routera: { $value } ms
+diag-fact-gateway-rtt-max = Najwolniejszy ping do routera: { $value } ms
+diag-fact-gateway-slow-share = Pingi do routera trwające 20 ms lub dłużej: { $value }
 diag-fact-dns-plain-blocked = Publiczne serwery DNS dostępne tylko przez szyfrowany DNS: { $value }
 diag-fact-dns-encrypted-blocked = Publiczne serwery DNS dostępne tylko przez zwykły DNS: { $value }
 diag-fact-dns-tcp-failing = Serwery DNS odpowiadające przez UDP, ale nie przez TCP: { $value }

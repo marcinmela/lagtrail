@@ -13,6 +13,7 @@
 //! | Flow test | median RTT | `flows`, `dead`, `loss`, `p` |
 //! | Public IP | — | `address`, `asn` |
 //! | NTP | round trip | `offsetMs`, `stratum` |
+//! | Wi-Fi | RSSI (dBm) | `noise`, `rate`, `ch`, `band`, `width`, `std`, `bssid`; `reason` when skipped |
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -30,17 +31,19 @@ use super::config::{MonitorConfig, Target};
 use super::schedule::Monitor;
 use super::scheduler::{Executor, Measurement, NetworkContext};
 use crate::fingerprint::{self, Lookup};
+use crate::wifi::{self, WifiReader};
 
 /// The most body bytes an HTTP monitor reads (it measures the response, not a download).
 const HTTP_MAX_BODY: u64 = 256 * 1024;
 /// Spacing of the requests of one ICMP cycle.
 const ICMP_SPACING: Duration = Duration::from_millis(200);
 
-/// Runs monitors with a [`Prober`].
+/// Runs monitors with a [`Prober`], and the Wi-Fi monitor with a [`WifiReader`].
 #[derive(Clone)]
 pub struct ProbeExecutor {
     prober: Prober,
     pacer: HopPacer,
+    wifi: WifiReader,
 }
 
 impl ProbeExecutor {
@@ -48,7 +51,14 @@ impl ProbeExecutor {
         ProbeExecutor {
             prober,
             pacer: HopPacer::default(),
+            wifi: wifi::system_reader(),
         }
+    }
+
+    /// The same, reading the Wi-Fi with `reader` (tests).
+    pub fn with_wifi(mut self, reader: WifiReader) -> ProbeExecutor {
+        self.wifi = reader;
+        self
     }
 }
 
@@ -329,6 +339,15 @@ impl ProbeExecutor {
                 let r =
                     ntp::query(&self.prober, SocketAddr::new(address, 123), timeout, cancel).await;
                 vec![ntp_measurement(&r)]
+            }
+            MonitorConfig::Wifi {} => {
+                // CoreWLAN is a blocking call: never on the engine thread.
+                let reader = self.wifi.clone();
+                let t = now_ms();
+                let read = tokio::task::spawn_blocking(move || reader())
+                    .await
+                    .unwrap_or(wifi::WifiRead::Failed);
+                vec![wifi::measurement(&read, t)]
             }
         }
     }
@@ -618,6 +637,24 @@ mod tests {
         assert_eq!(m[0].status, SampleStatus::Ok, "{:?}", m[0].meta);
         assert!(m[0].value_ms.is_some());
         assert!(m[0].meta.as_deref().unwrap().contains("\"tls\""));
+    }
+
+    #[tokio::test]
+    async fn the_wifi_monitor_uses_its_reader() {
+        use std::sync::Arc;
+        let config = MonitorConfig::from_json(r#"{"kind":"wifi"}"#).unwrap();
+        let exec = ProbeExecutor::new(Prober::default())
+            .with_wifi(Arc::new(|| wifi::WifiRead::NotAssociated));
+        let m = exec
+            .measure(
+                &config,
+                &NetworkContext::default(),
+                &CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].status, SampleStatus::Skipped);
+        assert_eq!(m[0].meta.as_deref(), Some(r#"{"reason":"not-associated"}"#));
     }
 
     #[test]

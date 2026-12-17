@@ -280,6 +280,12 @@ function KindFields({
           {t('monitors-field-public-ip-hint')}
         </Text>
       );
+    case 'wifi':
+      return (
+        <Text size="sm" c="dimmed">
+          {t('monitors-field-wifi-hint')}
+        </Text>
+      );
   }
 }
 

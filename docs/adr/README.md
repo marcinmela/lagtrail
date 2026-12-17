@@ -29,4 +29,5 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [022](022-export-history-and-alerts.md)          | Export, screenshots, history and alerts                    | S17     |
 | [023](023-isp-report-and-evidence-bundle.md)     | ISP report, anonymisation and the evidence bundle          | S19     |
 | [024](024-test-coverage.md)                      | Test coverage report                                       | —       |
+| [025](025-wifi.md)                               | Wi-Fi                                                      | S20     |
 | [026](026-extended-dns-and-network-tests.md)     | Extended DNS and network tests                             | S21     |

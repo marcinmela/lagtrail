@@ -4,6 +4,42 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S20: Wi-Fi (2026-12-17)
+
+- Wi-Fi tab (DESIGN §7 B1–B4, ADR 025): the connection (network, access point, RSSI, noise, SNR,
+  transmit rate, channel, band, width, standard, security) with a good/fair/weak badge; the signal
+  over 1 h – 7 days with the −67 and −75 dBm thresholds; roaming, disconnects with their reconnect
+  time and channel changes; nearby networks by channel per band with a suggested quieter channel.
+  The scan runs only on a click and is stored nowhere.
+- Location (macOS): when the network name is hidden, the tab shows the fitting `permissions.ftl`
+  notice with its fix (the system prompt, or System Settings) and keeps measuring signal, noise and
+  channel. Windows and Linux show "not supported yet".
+- Wi-Fi monitor (`{"kind":"wifi"}`, every 10 s, 0 packets): the RSSI as the value, the rest in
+  `meta`; nothing to measure (Wi-Fi off, no Wi-Fi, not connected, not supported) is `skipped`, never
+  a failure. The Monitors tab offers it (dBm axis), "Gaming / video" and "ISP complaint" include it
+  on macOS. New alert metric `signal-p50`, bad **below** its threshold (default −75 dBm).
+- Diagnosis: a Radio stage after DNS with `weak_wifi_signal` (problem), `loss_on_wifi_link` (location)
+  and the notes `slow_wifi_link`, `wifi_power_save` and `wifi_roamed_during_run`; a run over Wi-Fi records the radio at its start
+  and end (no identifiers). New fixture `fixtures/weak-wifi-session.json`; the original session is
+  still certain flow-dependent loss.
+- Network fingerprint: SSIDs and the BSSID of the default route's Wi-Fi. Different names are
+  different networks unless the gateway MAC agrees (one router, several names); a new BSSID is
+  roaming, not a new network; a stored network keeps every name seen on it.
+- Report anonymisation (ADR 023): every run's Wi-Fi names are registered, `ssid`/`ssids`/`bssid`
+  fields are replaced whole, unpadded MACs match padded ones; the environment names the Wi-Fi
+  network. The "no identifiers" test covers SSIDs and BSSIDs. Screenshots mask Wi-Fi names.
+- The synthetic week (`--monitors-seed-week`) gets a Wi-Fi monitor (evening roaming, a weak hour
+  with a signal alert rule, a daily disconnect), and a seeded database shows a synthetic connection and
+  scan. No store migration.
+- Monitors tab fixes found on the seeded week: the list's sparkline draws negative values (it drew
+  nothing), and the p10–p90 band stacks on a negative p10 (ECharts stacked it at zero).
+- Live on the development Mac: with Wi-Fi off the tab says so and the monitor stores
+  `skipped`/`wifi-off`; over Wi-Fi the radio fields match `system_profiler`, the monitor, a scan
+  without and with Location, a Quick scan (`weak_wifi_signal` as the main finding) and the
+  Location prompt (allowed) all worked. Two bugs found there are fixed: WPA/WPA2 mixed mode shown as
+  WPA, and the channel chart cutting off a 160 MHz network. Roaming and the "Don't allow" answer
+  were not observed live.
+
 ### Leaner AI assistant setup (2026-12-17)
 
 - The assistant's project settings (`.claude/settings.json`) compact its context near 350k tokens,

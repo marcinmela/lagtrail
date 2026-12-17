@@ -64,6 +64,8 @@ fn fingerprint() -> Fingerprint {
             }),
             proxy: Some(false),
             local_network: PermissionState::Granted,
+            ssids: Vec::new(),
+            bssid: None,
         },
         public: PublicFingerprint {
             address: Lookup::Found {
@@ -242,6 +244,7 @@ fn report() -> ScanReport {
             ttls: vec![3],
         }],
         watchdog_overruns: Some(1),
+        wifi: None,
     }
 }
 
@@ -491,6 +494,7 @@ fn every_status_verdict_and_reason_has_text() {
                 FingerprintField::GatewayMac,
                 FingerprintField::DhcpServer,
                 FingerprintField::Vpn,
+                FingerprintField::WifiNetwork,
             ]
             .map(|f| field(&l, f)),
         );
