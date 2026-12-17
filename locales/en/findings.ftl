@@ -166,6 +166,31 @@ diag-dns-tcp-fallback-broken = Truncated DNS answers cannot be fetched
 diag-dns-tcp-fallback-broken-detail = A DNS server shortened a large answer and asked for it to be fetched over TCP, but DNS over TCP did not work. Names with long answers may then fail to resolve.
 diag-dnssec-not-validated = The DNS server does not check DNSSEC
 diag-dnssec-not-validated-detail = This computer's DNS server gave an address for a test name whose DNSSEC signature is deliberately broken. It does not validate signatures, so a forged answer would not be noticed. Many providers' servers work this way; it is not a fault of the connection.
+diag-captive-portal = A login page stands between this computer and the internet
+diag-captive-portal-detail = A standard connectivity check, which normally gives an empty answer, got another page or a redirect. The network shows a login or terms page (a hotel, an airport, a café) and lets little else through until you accept it.
+diag-ipv6-broken = IPv6 is set up but does not work
+diag-ipv6-broken-detail = This computer has an IPv6 route, but no connection over IPv6 opened, while the same service answered over IPv4. Programs try IPv6 first and wait before they fall back, so pages may open slowly.
+diag-ipv6-slower = IPv6 is slower than IPv4
+diag-ipv6-slower-detail = Connections over IPv6 took { $ipv6_slower_ms } longer than the same connections over IPv4. The two travel different routes; programs that prefer IPv6 get the slower one.
+diag-cgnat = The provider shares a public address among customers (carrier-grade NAT)
+diag-cgnat-detail = The router's internet side has an address from the range providers use behind their own NAT (100.64.0.0/10). Incoming connections (port forwarding, hosting, some games and calls) cannot reach this network. It is not a fault of the connection.
+diag-double-nat = There are two routers doing NAT
+diag-double-nat-detail = The router reports a private address on its internet side, so another device (often the provider's modem) translates addresses too. Port forwarding and some games and calls need both to be set up; putting the provider's device in bridge mode avoids it.
+diag-router-dns-slow = The router's DNS server is slow
+diag-router-dns-slow-detail = The router answers DNS in { $router_dns_ms }, several times slower than a public DNS server. Devices that use the router for DNS wait longer for every new name.
+diag-router-dns-failing = The router's DNS server loses queries
+diag-router-dns-failing-detail = The router's own DNS server left { $router_dns_lost } queries unanswered, while it answered others. Devices that use the router for DNS see names fail now and then.
+diag-tls-intercepted = Secure connections are intercepted
+diag-tls-intercepted-detail = Websites presented certificates this computer does not trust, so something between them and this computer decrypts secure connections: security software on this computer, or a company or public network's filter. Browsers show certificate warnings.
+diag-pmtu-black-hole = Large packets are lost on the way (path MTU black hole)
+diag-pmtu-black-hole-detail = A connection opened and a small download worked, but a large one from the same server stalled. Packets larger than some link on the way allows are dropped without the notice that would make the sender shrink them. Some pages and downloads hang while others work.
+diag-quic-blocked = QUIC (HTTP/3) is blocked on this network
+diag-quic-blocked-detail = A server answered over TCP but not over QUIC on UDP port 443. Browsers fall back to TCP, so pages still open; this is a filter of the network, not a fault.
+diag-ports-blocked = Some outgoing ports are blocked
+diag-ports-blocked-detail = { $ports_filtered ->
+        [one] One port got no answer at an address where other ports opened.
+       *[other] { $ports_filtered } ports got no answer at an address where other ports opened.
+    } The network filters them; services that need them (for example DNS over TLS on 853, VPNs) will not work here.
 
 ## Findings: the radio (Wi-Fi, S20)
 
@@ -329,6 +354,47 @@ diag-fact-system-dns-not-validating = DNS servers of this computer not checking 
 diag-fact-public-dns-validating = Public DNS servers checking DNSSEC: { $value }
 diag-fact-dns-large-udp-lost = DNS servers whose large answers are lost over UDP: { $value }
 diag-fact-dns-tcp-fallback-broken = DNS servers whose shortened answers cannot be fetched over TCP: { $value }
+diag-fact-router-wan-cgnat =
+    { $value ->
+        [true] The router's internet side has a shared (carrier-grade NAT) address
+       *[false] The router's internet side has no shared address
+    }
+diag-fact-router-wan-private =
+    { $value ->
+        [true] The router's internet side has a private address
+       *[false] The router's internet side has no private address
+    }
+diag-fact-trace-cgnat-hop =
+    { $value ->
+        [true] A router beyond yours answered from a shared (carrier-grade NAT) address
+       *[false] No router beyond yours answered from a shared address
+    }
+diag-fact-router-dns-answered = Queries the router's DNS server answered: { $value }
+diag-fact-router-dns-lost = Queries the router's DNS server left unanswered: { $value }
+diag-fact-router-dns-ms = Time of the router's DNS server: { $value }
+diag-fact-router-dns-slower-ms = Slower than the fastest public DNS server by: { $value }
+diag-fact-router-dns-ratio = Router's DNS time compared with the fastest public one: { $value }
+diag-fact-large-transfer-stalled =
+    { $value ->
+        [true] A large download stalled after a small one worked
+       *[false] A large download arrived whole
+    }
+diag-fact-ipv6-route =
+    { $value ->
+        [true] This computer has an IPv6 route
+       *[false] This computer has no IPv6 route
+    }
+diag-fact-ipv4-answered = Connections over IPv4 that opened: { $value }
+diag-fact-ipv6-answered = Connections over IPv6 that opened: { $value }
+diag-fact-ipv6-slower-ms = IPv6 slower than IPv4 by: { $value }
+diag-fact-https-certificate-rejected = Websites whose certificate was not accepted: { $value }
+diag-fact-quic-blocked = Servers reachable over TCP but not over QUIC: { $value }
+diag-fact-ports-filtered = Ports with no answer where others opened: { $value }
+diag-fact-captive-portal =
+    { $value ->
+        [true] The connectivity check got a login page
+       *[false] The connectivity check got its normal answer
+    }
 diag-fact-load-idle-rtt = Round trip while idle: { $value }
 diag-fact-load-increase = Latency added under load: { $value }
 diag-fact-load-down-increase = Latency added during the download: { $value }

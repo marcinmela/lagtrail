@@ -17,6 +17,9 @@ use std::time::Duration;
 use mynetdiag_probe::dig::Transport;
 use mynetdiag_probe::direction::DirectionConfig;
 use mynetdiag_probe::dns_checks::{DnsCheckConfig, DnsCheckNames, IdentityQuery, ServerRole};
+use mynetdiag_probe::net_checks::{
+    CaptiveCheck, FamilyPair, LargeTransfer, PortTarget, QuicTarget,
+};
 use mynetdiag_probe::trace::TraceConfig;
 use mynetdiag_probe::{DnsRecordType, ProbeSpec};
 use serde::{Deserialize, Serialize};
@@ -137,6 +140,92 @@ pub enum StepKind {
         servers: Vec<DnsServerDecl>,
         names: DnsCheckNames,
     },
+    /// The extended network tests C5, C6, D7, D9, F5–F7 and G4 (S21 part 2; `net_checks`).
+    NetChecks { targets: NetCheckTargets },
+}
+
+/// What the network tests ask (`net_checks`), with the gateway symbolic.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetCheckTargets {
+    /// C5/C6: ask the gateway (NAT-PMP, PCP, UPnP).
+    pub gateway: bool,
+    /// F5: HTTPS sites.
+    pub https: Vec<String>,
+    /// D7.
+    pub large: Option<LargeTransfer>,
+    /// G4.
+    pub captive: Option<CaptiveCheck>,
+    /// F6.
+    pub quic: Vec<QuicTarget>,
+    /// F7.
+    pub ports: Vec<PortTarget>,
+    /// D9, run only with an IPv6 default route.
+    pub ipv6: Option<FamilyPair>,
+}
+
+impl NetCheckTargets {
+    /// Well-known endpoints only (DESIGN §15): `example.com`, Cloudflare's 1.1.1.1 and Google's
+    /// 8.8.8.8 (their resolvers' own web pages and ports), and the standard connectivity-check
+    /// URL of Android and Chrome OS for G4.
+    pub fn public() -> Self {
+        let port = |address: IpAddr, port| PortTarget { address, port };
+        NetCheckTargets {
+            gateway: true,
+            https: vec![
+                "https://example.com/".into(),
+                "https://one.one.one.one/".into(),
+                "https://dns.google/".into(),
+            ],
+            large: Some(LargeTransfer {
+                small: "https://example.com/".into(),
+                large: "https://one.one.one.one/".into(),
+                min_bytes: 32 * 1024,
+            }),
+            captive: Some(CaptiveCheck {
+                url: "http://connectivitycheck.gstatic.com/generate_204".into(),
+                expect_status: 204,
+            }),
+            quic: vec![
+                QuicTarget {
+                    address: CLOUDFLARE,
+                    port: 443,
+                    server_name: "one.one.one.one".into(),
+                },
+                QuicTarget {
+                    address: GOOGLE,
+                    port: 443,
+                    server_name: "dns.google".into(),
+                },
+            ],
+            ports: vec![
+                port(CLOUDFLARE, 80),
+                port(CLOUDFLARE, 443),
+                port(CLOUDFLARE, 853),
+                port(GOOGLE, 443),
+                port(GOOGLE, 853),
+            ],
+            ipv6: Some(FamilyPair {
+                v4: (CLOUDFLARE, 443).into(),
+                v6: (
+                    std::net::Ipv6Addr::new(0x2606, 0x4700, 0x4700, 0, 0, 0, 0, 0x1111),
+                    443,
+                )
+                    .into(),
+            }),
+        }
+    }
+
+    /// The most probes and requests a run sends.
+    pub fn max_packets(&self) -> u64 {
+        let gateway = if self.gateway { 4 + 8 } else { 0 };
+        gateway
+            + self.https.len() as u64
+            + if self.large.is_some() { 2 } else { 0 }
+            + if self.captive.is_some() { 1 } else { 0 }
+            + 2 * self.quic.len() as u64
+            + 2 * self.ports.len() as u64
+            + if self.ipv6.is_some() { 10 } else { 0 }
+    }
 }
 
 /// A server of the DNS tests, with a symbolic target.
@@ -212,6 +301,7 @@ impl Step {
                 2 * u64::from(TraceConfig::default().rounds) * u64::from(*max_hops)
             }
             StepKind::LossDirection => direction_packets(),
+            StepKind::NetChecks { targets } => targets.max_packets(),
             StepKind::DnsChecks { servers, names } => {
                 let config = DnsCheckConfig::new(Vec::new(), names.clone());
                 servers
@@ -464,6 +554,15 @@ impl DnsCheckTargets {
                     doh_path: None,
                     identity: None,
                 },
+                // C7: the router's own resolver, also when the system does not use it.
+                DnsServerDecl {
+                    server: Target::Gateway,
+                    role: ServerRole::Router,
+                    transports: vec![Transport::Udp, Transport::Tcp],
+                    tls_name: None,
+                    doh_path: None,
+                    identity: None,
+                },
                 cloudflare,
                 public(GOOGLE, "dns.google"),
             ],
@@ -484,24 +583,42 @@ impl DnsCheckTargets {
 
 /// The "Full diagnostics" suite (DESIGN §5.2; S21): the Quick scan, then the extended tests.
 pub fn full_diagnostics() -> Suite {
-    full_diagnostics_with(&QuickScanTargets::public(), &DnsCheckTargets::public())
+    full_diagnostics_with(
+        &QuickScanTargets::public(),
+        &DnsCheckTargets::public(),
+        &NetCheckTargets::public(),
+    )
 }
 
 /// The extended tests' time limit: one server's worst case (servers run at the same time).
 pub const DNS_CHECKS_LIMIT: Duration = Duration::from_secs(60);
+/// The network tests' time limit (they run next to the DNS tests).
+pub const NET_CHECKS_LIMIT: Duration = Duration::from_secs(45);
 
 /// [`full_diagnostics`] against other targets (the fault lab's).
-pub fn full_diagnostics_with(quick: &QuickScanTargets, dns: &DnsCheckTargets) -> Suite {
+pub fn full_diagnostics_with(
+    quick: &QuickScanTargets,
+    dns: &DnsCheckTargets,
+    net: &NetCheckTargets,
+) -> Suite {
     let mut suite = quick_scan_with(quick);
     suite.id = SuiteId::FullDiagnostics;
     suite.stages.push(Stage {
-        steps: vec![Step {
-            kind: StepKind::DnsChecks {
-                servers: dns.servers.clone(),
-                names: dns.names.clone(),
+        steps: vec![
+            Step {
+                kind: StepKind::DnsChecks {
+                    servers: dns.servers.clone(),
+                    names: dns.names.clone(),
+                },
+                time_limit: DNS_CHECKS_LIMIT,
             },
-            time_limit: DNS_CHECKS_LIMIT,
-        }],
+            Step {
+                kind: StepKind::NetChecks {
+                    targets: net.clone(),
+                },
+                time_limit: NET_CHECKS_LIMIT,
+            },
+        ],
     });
     suite.time_limit += DNS_CHECKS_LIMIT;
     suite
@@ -521,11 +638,12 @@ mod tests {
         assert!(full.worst_case_duration() <= Duration::from_secs(240));
         let config = DnsCheckConfig::new(Vec::new(), DnsCheckNames::public());
         assert!(config.worst_case_per_server() <= DNS_CHECKS_LIMIT);
-        // A few dozen queries per server on top of the Quick scan.
+        // A few dozen queries per server and the network tests on top of the Quick scan.
         let extra = full.max_packets() - quick.max_packets();
-        assert!((50..=200).contains(&extra), "{extra}");
+        assert!((100..=300).contains(&extra), "{extra}");
         let json = serde_json::to_string(&full).unwrap();
         assert!(json.contains(r#""step":"dns_checks""#), "{json}");
+        assert!(json.contains(r#""step":"net_checks""#), "{json}");
         assert_eq!(serde_json::from_str::<Suite>(&json).unwrap(), full);
     }
 

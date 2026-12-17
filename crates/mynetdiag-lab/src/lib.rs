@@ -31,10 +31,15 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use mynetdiag_core::scan::ScanReport;
-use mynetdiag_core::suite::{DnsCheckTargets, DnsServerDecl, QuickScanTargets, Suite, Target};
+use mynetdiag_core::suite::{
+    DnsCheckTargets, DnsServerDecl, NetCheckTargets, QuickScanTargets, Suite, Target,
+};
 use mynetdiag_probe::DnsRecordType;
 use mynetdiag_probe::dig::{DigQuery, DigResult, Transport};
 use mynetdiag_probe::dns_checks::{DnsCheckNames, IdentityQuery, LargeQuery, ServerRole};
+use mynetdiag_probe::net_checks::{
+    CaptiveCheck, FamilyPair, LargeTransfer, PortTarget, QuicTarget,
+};
 use mynetdiag_probe::{ProbeResult, ProbeSpec};
 use serde::{Deserialize, Serialize};
 
@@ -142,6 +147,16 @@ pub enum Scenario {
     DnssecOff,
     /// The ISP drops IP fragments.
     DnsFragments,
+    /// The router answers UPnP, NAT-PMP and PCP, reporting `wan` as its WAN address.
+    RouterIgd { wan: std::net::Ipv4Addr },
+    /// The router runs a DNS resolver of its own that answers after `delay_ms`.
+    RouterDns { delay_ms: u32 },
+    /// The router intercepts HTTPS from the LAN with an untrusted certificate.
+    TlsIntercept,
+    /// The ISP drops these TCP and UDP ports to the web server.
+    PortBlock { tcp: Vec<u16>, udp: Vec<u16> },
+    /// The ISP forwards no IPv6.
+    Ipv6Broken,
 }
 
 /// The name a scenario script uses for a DNS transport.
@@ -184,6 +199,30 @@ impl Scenario {
                 addr::HIJACK4.to_string(),
             ],
             Scenario::DnssecOff => vec!["dnssec-off".into()],
+            Scenario::RouterIgd { wan } => {
+                vec!["router-igd".into(), "--wan".into(), wan.to_string()]
+            }
+            Scenario::RouterDns { delay_ms } => {
+                vec!["router-dns".into(), "--delay".into(), delay_ms.to_string()]
+            }
+            Scenario::TlsIntercept => vec!["tls-intercept".into()],
+            Scenario::PortBlock { ref tcp, ref udp } => {
+                let list = |ports: &[u16]| {
+                    ports
+                        .iter()
+                        .map(u16::to_string)
+                        .collect::<Vec<_>>()
+                        .join(",")
+                };
+                vec![
+                    "port-block".into(),
+                    "--tcp".into(),
+                    list(tcp),
+                    "--udp".into(),
+                    list(udp),
+                ]
+            }
+            Scenario::Ipv6Broken => vec!["ipv6-broken".into()],
             Scenario::DnsFragments => vec!["dns-fragments".into()],
             Scenario::Baseline => return None,
             Scenario::Netem {
@@ -452,6 +491,26 @@ impl Lab {
 }
 
 impl Lab {
+    /// Runs the network tests of `config` on the computer with the `lab-net` binary at
+    /// `net_bin` (in this crate's tests: `env!("CARGO_BIN_EXE_lab-net")`).
+    pub fn net(
+        &self,
+        net_bin: impl AsRef<Path>,
+        config: &mynetdiag_probe::net_checks::NetCheckConfig,
+    ) -> Result<mynetdiag_probe::net_checks::NetCheckReport, LabError> {
+        let json = serde_json::to_string(config).map_err(|e| LabError::new(e.to_string()))?;
+        let output = self.run_in_host(net_bin.as_ref(), [json], Duration::from_secs(60))?;
+        if !output.status.success() {
+            return Err(LabError::new(format!(
+                "lab-net failed ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            )));
+        }
+        serde_json::from_slice(&output.stdout)
+            .map_err(|e| LabError::new(format!("lab-net output: {e}")))
+    }
+
     /// Runs `queries` one after another on the computer with the `lab-dig` binary at `dig_bin`
     /// (in this crate's tests: `env!("CARGO_BIN_EXE_lab-dig")`) and returns one result each.
     pub fn dig(
@@ -626,6 +685,15 @@ pub fn lab_dns_targets() -> DnsCheckTargets {
                 doh_path: None,
                 identity: None,
             },
+            // C7: the router's resolver (only the `router-dns` scenario runs one).
+            DnsServerDecl {
+                server: Target::Gateway,
+                role: ServerRole::Router,
+                transports: vec![Transport::Udp, Transport::Tcp],
+                tls_name: None,
+                doh_path: None,
+                identity: None,
+            },
             DnsServerDecl {
                 server: Target::Address {
                     address: addr::WEB4.into(),
@@ -655,6 +723,44 @@ pub fn lab_dns_targets() -> DnsCheckTargets {
                 udp_size: 4096,
             },
         },
+    }
+}
+
+/// The network tests of the Full diagnostics against the lab (S21 part 2): the router, the web
+/// server's HTTPS, downloads, connectivity check, QUIC and ports, and IPv4 against IPv6.
+pub fn lab_net_targets() -> NetCheckTargets {
+    let web: std::net::IpAddr = addr::WEB4.into();
+    let port = |port| PortTarget { address: web, port };
+    NetCheckTargets {
+        gateway: true,
+        https: vec![
+            format!("https://{}/small", addr::WWW_NAME),
+            format!("https://{}/small", addr::WEB4),
+        ],
+        large: Some(LargeTransfer {
+            small: format!("http://{}/small", addr::WEB4),
+            large: format!("http://{}/big", addr::WEB4),
+            min_bytes: addr::BIG_BODY_LEN as u64,
+        }),
+        captive: Some(CaptiveCheck {
+            url: format!("http://{}/generate_204", addr::WEB4),
+            expect_status: 204,
+        }),
+        quic: vec![QuicTarget {
+            address: web,
+            port: addr::HTTPS_PORT,
+            server_name: addr::WWW_NAME.into(),
+        }],
+        ports: vec![
+            port(addr::HTTP_PORT),
+            port(addr::HTTPS_PORT),
+            port(853),
+            port(addr::ECHO_PORT),
+        ],
+        ipv6: Some(FamilyPair {
+            v4: (addr::WEB4, addr::HTTPS_PORT).into(),
+            v6: (addr::WEB6, addr::HTTPS_PORT).into(),
+        }),
     }
 }
 

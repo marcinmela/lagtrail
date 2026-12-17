@@ -11,6 +11,9 @@
 //! address (`lab/servers/labsrv.py`), so the lab zone is defined in one place. Python's standard
 //! library has no QUIC, hence a Rust binary. Every connection and upstream exchange has a time
 //! limit.
+//!
+//! With `--alpn h3 --port 443` it is the web server's HTTP/3 endpoint for the QUIC test (F6,
+//! S21 part 2): it completes the handshake and holds the connection until the client closes it.
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -27,6 +30,8 @@ const LIMIT: Duration = Duration::from_secs(10);
 
 struct Args {
     listen: IpAddr,
+    port: u16,
+    alpn: String,
     cert: PathBuf,
     key: PathBuf,
     ready: PathBuf,
@@ -37,6 +42,8 @@ fn args() -> Option<Args> {
     let mut cert = None;
     let mut key = None;
     let mut ready = None;
+    let mut port = 853;
+    let mut alpn = "doq".to_string();
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next()?;
@@ -45,11 +52,15 @@ fn args() -> Option<Args> {
             "--cert" => cert = Some(value.into()),
             "--key" => key = Some(value.into()),
             "--ready" => ready = Some(value.into()),
+            "--port" => port = value.parse().ok()?,
+            "--alpn" => alpn = value,
             _ => return None,
         }
     }
     Some(Args {
         listen: listen?,
+        port,
+        alpn,
         cert: cert?,
         key: key?,
         ready: ready?,
@@ -58,7 +69,10 @@ fn args() -> Option<Args> {
 
 fn main() -> ExitCode {
     let Some(args) = args() else {
-        eprintln!("usage: lab-doq --listen <address> --cert <pem> --key <pem> --ready <file>");
+        eprintln!(
+            "usage: lab-doq --listen <address> [--port 853] [--alpn doq|h3] --cert <pem> \
+             --key <pem> --ready <file>"
+        );
         return ExitCode::from(2);
     };
     let runtime = match tokio::runtime::Builder::new_current_thread()
@@ -91,10 +105,11 @@ async fn serve(args: Args) -> Result<(), Error> {
         .with_protocol_versions(&[&rustls::version::TLS13])?
         .with_no_client_auth()
         .with_single_cert(certs, key)?;
-    tls.alpn_protocols = vec![b"doq".to_vec()];
+    tls.alpn_protocols = vec![args.alpn.as_bytes().to_vec()];
     let crypto = quinn::crypto::rustls::QuicServerConfig::try_from(tls)?;
     let config = quinn::ServerConfig::with_crypto(Arc::new(crypto));
-    let endpoint = quinn::Endpoint::server(config, SocketAddr::new(args.listen, 853))?;
+    let endpoint = quinn::Endpoint::server(config, SocketAddr::new(args.listen, args.port))?;
+    let doq = args.alpn == "doq";
     std::fs::write(&args.ready, b"")?;
     let upstream = SocketAddr::new(args.listen, 53);
     while let Some(incoming) = endpoint.accept().await {
@@ -102,6 +117,11 @@ async fn serve(args: Args) -> Result<(), Error> {
             let Ok(Ok(connection)) = tokio::time::timeout(LIMIT, incoming).await else {
                 return;
             };
+            if !doq {
+                // HTTP/3: the handshake is the test; hold the connection until it closes.
+                let _ = tokio::time::timeout(LIMIT, connection.closed()).await;
+                return;
+            }
             while let Ok(Ok((send, recv))) =
                 tokio::time::timeout(LIMIT, connection.accept_bi()).await
             {

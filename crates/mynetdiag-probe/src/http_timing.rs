@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use http_body_util::{BodyExt, Empty};
+use http_body_util::BodyExt;
 use hyper::body::Bytes;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -56,6 +56,21 @@ pub struct HttpSpec {
     pub timeout: Duration,
     /// The most body bytes read.
     pub max_body: u64,
+    /// Send this body with `POST` instead of `method` (S21: SOAP to a router's UPnP service).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post: Option<PostBody>,
+    /// Keep the body read in [`HttpResult::body`] (S21: a router's UPnP description).
+    #[serde(default)]
+    pub keep_body: bool,
+}
+
+/// A request body and its headers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PostBody {
+    pub content_type: String,
+    /// Extra headers, e.g. `SOAPAction`.
+    pub headers: Vec<(String, String)>,
+    pub data: Vec<u8>,
 }
 
 impl HttpSpec {
@@ -65,6 +80,8 @@ impl HttpSpec {
             method: HttpMethod::Get,
             timeout: DEFAULT_TIMEOUT,
             max_body: DEFAULT_MAX_BODY,
+            post: None,
+            keep_body: false,
         }
     }
 }
@@ -160,6 +177,9 @@ pub struct HttpResult {
     /// Body bytes read, and whether more were left unread.
     pub body_bytes: u64,
     pub body_truncated: bool,
+    /// The body read, with [`HttpSpec::keep_body`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<Vec<u8>>,
 }
 
 impl HttpResult {
@@ -177,7 +197,13 @@ impl HttpResult {
             content_length: None,
             body_bytes: 0,
             body_truncated: false,
+            body: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn default_for_tests() -> Self {
+        Self::empty()
     }
 
     pub fn is_ok(&self) -> bool {
@@ -406,18 +432,29 @@ async fn exchange<S>(
         inner: stream,
         marks: marks.clone(),
     });
-    let method = match spec.method {
-        HttpMethod::Get => hyper::Method::GET,
-        HttpMethod::Head => hyper::Method::HEAD,
+    let method = match (&spec.post, spec.method) {
+        (Some(_), _) => hyper::Method::POST,
+        (None, HttpMethod::Get) => hyper::Method::GET,
+        (None, HttpMethod::Head) => hyper::Method::HEAD,
     };
-    let request = hyper::Request::builder()
+    let mut builder = hyper::Request::builder()
         .method(method)
         .uri(target.path.as_str())
         .header(header::HOST, target.authority.as_str())
         .header(header::USER_AGENT, USER_AGENT)
         .header(header::ACCEPT, "*/*")
-        .header(header::CONNECTION, "close")
-        .body(Empty::<Bytes>::new());
+        .header(header::CONNECTION, "close");
+    let payload = match &spec.post {
+        Some(post) => {
+            builder = builder.header(header::CONTENT_TYPE, post.content_type.as_str());
+            for (name, value) in &post.headers {
+                builder = builder.header(name.as_str(), value.as_str());
+            }
+            Bytes::copy_from_slice(&post.data)
+        }
+        None => Bytes::new(),
+    };
+    let request = builder.body(http_body_util::Full::new(payload));
     let request = match request {
         Ok(request) => request,
         Err(err) => return set_error(state, HttpErrorKind::InvalidUrl, Some(err.to_string())),
@@ -497,7 +534,12 @@ async fn exchange<S>(
                         if let Some(sink) = sink {
                             sink.lock().unwrap_or_else(|e| e.into_inner()).extend_from_slice(data);
                         }
-                        update(state, |r, _| r.body_bytes = read);
+                        update(state, |r, _| {
+                            r.body_bytes = read;
+                            if spec.keep_body {
+                                r.body.get_or_insert_with(Vec::new).extend_from_slice(data);
+                            }
+                        });
                         if read >= spec.max_body {
                             update(state, |r, _| r.body_truncated = true);
                             break;

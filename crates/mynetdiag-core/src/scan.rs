@@ -24,6 +24,7 @@ use mynetdiag_probe::direction::{
 };
 use mynetdiag_probe::dns_checks::{self, DnsCheckConfig, DnsCheckReport, DnsServer, ServerRole};
 use mynetdiag_probe::flow::{self, FlowGroup, FlowTestConfig, FlowTestReport, FlowVerdict};
+use mynetdiag_probe::net_checks::{self, NetCheckConfig, NetCheckReport};
 use mynetdiag_probe::trace::{
     self, DeadFlowPath, HopPacer, PathAnalysis, PathTrace, RttStats, TraceConfig,
 };
@@ -36,8 +37,8 @@ use tokio::time::Instant;
 
 use crate::fingerprint::{self, Fingerprint, FingerprintField, LocalFingerprint};
 use crate::suite::{
-    DnsServerDecl, FINAL_CHECK_LIMIT, FINGERPRINT_LIMIT, MAX_SYSTEM_DNS, Step, StepKind, Suite,
-    SuiteId, Target,
+    DnsServerDecl, FINAL_CHECK_LIMIT, FINGERPRINT_LIMIT, MAX_SYSTEM_DNS, NetCheckTargets, Step,
+    StepKind, Suite, SuiteId, Target,
 };
 use crate::wifi::{self, Radio, RunWifi, WifiRead};
 
@@ -309,6 +310,10 @@ pub enum StepResult {
     /// The extended DNS tests (S21).
     DnsChecks {
         report: DnsCheckReport,
+    },
+    /// The extended network tests (S21 part 2).
+    NetChecks {
+        report: NetCheckReport,
     },
 }
 
@@ -663,10 +668,11 @@ fn failed(reason: StepFailure) -> StepOutput {
     (StepStatus::Failed(reason), None, Side::None)
 }
 
-/// The addresses of a symbolic target, or why there are none.
 /// The DNS tests' servers: each declaration resolved, an address tested once (the first
-/// declaration of it wins, but the system role and every transport are kept).
+/// declaration of it wins, but the system role and every transport are kept). The gateway is
+/// marked (C7).
 fn dns_servers(decls: &[DnsServerDecl], local: &LocalFingerprint) -> Vec<DnsServer> {
+    let gateway = local.gateway();
     let mut servers: Vec<DnsServer> = Vec::new();
     for decl in decls {
         let Ok(addresses) = resolve(&decl.server, local) else {
@@ -691,12 +697,41 @@ fn dns_servers(decls: &[DnsServerDecl], local: &LocalFingerprint) -> Vec<DnsServ
                 tls_name: decl.tls_name.clone(),
                 doh_path: decl.doh_path.clone(),
                 identity: decl.identity.clone(),
+                gateway: gateway == Some(address),
             });
         }
     }
     servers
 }
 
+/// The network tests of `targets` on this network: the gateway if it may be asked (IPv4, the
+/// Local Network permission), IPv6 only with an IPv6 default route.
+fn net_config(targets: &NetCheckTargets, local: &LocalFingerprint) -> (NetCheckConfig, bool) {
+    let gateway = if targets.gateway {
+        resolve(&Target::Gateway, local)
+            .ok()
+            .and_then(|g| g.first().copied())
+            .and_then(|g| match g {
+                IpAddr::V4(v4) => Some(v4),
+                IpAddr::V6(_) => None,
+            })
+    } else {
+        None
+    };
+    let ipv6_route = local.gateways.iter().any(IpAddr::is_ipv6);
+    let config = NetCheckConfig {
+        gateway,
+        https: targets.https.clone(),
+        large: targets.large.clone(),
+        captive: targets.captive.clone(),
+        quic: targets.quic.clone(),
+        ports: targets.ports.clone(),
+        ipv6: targets.ipv6.filter(|_| ipv6_route),
+    };
+    (config, ipv6_route)
+}
+
+/// The addresses of a symbolic target, or why there are none.
 fn resolve(target: &Target, local: &LocalFingerprint) -> Result<Vec<IpAddr>, SkipReason> {
     match target {
         Target::Address { address } => Ok(vec![*address]),
@@ -875,6 +910,12 @@ async fn step_work<R: ProbeRunner, E: ScanEnv>(
             let config = DnsCheckConfig::new(servers, names.clone());
             let report = dns_checks::run(runner, &config, cancel).await;
             done(StepResult::DnsChecks { report })
+        }
+        StepKind::NetChecks { targets } => {
+            let (config, ipv6_route) = net_config(targets, local);
+            let mut report = net_checks::run(runner, &config, cancel).await;
+            report.ipv6_route = Some(ipv6_route);
+            done(StepResult::NetChecks { report })
         }
         StepKind::LossDirection => {
             let Some((group, dead, alive)) = state.flow_test.as_ref().and_then(dead_and_alive)

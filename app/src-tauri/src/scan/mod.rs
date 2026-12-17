@@ -194,7 +194,11 @@ pub fn suite_for(id: SuiteId, options: ScanOptions) -> Suite {
             } else {
                 dns.without_identity()
             };
-            suite::full_diagnostics_with(&QuickScanTargets::public(), &dns)
+            suite::full_diagnostics_with(
+                &QuickScanTargets::public(),
+                &dns,
+                &suite::NetCheckTargets::public(),
+            )
         }
     }
 }

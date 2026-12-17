@@ -14,12 +14,16 @@ use mynetdiag_core::scan::{
 };
 use mynetdiag_core::suite::{Probe, StepKind, Target};
 use mynetdiag_platform::permissions::PermissionState;
+use std::time::Duration;
+
 use mynetdiag_probe::dig::Transport;
 use mynetdiag_probe::direction::LossDirection;
 use mynetdiag_probe::dns_checks::{
     DnssecVerdict, IdentityVerdict, LargeVerdict, ServerReport, ServerRole, TransportResult,
 };
 use mynetdiag_probe::flow::{FlowTestReport, FlowVerdict, GroupVerdict};
+use mynetdiag_probe::http_timing::HttpErrorKind;
+use mynetdiag_probe::net_checks::{CaptiveVerdict, PortState, TransferVerdict};
 use mynetdiag_probe::trace::{HopVerdict, PathAnalysis, PathTrace};
 use mynetdiag_probe::{ErrorCode, ProbeStatus};
 use serde::{Deserialize, Serialize};
@@ -263,6 +267,41 @@ pub enum Fact {
     DnsLargeUdpLost,
     /// Resolvers that truncate and cannot be asked over TCP (E8).
     DnsTcpFallbackBroken,
+    // The extended network tests (C5–C7, D7, D9, F5–F7, G4; S21 part 2).
+    /// The router reports a WAN address in the shared range 100.64.0.0/10 (C6).
+    RouterWanCgnat,
+    /// The router reports a private WAN address (C6).
+    RouterWanPrivate,
+    /// A router beyond the gateway answered the traceroute from 100.64.0.0/10 (C6).
+    TraceCgnatHop,
+    /// Queries the gateway's own resolver answered (C7).
+    RouterDnsAnswered,
+    /// Queries it did not answer (C7).
+    RouterDnsLost,
+    /// Its median time (C7).
+    RouterDnsMs,
+    /// How much slower it is than the fastest public resolver (C7).
+    RouterDnsSlowerMs,
+    /// Its time divided by the fastest public resolver's (C7).
+    RouterDnsRatio,
+    /// A large download stalled after the small one arrived (D7).
+    LargeTransferStalled,
+    /// The computer has an IPv6 default route (D9).
+    Ipv6Route,
+    /// TCP connects over IPv4 that opened (D9).
+    Ipv4Answered,
+    /// TCP connects over IPv6 that opened (D9).
+    Ipv6Answered,
+    /// How much slower IPv6 connects than IPv4 (D9).
+    Ipv6SlowerMs,
+    /// HTTPS sites whose certificate the system did not accept (F5).
+    HttpsCertificateRejected,
+    /// QUIC endpoints that did not answer while TCP to them did (F6).
+    QuicBlocked,
+    /// Ports that got no answer at an address where another port opened (F7).
+    PortsFiltered,
+    /// The connectivity check got another answer: a login page (G4).
+    CaptivePortal,
     // Latency under load (F3, S22): from a speed test, not from a scan.
     /// The median round trip while idle.
     LoadIdleRtt,
@@ -280,7 +319,7 @@ pub enum Fact {
 }
 
 impl Fact {
-    pub const ALL: [Fact; 84] = [
+    pub const ALL: [Fact; 101] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -356,6 +395,23 @@ impl Fact {
         Fact::PublicDnsValidating,
         Fact::DnsLargeUdpLost,
         Fact::DnsTcpFallbackBroken,
+        Fact::RouterWanCgnat,
+        Fact::RouterWanPrivate,
+        Fact::TraceCgnatHop,
+        Fact::RouterDnsAnswered,
+        Fact::RouterDnsLost,
+        Fact::RouterDnsMs,
+        Fact::RouterDnsSlowerMs,
+        Fact::RouterDnsRatio,
+        Fact::LargeTransferStalled,
+        Fact::Ipv6Route,
+        Fact::Ipv4Answered,
+        Fact::Ipv6Answered,
+        Fact::Ipv6SlowerMs,
+        Fact::HttpsCertificateRejected,
+        Fact::QuicBlocked,
+        Fact::PortsFiltered,
+        Fact::CaptivePortal,
         Fact::LoadIdleRtt,
         Fact::LoadIncrease,
         Fact::LoadDownIncrease,
@@ -481,6 +537,8 @@ pub fn extract(report: &ScanReport) -> Facts {
     direction(report, &mut facts);
     radio(report, local, &mut facts);
     dns_checks(report, &mut facts);
+    router_dns(report, &mut facts);
+    net_checks(report, &mut facts);
     facts
 }
 
@@ -912,6 +970,182 @@ fn dns_checks(report: &ScanReport, facts: &mut Facts) {
             .count();
         facts.set(Fact::DnsLargeUdpLost, count(lost), step);
         facts.set(Fact::DnsTcpFallbackBroken, count(broken), step);
+    }
+}
+
+/// C7: the gateway's own resolver against the fastest public one, from the DNS tests. Left out
+/// when the gateway answered no query (most routers that are not the system's resolver run none).
+fn router_dns(report: &ScanReport, facts: &mut Facts) {
+    let Some((i, checks)) = steps(report).find_map(|(i, step)| match &step.result {
+        Some(StepResult::DnsChecks { report }) => Some((i, report)),
+        _ => None,
+    }) else {
+        return;
+    };
+    let step = Some(i);
+    let Some(router) = checks.servers.iter().find(|s| s.gateway) else {
+        return;
+    };
+    let udp = router.transport(Transport::Udp);
+    let late = router.late.as_ref();
+    let answered = udp.map_or(0, |t| u64::from(t.answered))
+        + late.map_or(0, |l| u64::from(l.answered + l.late));
+    if answered == 0 {
+        return;
+    }
+    let lost = udp.map_or(0, |t| u64::from(t.attempts - t.answered - t.not_measured))
+        + late.map_or(0, |l| u64::from(l.lost));
+    facts.set(Fact::RouterDnsAnswered, Value::Count(answered), step);
+    facts.set(Fact::RouterDnsLost, Value::Count(lost), step);
+    let ms = |d: Duration| d.as_millis() as u64;
+    let Some(router_ms) = udp.and_then(|t| t.rtt).map(ms) else {
+        return;
+    };
+    facts.set(Fact::RouterDnsMs, Value::Millis(router_ms), step);
+    let best_public = checks
+        .servers
+        .iter()
+        .filter(|s| s.role == ServerRole::Public && !s.gateway)
+        .filter_map(|s| s.transport(Transport::Udp).and_then(|t| t.rtt))
+        .map(ms)
+        .min();
+    if let Some(public_ms) = best_public {
+        facts.set(
+            Fact::RouterDnsSlowerMs,
+            Value::Millis(router_ms.saturating_sub(public_ms)),
+            step,
+        );
+        facts.set(
+            Fact::RouterDnsRatio,
+            Value::Ratio(router_ms as f64 / public_ms.max(1) as f64),
+            step,
+        );
+    }
+}
+
+fn shared_address(ip: IpAddr) -> bool {
+    matches!(ip, IpAddr::V4(v4) if v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]))
+}
+
+fn private_address(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => v4.is_private(),
+        IpAddr::V6(v6) => (v6.segments()[0] & 0xfe00) == 0xfc00,
+    }
+}
+
+/// C5/C6, D7, D9, F5–F7 and G4, from the network tests and the Quick scan's traceroute.
+fn net_checks(report: &ScanReport, facts: &mut Facts) {
+    // C6 from the traceroute: a shared (carrier-grade NAT) address beyond the gateway.
+    let sweeps = traces(report);
+    if let Some(&(first, ..)) = sweeps.first() {
+        let cgnat = sweeps.iter().any(|(_, _, t)| {
+            t.analysis
+                .hops
+                .iter()
+                .filter(|h| h.ttl >= 2)
+                .flat_map(|h| &h.responders)
+                .any(|r| shared_address(r.addr))
+        });
+        facts.set(Fact::TraceCgnatHop, Value::Flag(cgnat), Some(first));
+    }
+    let Some((i, net)) = steps(report).find_map(|(i, step)| match &step.result {
+        Some(StepResult::NetChecks { report }) => Some((i, report)),
+        _ => None,
+    }) else {
+        return;
+    };
+    let step = Some(i);
+    let count = |n: usize| Value::Count(n as u64);
+    if let Some(wan) = net.gateway.as_ref().and_then(|g| g.wan_address()) {
+        facts.set(Fact::RouterWanCgnat, Value::Flag(shared_address(wan)), step);
+        facts.set(
+            Fact::RouterWanPrivate,
+            Value::Flag(private_address(wan)),
+            step,
+        );
+    }
+    if let Some(large) = &net.large
+        && large.verdict != TransferVerdict::Undetermined
+    {
+        facts.set(
+            Fact::LargeTransferStalled,
+            Value::Flag(large.verdict == TransferVerdict::Stalled),
+            step,
+        );
+    }
+    if let Some(route) = net.ipv6_route {
+        facts.set(Fact::Ipv6Route, Value::Flag(route), step);
+    }
+    if let Some(f) = &net.ipv6 {
+        facts.set(
+            Fact::Ipv4Answered,
+            Value::Count(u64::from(f.v4.answered)),
+            step,
+        );
+        facts.set(
+            Fact::Ipv6Answered,
+            Value::Count(u64::from(f.v6.answered)),
+            step,
+        );
+        if let (Some(v4), Some(v6)) = (f.v4.median, f.v6.median) {
+            facts.set(
+                Fact::Ipv6SlowerMs,
+                Value::Millis(v6.saturating_sub(v4).as_millis() as u64),
+                step,
+            );
+        }
+    }
+    let judged: Vec<_> = net
+        .https
+        .iter()
+        .filter(|h| h.ok() || h.error.is_some())
+        .collect();
+    if !judged.is_empty() {
+        let rejected = judged
+            .iter()
+            .filter(|h| {
+                h.error
+                    .as_ref()
+                    .is_some_and(|e| e.kind == HttpErrorKind::Certificate)
+            })
+            .count();
+        facts.set(Fact::HttpsCertificateRejected, count(rejected), step);
+    }
+    let quic: Vec<_> = net
+        .quic
+        .iter()
+        .filter(|q| q.tcp_answers == Some(true))
+        .collect();
+    if !quic.is_empty() {
+        let blocked = quic
+            .iter()
+            .filter(|q| q.result.status == ProbeStatus::Timeout)
+            .count();
+        facts.set(Fact::QuicBlocked, count(blocked), step);
+    }
+    let reachable: BTreeSet<IpAddr> = net
+        .ports
+        .iter()
+        .filter(|p| matches!(p.state, PortState::Open | PortState::Closed))
+        .map(|p| p.target.address)
+        .collect();
+    if !reachable.is_empty() {
+        let filtered = net
+            .ports
+            .iter()
+            .filter(|p| p.state == PortState::Filtered && reachable.contains(&p.target.address))
+            .count();
+        facts.set(Fact::PortsFiltered, count(filtered), step);
+    }
+    if let Some(c) = &net.captive
+        && c.verdict != CaptiveVerdict::Undetermined
+    {
+        facts.set(
+            Fact::CaptivePortal,
+            Value::Flag(c.verdict == CaptiveVerdict::Portal),
+            step,
+        );
     }
 }
 

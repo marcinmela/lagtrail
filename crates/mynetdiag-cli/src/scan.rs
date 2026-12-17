@@ -107,7 +107,11 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
         } else {
             dns.without_identity()
         };
-        suite::full_diagnostics_with(&suite::QuickScanTargets::public(), &dns)
+        suite::full_diagnostics_with(
+            &suite::QuickScanTargets::public(),
+            &dns,
+            &suite::NetCheckTargets::public(),
+        )
     } else {
         suite::quick_scan()
     };

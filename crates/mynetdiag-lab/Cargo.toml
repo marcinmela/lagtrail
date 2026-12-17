@@ -31,6 +31,11 @@ path = "src/bin/lab-probe.rs"
 name = "lab-dig"
 path = "src/bin/lab-dig.rs"
 
+# Runs the network tests (router, HTTPS, QUIC, ports, IPv6…) on the lab's computer (`Lab::net`).
+[[bin]]
+name = "lab-net"
+path = "src/bin/lab-net.rs"
+
 # The lab's DNS over QUIC server, started by `lab.sh up --doq` in the internet's namespace (S21).
 [[bin]]
 name = "lab-doq"

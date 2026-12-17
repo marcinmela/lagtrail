@@ -40,6 +40,8 @@ pub enum ServerRole {
     System,
     /// A public resolver, the reference.
     Public,
+    /// The gateway's own resolver, when the system does not use it (C7, S21).
+    Router,
 }
 
 /// A question whose answer says who is on the other end (E5), e.g. Cloudflare's
@@ -67,6 +69,9 @@ pub struct DnsServer {
     /// E5's question for this server, if it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity: Option<IdentityQuery>,
+    /// The server is the gateway (C7: the router's resolver, whatever its role).
+    #[serde(default)]
+    pub gateway: bool,
 }
 
 /// A large answer to ask for (E8).
@@ -221,6 +226,7 @@ pub struct CacheResult {
 /// E4: answers within the timeout, late, or never.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LateResult {
+    /// Measured queries; those neither answered, late nor lost got an error.
     pub sent: u16,
     pub answered: u16,
     pub late: u16,
@@ -330,6 +336,9 @@ pub struct LargeResult {
 pub struct ServerReport {
     pub address: IpAddr,
     pub role: ServerRole,
+    /// The server is the gateway (C7).
+    #[serde(default)]
+    pub gateway: bool,
     pub transports: Vec<TransportResult>,
     pub cache: Option<CacheResult>,
     pub late: Option<LateResult>,
@@ -372,7 +381,9 @@ pub async fn run<R: ProbeRunner>(
     }
 }
 
-async fn join_all<F: std::future::Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Output> {
+pub(crate) async fn join_all<F: std::future::Future>(
+    futures: impl IntoIterator<Item = F>,
+) -> Vec<F::Output> {
     let futures: Vec<_> = futures.into_iter().map(Box::pin).collect();
     let mut outputs: Vec<Option<F::Output>> = futures.iter().map(|_| None).collect();
     let mut pending: Vec<_> = futures.into_iter().enumerate().collect();
@@ -423,6 +434,7 @@ async fn run_server<R: ProbeRunner>(
     let mut report = ServerReport {
         address: server.address,
         role: server.role,
+        gateway: server.gateway,
         transports,
         cache,
         late,
@@ -585,9 +597,10 @@ async fn late<R: ProbeRunner>(
     if measured_results.is_empty() {
         return None;
     }
+    // An answer is `ok`; an error (port unreachable, refused) is neither an answer nor loss.
     let answered = measured_results
         .iter()
-        .filter(|r| r.status != ProbeStatus::Timeout)
+        .filter(|r| r.status == ProbeStatus::Ok)
         .count() as u16;
     let late_rtts: Vec<Duration> = measured_results
         .iter()
@@ -595,11 +608,15 @@ async fn late<R: ProbeRunner>(
         .filter_map(|r| r.late)
         .collect();
     let late = late_rtts.len() as u16;
+    let lost = measured_results
+        .iter()
+        .filter(|r| r.status == ProbeStatus::Timeout && r.late.is_none())
+        .count() as u16;
     Some(LateResult {
         sent: measured_results.len() as u16,
         answered,
         late,
-        lost: measured_results.len() as u16 - answered - late,
+        lost,
         late_after: median(late_rtts),
         timeout: config.late_timeout,
     })

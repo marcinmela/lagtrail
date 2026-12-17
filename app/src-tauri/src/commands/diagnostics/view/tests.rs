@@ -257,3 +257,13 @@ fn a_cut_short_run_is_partial_and_steps_that_did_not_run_say_why() {
     assert_eq!(state(WizardStepId::LossDirection), StepState::NotNeeded);
     assert_eq!(view.fingerprint, FingerprintCheck::NotChecked);
 }
+
+/// A next step missing from `EFFORT` would sort before all others (`position` is `None`).
+#[test]
+fn every_next_step_has_its_place_in_the_effort_order_once() {
+    for next in Next::ALL {
+        let places = EFFORT.iter().filter(|e| **e == next).count();
+        assert_eq!(places, 1, "{next:?} is in EFFORT {places} times");
+    }
+    assert_eq!(EFFORT.len(), Next::ALL.len());
+}

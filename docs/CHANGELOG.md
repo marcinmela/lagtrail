@@ -4,6 +4,38 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S21, part 2: router, route and service tests (2026-12-17)
+
+- `mynetdiag_probe::net_checks` (ADR 026 §8), a step of the Full diagnostics next to the DNS
+  tests:
+  - **C5 the router:** NAT-PMP and PCP (UDP 5351) and UPnP IGD (SSDP, description, SOAP), using
+    only the gateway's answers, read-only: model, WAN address, uptime;
+  - **C6** carrier-grade NAT or a double NAT, from the router's WAN address and the traceroute;
+  - **C7** the router's own resolver as a third DNS role, against the fastest public resolver;
+  - **D7** a path MTU black hole (a large download stalls after a small one arrived);
+  - **D9** IPv4 against IPv6 TCP connects, when there is an IPv6 route;
+  - **F5** HTTPS timings and certificates the system refuses (TLS interception);
+  - **F6** a QUIC (HTTP/3) handshake next to TCP; **F7** blocked outgoing ports;
+  - **G4** a captive portal, from Google's connectivity check
+    (`http://connectivitycheck.gstatic.com/generate_204`).
+- Every address the network tests contact is named in `mynetdiag scan --help` (a test keeps it
+  in step with the code), and the operators in the Full diagnostics' hint.
+- `http_timing` sends POST bodies and can keep the response body (SOAP, the UPnP description).
+- Diagnosis: 17 facts and 11 findings (problems `captive_portal`, `ipv6_broken`,
+  `router_dns_failing`, `router_dns_slow`, `tls_intercepted`, `pmtu_black_hole`; notes
+  `ipv6_slower`, `cgnat`, `double_nat`, `quic_blocked`, `ports_blocked`), a new stage
+  `Services`, EN and PL texts.
+- Diagnostics tab: a **Network tests** card; the DNS tests card names the router's own resolver.
+- Fix: S20's next steps "move closer" and "check the Wi-Fi channel" were missing from the effort
+  order and sorted first in "Suggested next steps"; a test now requires every next step there.
+- Fix (part 1): an E4 query that got an error was counted as an answer.
+- Fault lab: a fake router "ExampleNet EX-1000" (UPnP, NAT-PMP, PCP), HTTP/3 in `lab-doq`,
+  `/generate_204`, the `lab-net` binary; scenarios `router-igd`, `router-dns`, `tls-intercept`,
+  `port-block` and `ipv6-broken`; `tests/network.rs` and new Full-diagnostics cases in
+  `tests/diagnosis.rs`.
+- Merged with S20 and S22: stage order Run, Permissions, Local, Gateway, Internet, Loss, Load,
+  DNS, Services, Radio, Verdict.
+
 ### S22: Speed test and bufferbloat (2026-12-17)
 
 - **Speed test in the Tools tab** (DESIGN §7 F2–F4, ADR 027). It measures:

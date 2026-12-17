@@ -7,7 +7,7 @@ diagnostics-scan-title = Quick scan
 diagnostics-scan-help = Takes 1–3 minutes. Tests this computer, the router, the internet provider and DNS, and explains what it found.
 diagnostics-scan-start = Run quick scan
 diagnostics-scan-start-full = Run full diagnostics
-diagnostics-scan-full-help = The full diagnostics also test DNS: protocols (TCP, DNS over TLS, HTTPS and QUIC), caching, late answers, interception, rewritten errors, DNSSEC and large answers. About one minute more.
+diagnostics-scan-full-help = The full diagnostics also test DNS: protocols (TCP, DNS over TLS, HTTPS and QUIC), caching, late answers, interception, rewritten errors, DNSSEC and large answers. They also test the network: the router (UPnP, NAT-PMP, PCP), path MTU, IPv6, HTTPS, QUIC, outgoing ports and login pages, against example.com, Cloudflare (1.1.1.1), Google (8.8.8.8) and Google's connectivity check. About one minute more.
 diagnostics-scan-stop = Stop
 diagnostics-scan-finished-saved = The scan has finished and its results are saved.
 diagnostics-scan-finished-not-saved = The scan has finished, but its results could not be saved.
@@ -159,6 +159,7 @@ diagnostics-dns-title = DNS tests
 diagnostics-dns-server = DNS server
 diagnostics-dns-role-system = this computer's
 diagnostics-dns-role-public = public
+diagnostics-dns-role-router = the router's
 diagnostics-dns-udp = UDP
 diagnostics-dns-tcp = TCP
 diagnostics-dns-dot = DoT
@@ -186,3 +187,45 @@ diagnostics-dns-dnssec-not-validating = Does not check DNSSEC signatures
 diagnostics-dns-large-ok = Large answers arrive
 diagnostics-dns-large-udp-lost = Large answers are lost over UDP
 diagnostics-dns-large-tcp-broken = Shortened answers cannot be fetched over TCP
+
+## Network tests (Full diagnostics, S21 part 2)
+
+diagnostics-net-title = Network tests
+diagnostics-net-test = Test
+diagnostics-net-result = Result
+diagnostics-net-not-tested = –
+diagnostics-net-works = works
+diagnostics-net-failed = failed
+diagnostics-net-no-answer = no answer
+# $ms – milliseconds
+diagnostics-net-ms = { $ms } ms
+diagnostics-net-router = Router (UPnP, NAT-PMP, PCP)
+diagnostics-net-router-silent = Answered none of UPnP, NAT-PMP and PCP
+diagnostics-net-router-unnamed = Did not give its model
+# $protocols – the protocols the router answered, e.g. "UPnP, NAT-PMP"
+diagnostics-net-router-protocols = Answered: { $protocols }
+diagnostics-net-wan-public = Internet side: a public address
+diagnostics-net-wan-shared = Internet side: a shared address (carrier-grade NAT)
+diagnostics-net-wan-private = Internet side: a private address (a second router in front)
+# $hours – whole hours
+diagnostics-net-uptime-hours = Running for { $hours } h
+# $days, $hours – whole days and the hours left over
+diagnostics-net-uptime-days = Running for { $days } d { $hours } h
+diagnostics-net-captive = Login page (captive portal)
+diagnostics-net-captive-open = none
+diagnostics-net-captive-portal = a login page answered
+diagnostics-net-https = HTTPS
+diagnostics-net-https-certificate = certificate not accepted
+diagnostics-net-large = Large download (path MTU)
+diagnostics-net-large-ok = arrived whole
+diagnostics-net-large-stalled = stalled
+diagnostics-net-ipv6 = IPv4 and IPv6
+diagnostics-net-ipv6-no-route = No IPv6 route: not tested
+# $family – IPv4 or IPv6; $answered, $sent – connections
+diagnostics-net-ipv6-family = { $family }: { $answered } of { $sent } connected
+# $family – IPv4 or IPv6; $answered, $sent – connections; $ms – median time in milliseconds
+diagnostics-net-ipv6-family-ms = { $family }: { $answered } of { $sent } connected, { $ms } ms
+diagnostics-net-quic = QUIC (HTTP/3)
+diagnostics-net-port = Outgoing port
+diagnostics-net-port-open = open
+diagnostics-net-port-closed = refused (the network let it through)

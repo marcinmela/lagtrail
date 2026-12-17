@@ -182,4 +182,34 @@ mod tests {
             assert!(usage.contains("--json"), "{code}");
         }
     }
+
+    /// Every third-party address the Full diagnostics' network tests contact is named in
+    /// `scan --help` (DESIGN §15), in every language, so the list cannot drift from the code.
+    #[test]
+    fn usage_discloses_every_network_test_endpoint() {
+        let net = mynetdiag_core::suite::NetCheckTargets::public();
+        let mut named: Vec<String> = net.https.clone();
+        if let Some(large) = &net.large {
+            named.push(large.small.clone());
+            named.push(large.large.clone());
+        }
+        if let Some(captive) = &net.captive {
+            named.push(captive.url.clone());
+        }
+        named.extend(net.quic.iter().map(|q| q.address.to_string()));
+        named.extend(net.ports.iter().map(|p| p.address.to_string()));
+        named.extend(net.ports.iter().map(|p| p.port.to_string()));
+        if let Some(pair) = &net.ipv6 {
+            named.push(pair.v4.ip().to_string());
+            named.push(pair.v6.ip().to_string());
+        }
+        assert!(named.iter().any(|n| n.contains("generate_204")));
+        let catalog = Catalog::builtin().unwrap();
+        for code in ["en", "pl"] {
+            let usage = Localizer::new(&catalog, code).format("cli-usage", None);
+            for name in &named {
+                assert!(usage.contains(name.as_str()), "{code}: {name} is not named");
+            }
+        }
+    }
 }

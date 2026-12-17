@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::dig::{DigQuery, DigResult};
 use crate::engine::Prober;
+use crate::net_checks::{NetRequest, NetResponse};
 use crate::result::{Feature, ProbeResult, SkipReason};
 use crate::spec::ProbeSpec;
 
@@ -31,6 +32,17 @@ pub trait ProbeRunner: Clone + Send + Sync + 'static {
         let transport = query.transport;
         async move { DigResult::skipped(transport, SkipReason::Unsupported(Feature::DnsMessage)) }
     }
+
+    /// Runs one request that is not a single probe ([`crate::net_checks`], S21: the router's
+    /// services, HTTP, QUIC). A runner that only sends probes skips it.
+    fn net(
+        &self,
+        request: &NetRequest,
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = NetResponse> + Send {
+        let _ = (request, cancel);
+        async { NetResponse::Skipped }
+    }
 }
 
 impl ProbeRunner for Prober {
@@ -48,6 +60,14 @@ impl ProbeRunner for Prober {
         cancel: &CancellationToken,
     ) -> impl Future<Output = DigResult> + Send {
         crate::dig::query(self, query, cancel)
+    }
+
+    fn net(
+        &self,
+        request: &NetRequest,
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = NetResponse> + Send {
+        crate::net_checks::serve(self, request, cancel)
     }
 }
 

@@ -125,14 +125,18 @@ fn next_view(next: Next) -> NextView {
 /// The order of next steps in "Suggested next steps": the most information for the least
 /// effort first (DESIGN §9.2). Fixing the measurement comes before experiments; changing two
 /// things at once (a router restart) and leaving the router out come late; reporting to the
-/// ISP and long-term monitoring come last.
-const EFFORT: [Next; 17] = [
+/// ISP and long-term monitoring come last. Moving closer to the access point is the cheapest
+/// radio experiment; checking the Wi-Fi channel needs the router's settings, so it follows the
+/// cable.
+const EFFORT: [Next; 19] = [
     Next::GrantLocalNetwork,
     Next::AllowIcmp,
     Next::RepeatScan,
     Next::CheckConnection,
     Next::LogInToNetwork,
+    Next::MoveCloser,
     Next::TryCable,
+    Next::CheckWifiChannel,
     Next::CheckThisComputer,
     Next::ChangeDnsServer,
     Next::UseEncryptedDns,
@@ -329,6 +333,8 @@ pub struct DiagnosticsView {
     pub flow_test: Option<FlowTestView>,
     /// The DNS tests of the Full diagnostics (S21); `None` for a Quick scan.
     pub dns_tests: Option<super::dns_tests::DnsTestsView>,
+    /// The network tests of the Full diagnostics (S21 part 2); `None` for a Quick scan.
+    pub net_tests: Option<super::net_tests::NetTestsView>,
     pub main: Option<FindingView>,
     /// Other problems, in the order of the decision tree.
     pub problems: Vec<FindingView>,
@@ -428,6 +434,7 @@ fn build(
         segments: segments(&diagnosis),
         flow_test: report.and_then(flow_test),
         dns_tests: report.and_then(super::dns_tests::of),
+        net_tests: report.and_then(super::net_tests::of),
         main,
         problems,
         locations,
@@ -603,6 +610,11 @@ fn probes_sent(report: &ScanReport) -> u64 {
             StepResult::DeadFlowPath { path, .. } => hops(&path.dead) + hops(&path.alive),
             StepResult::LossDirection { measurement, .. } => {
                 measurement.windows.iter().map(|w| u64::from(w.sent)).sum()
+            }
+            StepResult::NetChecks { report } => {
+                let ports: u64 = report.ports.len() as u64 * 2;
+                let ipv6 = report.ipv6.map_or(0, |f| u64::from(f.v4.sent + f.v6.sent));
+                ports + ipv6 + 2 * report.quic.len() as u64
             }
             StepResult::DnsChecks { report } => report
                 .servers

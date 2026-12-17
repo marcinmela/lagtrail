@@ -136,7 +136,8 @@ export interface DnsTransportView {
 /** `dns_tests::ServerView`: `null` where a test was not measured. */
 export interface DnsServerView {
   address: string;
-  role: 'system' | 'public';
+  /** `router`: the gateway's own resolver when the system does not use it (C7). */
+  role: 'system' | 'public' | 'router';
   transports: DnsTransportView[];
   cachedMs: number | null;
   uncachedMs: number | null;
@@ -152,6 +153,42 @@ export interface DnsServerView {
 /** `dns_tests::DnsTestsView`. */
 export interface DnsTests {
   servers: DnsServerView[];
+}
+
+/** `net_tests::RouterView`: what the router said about itself (C5, C6). */
+export interface NetRouterView {
+  /** Manufacturer and model as the router names itself (UPnP). */
+  model: string | null;
+  upnp: boolean;
+  natpmp: boolean;
+  pcp: boolean;
+  /** `shared`: 100.64.0.0/10 (carrier-grade NAT); `private`: a second NAT. */
+  wan: 'public' | 'shared' | 'private' | null;
+  uptimeS: number | null;
+}
+
+/** `net_tests::NetTestsView`, the Full diagnostics' network tests (S21 part 2). */
+export interface NetTests {
+  router: NetRouterView | null;
+  /** F5. */
+  https: { url: string; ok: boolean; certificateRejected: boolean; totalMs: number }[];
+  /** D7. */
+  largeTransfer: 'ok' | 'stalled' | 'undetermined' | null;
+  /** G4. */
+  captive: 'open' | 'portal' | 'undetermined' | null;
+  /** F6. */
+  quic: { target: string; ok: boolean; handshakeMs: number | null }[];
+  /** F7. */
+  ports: { target: string; state: 'open' | 'closed' | 'filtered' | 'not_measured' }[];
+  /** D9. `false`: no IPv6 route, nothing was tried. */
+  ipv6Route: boolean | null;
+  ipv6: {
+    sent: number;
+    v4Answered: number;
+    v6Answered: number;
+    v4Ms: number | null;
+    v6Ms: number | null;
+  } | null;
 }
 
 /** `mynetdiag_platform::local::interfaces::InterfaceKind`. */
@@ -183,6 +220,8 @@ export interface DiagnosticsView {
   flowTest: FlowTest | null;
   /** The Full diagnostics' DNS tests (S21); `null` for a Quick scan. */
   dnsTests: DnsTests | null;
+  /** The Full diagnostics' network tests (S21 part 2); `null` for a Quick scan. */
+  netTests: NetTests | null;
   main: FindingView | null;
   problems: FindingView[];
   locations: FindingView[];

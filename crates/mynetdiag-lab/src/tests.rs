@@ -83,6 +83,16 @@ fn every_scenario_has_a_script() {
         Scenario::NxdomainHijack,
         Scenario::DnssecOff,
         Scenario::DnsFragments,
+        Scenario::RouterIgd {
+            wan: addr::ROUTER_WAN4,
+        },
+        Scenario::RouterDns { delay_ms: 1 },
+        Scenario::TlsIntercept,
+        Scenario::PortBlock {
+            tcp: vec![853],
+            udp: vec![443],
+        },
+        Scenario::Ipv6Broken,
     ];
     let dir = Path::new(LAB_SCRIPT).parent().unwrap().join("scenarios");
     let mut names: Vec<String> = scenarios
@@ -121,6 +131,15 @@ fn scenario_arguments() {
         .apply_args()
         .unwrap(),
         ["dns-slow", "--delay", "1500", "--uncached-delay", "300"]
+    );
+    assert_eq!(
+        Scenario::PortBlock {
+            tcp: vec![853, 7],
+            udp: vec![]
+        }
+        .apply_args()
+        .unwrap(),
+        ["port-block", "--tcp", "853,7", "--udp", ""]
     );
     assert_eq!(
         Scenario::NxdomainHijack.apply_args().unwrap(),

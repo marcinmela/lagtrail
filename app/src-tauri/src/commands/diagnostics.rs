@@ -5,6 +5,7 @@
 //! commands.
 
 pub mod dns_tests;
+pub mod net_tests;
 pub mod view;
 
 use mynetdiag_core::scan::ScanReport;

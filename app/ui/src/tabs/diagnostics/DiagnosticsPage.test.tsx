@@ -8,7 +8,7 @@ import type { CatalogSource } from '../../i18n';
 import { Root } from '../../Root';
 import demoJson from './demo-view.json';
 import { useDiagnosticsStore } from './store';
-import type { DiagnosticsView, DnsTests } from './types';
+import type { DiagnosticsView, DnsTests, NetTests } from './types';
 
 const demoView = demoJson as DiagnosticsView;
 
@@ -296,7 +296,131 @@ describe('Full diagnostics (S21)', () => {
     expect(screen.getByText('Answers after the time limit: 0 of 5')).toBeTruthy();
   });
 
-  it('has no DNS card for a Quick scan', async () => {
+  it("labels the router's own DNS server", async () => {
+    const routerDns: DnsTests = {
+      servers: [
+        {
+          ...dnsTests.servers[0]!,
+          address: '192.168.50.1',
+          role: 'router',
+        },
+      ],
+    };
+    const backend = fakeBackend({
+      scan_runs: () => [{ ...storedRun, suite: 'full_diagnostics' }],
+      diagnostics_run: ({ id }) => ({
+        ...demoView,
+        runId: id,
+        demo: false,
+        dnsTests: routerDns,
+      }),
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openDiagnostics();
+    const table = await screen.findByRole('table', { name: 'DNS tests' });
+    expect(within(table).getByText("the router's")).toBeTruthy();
+  });
+
+  // Synthetic values only (ADR 007): the documentation router and addresses.
+  const netTests: NetTests = {
+    router: {
+      model: 'ExampleNet EX-1000',
+      upnp: true,
+      natpmp: true,
+      pcp: false,
+      wan: 'shared',
+      uptimeS: 90000,
+    },
+    https: [
+      {
+        url: 'https://example.com/',
+        ok: false,
+        certificateRejected: true,
+        totalMs: 40,
+      },
+      { url: 'https://example.net/', ok: true, certificateRejected: false, totalMs: 120 },
+    ],
+    largeTransfer: 'stalled',
+    captive: 'open',
+    quic: [{ target: 'example.com:443', ok: false, handshakeMs: null }],
+    ports: [
+      { target: '192.0.2.10:853', state: 'filtered' },
+      { target: '192.0.2.10:22', state: 'not_measured' },
+    ],
+    ipv6Route: true,
+    ipv6: { sent: 3, v4Answered: 3, v6Answered: 0, v4Ms: 21, v6Ms: null },
+  };
+
+  function rowOf(table: HTMLElement, test: string, target?: string): HTMLElement {
+    const row = within(table)
+      .getAllByRole('row')
+      .find(
+        (r) =>
+          within(r).queryByText(test) !== null &&
+          (target === undefined || within(r).queryByText(target) !== null),
+      );
+    expect(row).toBeTruthy();
+    return row!;
+  }
+
+  it('shows the network tests: the router, problems in red, filters neutral', async () => {
+    const backend = fakeBackend({
+      scan_runs: () => [{ ...storedRun, suite: 'full_diagnostics' }],
+      diagnostics_run: ({ id }) => ({ ...demoView, runId: id, demo: false, netTests }),
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openDiagnostics();
+    const table = await screen.findByRole('table', { name: 'Network tests' });
+    const router = rowOf(table, 'Router (UPnP, NAT-PMP, PCP)');
+    expect(within(router).getByText('ExampleNet EX-1000')).toBeTruthy();
+    expect(within(router).getByText('Answered: UPnP, NAT-PMP')).toBeTruthy();
+    expect(
+      within(router).getByText('Internet side: a shared address (carrier-grade NAT)'),
+    ).toBeTruthy();
+    expect(within(router).getByText('Running for 1 d 1 h')).toBeTruthy();
+    expect(within(rowOf(table, 'Login page (captive portal)')).getByText('none')).toBeTruthy();
+    expect(
+      within(rowOf(table, 'HTTPS', 'https://example.com/')).getByText('certificate not accepted'),
+    ).toBeTruthy();
+    expect(within(rowOf(table, 'HTTPS', 'https://example.net/')).getByText('120 ms')).toBeTruthy();
+    expect(within(rowOf(table, 'Large download (path MTU)')).getByText('stalled')).toBeTruthy();
+    const ipv6 = rowOf(table, 'IPv4 and IPv6');
+    expect(within(ipv6).getByText('IPv4: 3 of 3 connected, 21 ms')).toBeTruthy();
+    expect(within(ipv6).getByText('IPv6: 0 of 3 connected')).toBeTruthy();
+    expect(
+      within(rowOf(table, 'QUIC (HTTP/3)', 'example.com:443')).getByText('no answer'),
+    ).toBeTruthy();
+    expect(
+      within(rowOf(table, 'Outgoing port', '192.0.2.10:853')).getByText('no answer'),
+    ).toBeTruthy();
+    expect(within(rowOf(table, 'Outgoing port', '192.0.2.10:22')).getByText('–')).toBeTruthy();
+  });
+
+  it('says what was not tested: no IPv6 route, a router that answered nothing', async () => {
+    const quiet: NetTests = {
+      router: { model: null, upnp: false, natpmp: false, pcp: false, wan: null, uptimeS: null },
+      https: [],
+      largeTransfer: 'undetermined',
+      captive: null,
+      quic: [],
+      ports: [],
+      ipv6Route: false,
+      ipv6: null,
+    };
+    const backend = fakeBackend({
+      scan_runs: () => [{ ...storedRun, suite: 'full_diagnostics' }],
+      diagnostics_run: ({ id }) => ({ ...demoView, runId: id, demo: false, netTests: quiet }),
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openDiagnostics();
+    const table = await screen.findByRole('table', { name: 'Network tests' });
+    expect(within(table).getByText('Answered none of UPnP, NAT-PMP and PCP')).toBeTruthy();
+    expect(within(table).getByText('No IPv6 route: not tested')).toBeTruthy();
+    expect(within(rowOf(table, 'Large download (path MTU)')).getByText('–')).toBeTruthy();
+    expect(within(rowOf(table, 'Login page (captive portal)')).getByText('–')).toBeTruthy();
+  });
+
+  it('has no DNS or network tests card for a Quick scan', async () => {
     const backend = fakeBackend({
       scan_runs: () => [storedRun],
       diagnostics_run: ({ id }) => ({ ...demoView, runId: id, demo: false }),
@@ -305,6 +429,7 @@ describe('Full diagnostics (S21)', () => {
     await openDiagnostics();
     await screen.findByText(/^Run #12/);
     expect(screen.queryByRole('table', { name: 'DNS tests' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Network tests' })).toBeNull();
   });
 });
 

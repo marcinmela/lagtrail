@@ -343,6 +343,7 @@
     "initial": 0
   },
   "dnsTests": null,
+  "netTests": null,
   "main": {
     "id": "flow_dependent_loss",
     "kind": "problem",
@@ -643,6 +644,7 @@
     "system_dns_servers": 2,
     "tcp_answered": 3,
     "tcp_refused": 0,
+    "trace_cgnat_hop": "false",
     "vpn_full_tunnel": "false",
     "watchdog_overruns": 0,
     "on_wifi": "true",

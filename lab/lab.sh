@@ -315,6 +315,9 @@ EOF
     for a in "$WEB4" "$WEB6"; do
       start_program inet "doq-${a//[.:]/-}" "$doq" --listen "$a" \
         --cert "$TLS_DIR/server.pem" --key "$TLS_DIR/server.key"
+      # The web server's HTTP/3 endpoint (the QUIC test, F6).
+      start_program inet "h3-${a//[.:]/-}" "$doq" --listen "$a" --port 443 --alpn h3 \
+        --cert "$TLS_DIR/server.pem" --key "$TLS_DIR/server.key"
     done
   fi
   wait_ipv6_ready
@@ -563,7 +566,7 @@ cmd_help() {
 
     up [--doq <lab-doq>]     build the namespaces and start the internet's servers
                              (tears down a previous lab first); with --doq, also DNS over
-                             QUIC on the resolvers (the lab-doq binary of mynetdiag-lab)
+                             QUIC and HTTP/3 on the web server (the lab-doq binary)
     down                     remove the lab
     apply <scenario> [opts]  clear the current scenario and apply another
     reset                    clear the current scenario (back to the baseline)
