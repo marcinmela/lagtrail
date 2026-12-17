@@ -3489,6 +3489,7 @@ dependencies = [
 name = "mynetdiag-probe"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "critical-section",
  "hickory-proto",
  "http",
@@ -3498,6 +3499,7 @@ dependencies = [
  "mynetdiag-platform",
  "nix",
  "quinn",
+ "ring",
  "rustls",
  "rustls-platform-verifier",
  "serde",

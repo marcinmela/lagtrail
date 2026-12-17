@@ -23,6 +23,12 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rustls-platform-verifier = "0.6"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 serde = { version = "1", features = ["derive"] }
+# The speed test (S22, ADR 027): M-Lab's server list and measurements are JSON; the WebSocket
+# handshake needs base64, SHA-1 and random keys (`ring`, already the TLS provider). All three were
+# already in the tree.
+base64 = "0.22"
+ring = "0.17"
+serde_json = "1"
 socket2 = { version = "0.6", features = ["all"] }
 tokio = { version = "1.54", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-util = "0.7.20"
@@ -39,7 +45,6 @@ windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Networ
 # Interface counters for the `paths` example (loss direction on a real connection, S07). The
 # library itself takes counters through the `RxCounter` trait (ADR 011).
 mynetdiag-platform = { path = "../mynetdiag-platform" }
-serde_json = "1"
 tokio = { version = "1.54", features = ["macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 
 [[example]]

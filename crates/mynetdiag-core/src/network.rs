@@ -13,6 +13,11 @@
 //!   ADR 005; the AS needs a scan) neither confirms nor contradicts.
 //! - DNS servers, the proxy, the VPN state and the public address do not count: they change
 //!   while the network stays the same (ADR 010, ADR 013).
+//! - **Wi-Fi names** (S20, ADR 025): a shared name counts as agreement. Names known on both
+//!   sides with none in common are different networks, unless the gateway MAC is known on both
+//!   sides and the same: then it is one router with several names (its 2.4 and 5 GHz bands, a
+//!   guest network), and [`merge`] remembers every name. The access point (BSSID) never
+//!   decides anything: roaming changes it.
 //!
 //! Two different networks with the same private gateway address, and no MAC, DHCP server or AS
 //! known on one side, look the same. [`best_match`] then prefers the stored network whose known
@@ -48,7 +53,20 @@ pub fn agreement(a: &Fingerprint, b: &Fingerprint) -> Option<u8> {
         }
         score += 1;
     }
+    let (x, y) = (&a.local.ssids, &b.local.ssids);
+    if !x.is_empty() && !y.is_empty() {
+        if x.iter().any(|s| y.contains(s)) {
+            score += 1;
+        } else if !same_router(a, b) {
+            return None;
+        }
+    }
     Some(score)
+}
+
+/// The gateway MAC is known on both sides and the same.
+fn same_router(a: &Fingerprint, b: &Fingerprint) -> bool {
+    matches!((&a.local.gateway_mac, &b.local.gateway_mac), (Some(x), Some(y)) if x.eq_ignore_ascii_case(y))
 }
 
 /// Whether `a` and `b` are the same network.
@@ -73,6 +91,9 @@ pub fn best_match<'a, K: Copy>(
     best.map(|(key, _)| key)
 }
 
+/// Most Wi-Fi names a stored network keeps.
+const MAX_SSIDS: usize = 8;
+
 /// The fingerprint to keep for a network seen again: `new`, with the gateway MAC, the DHCP
 /// server and the public part taken from `old` where `new` does not know them.
 pub fn merge(old: &Fingerprint, new: &Fingerprint) -> Fingerprint {
@@ -81,6 +102,12 @@ pub fn merge(old: &Fingerprint, new: &Fingerprint) -> Fingerprint {
     let Fingerprint { local: o, .. } = old;
     if m.gateway_mac.is_none() {
         m.gateway_mac.clone_from(&o.gateway_mac);
+    }
+    // Every Wi-Fi name seen on the network, the current one first; a cable visit keeps them.
+    for ssid in &o.ssids {
+        if !m.ssids.contains(ssid) && m.ssids.len() < MAX_SSIDS {
+            m.ssids.push(ssid.clone());
+        }
     }
     if dhcp_server(new).is_none() && dhcp_server(old).is_some() {
         m.dhcp = o.dhcp;
@@ -144,6 +171,8 @@ mod tests {
                 vpn: None,
                 proxy: Some(false),
                 local_network: PermissionState::Granted,
+                ssids: Vec::new(),
+                bssid: None,
             },
             public: PublicFingerprint {
                 address: Lookup::Found {
@@ -229,6 +258,88 @@ mod tests {
             value: ip("198.51.100.99"),
         };
         assert_eq!(agreement(&a, &moved), Some(3));
+    }
+
+    /// `f` on Wi-Fi with network `ssid` through access point `bssid`.
+    fn on_wifi(f: &Fingerprint, ssid: &str, bssid: &str) -> Fingerprint {
+        with(f, |l| {
+            l.interface = Some(InterfaceRef {
+                name: "en0".into(),
+                kind: InterfaceKind::WiFi,
+            });
+            l.ssids = vec![ssid.into()];
+            l.bssid = Some(bssid.into());
+        })
+    }
+
+    /// The Wi-Fi cases of ADR 025, with and without the gateway MAC.
+    #[test]
+    fn wifi_names_join_the_identity() {
+        let home = home(InterfaceKind::Ethernet);
+        let bare = unknown_extras(home.clone());
+        let wifi = on_wifi(&home, "ExampleNet", "00:00:5e:00:53:10");
+
+        // Cable and Wi-Fi: a name known on one side only neither confirms nor contradicts.
+        assert_eq!(agreement(&home, &wifi), Some(3));
+        assert_eq!(
+            agreement(&bare, &on_wifi(&bare, "ExampleNet", "00:00:5e:00:53:10")),
+            Some(0)
+        );
+        // Location denied on one visit: no name, no change.
+        let hidden = with(&wifi, |l| l.ssids.clear());
+        assert_eq!(agreement(&wifi, &hidden), Some(3));
+
+        // A shared name agrees; roaming to another access point changes nothing.
+        let roamed = on_wifi(&home, "ExampleNet", "00:00:5e:00:53:11");
+        assert_eq!(agreement(&wifi, &roamed), Some(4));
+        let bare_wifi = on_wifi(&bare, "ExampleNet", "00:00:5e:00:53:10");
+        let bare_roamed = on_wifi(&bare, "ExampleNet", "00:00:5e:00:53:11");
+        assert_eq!(agreement(&bare_wifi, &bare_roamed), Some(1));
+
+        // One router, two names (its 5 GHz band): the same MAC says it is one network.
+        let band = on_wifi(&home, "ExampleNet-5G", "00:00:5e:00:53:12");
+        assert_eq!(agreement(&wifi, &band), Some(3));
+        // Two homes behind the same router address, the MAC hidden: the names tell them apart.
+        let neighbour = on_wifi(&bare, "Neighbour-1", "00:00:5e:00:53:20");
+        assert_eq!(agreement(&bare_wifi, &neighbour), None);
+        // Different names and different MACs: different networks anyway.
+        let other_router = with(&on_wifi(&home, "Neighbour-1", "00:00:5e:00:53:20"), |l| {
+            l.gateway_mac = Some("00:00:5e:00:53:02".into())
+        });
+        assert_eq!(agreement(&wifi, &other_router), None);
+    }
+
+    #[test]
+    fn merge_collects_wifi_names_and_a_cable_visit_keeps_them() {
+        let names = |f: &Fingerprint| f.local.ssids.clone();
+        let home = home(InterfaceKind::Ethernet);
+        let wifi = on_wifi(&home, "ExampleNet", "00:00:5e:00:53:10");
+        let band = on_wifi(&home, "ExampleNet-5G", "00:00:5e:00:53:12");
+        let merged = merge(&wifi, &band);
+        assert_eq!(names(&merged), ["ExampleNet-5G", "ExampleNet"]);
+        let Fingerprint { local: current, .. } = &merged;
+        assert_eq!(current.bssid.as_deref(), Some("00:00:5e:00:53:12"));
+        // Later, without the MAC: the 5 GHz name alone is now recognized.
+        let bare = on_wifi(
+            &unknown_extras(home.clone()),
+            "ExampleNet-5G",
+            "00:00:5e:00:53:12",
+        );
+        assert!(same_network(&merged, &bare));
+        // A cable visit keeps the names.
+        let wired = merge(&merged, &home);
+        assert_eq!(names(&wired), ["ExampleNet-5G", "ExampleNet"]);
+        assert_eq!(names(&merge(&wired, &wired)).len(), 2);
+    }
+
+    #[test]
+    fn old_fingerprints_without_wifi_fields_still_parse() {
+        let mut json = serde_json::to_value(home(InterfaceKind::Ethernet)).unwrap();
+        assert!(json["local"].get("ssids").is_none(), "skipped when empty");
+        json["local"].as_object_mut().unwrap().remove("bssid");
+        let f: Fingerprint = serde_json::from_value(json).unwrap();
+        assert!(f.local.ssids.is_empty());
+        assert_eq!(f.local.bssid, None);
     }
 
     #[test]

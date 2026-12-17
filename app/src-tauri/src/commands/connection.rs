@@ -98,7 +98,8 @@ fn read_local() -> (LocalSnapshot, LocalFingerprint) {
         Some(route) => local::dhcp::server(&route.interface),
         None => local::Section::Ok { value: None },
     };
-    let fingerprint = LocalFingerprint::from_snapshot(&snapshot, &dhcp);
+    let mut fingerprint = LocalFingerprint::from_snapshot(&snapshot, &dhcp);
+    fingerprint.add_wifi(mynetdiag_core::wifi::read().connection());
     (snapshot, fingerprint)
 }
 
@@ -298,6 +299,8 @@ mod tests {
             vpn: None,
             proxy: None,
             local_network: PermissionState::Unknown,
+            ssids: Vec::new(),
+            bssid: None,
         }
     }
 

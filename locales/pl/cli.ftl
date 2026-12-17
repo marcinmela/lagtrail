@@ -304,6 +304,7 @@ cli-scan-field-gateway = brama
 cli-scan-field-gateway-mac = adres MAC bramy
 cli-scan-field-dhcp-server = serwer DHCP
 cli-scan-field-vpn = VPN
+cli-scan-field-wifi-network = sieć Wi-Fi
 cli-scan-finished = Skan zakończony po { $seconds } s.
 cli-scan-time-limit = Skan osiągnął limit czasu po { $seconds } s; powyższe wyniki są niepełne.
 cli-scan-cancelled = Skan przerwano po { $seconds } s; powyższe wyniki są niepełne.

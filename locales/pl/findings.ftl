@@ -91,6 +91,17 @@ diag-hop-rate-limited-detail = Routery na ścieżce pomijają część odpowiedz
 diag-silent-hops = Router na ścieżce nigdy nie odpowiada traceroute
 diag-silent-hops-detail = Routery nigdy nie odpowiadają, choć dalsze tak (liczba: { $silent_hops }). Przekazują ruch, ale nie odpowiadają na traceroute. To nie są straty.
 
+## Wnioski: opóźnienie pod obciążeniem (test prędkości, S22)
+
+diag-bufferbloat = Opóźnienie rośnie pod obciążeniem (bufferbloat)
+diag-bufferbloat-detail = Gdy łącze było zajęte, pakiety wracały o { $load_increase } później niż na wolnym łączu. Kolejka w routerze lub modemie się zapełnia: rozmowy, gry i strony zwalniają, gdy ktoś coś pobiera lub wysyła.
+diag-loss-under-load = Pakiety giną tylko pod obciążeniem
+diag-loss-under-load-detail = Pod obciążeniem zginęło { $load_loss } pakietów pomiaru opóźnienia, a na wolnym łączu prawie żaden. Pod obciążeniem przepełnia się kolejka (przeciążenie); to nie są losowe straty na łączu.
+diag-low-latency-under-load = Opóźnienie pod obciążeniem pozostaje niskie
+diag-low-latency-under-load-detail = Gdy łącze było zajęte, opóźnienie wzrosło tylko o { $load_increase }: bufferbloatu nie ma.
+diag-load-not-measured = Nie udało się zmierzyć opóźnienia pod obciążeniem
+diag-load-not-measured-detail = Podczas testu odpowiedziało tylko { $load_answered } pakietów pomiaru opóźnienia, za mało do porównania z wolnym łączem. Prędkości są wiarygodne; ocena bufferbloatu jest nieznana.
+
 ## Wnioski: DNS
 
 diag-system-dns-failing = Serwer DNS tej sieci nie odpowiada
@@ -158,6 +169,19 @@ diag-ports-blocked-detail = { $ports_filtered ->
        *[other] { $ports_filtered } portów nie odpowiedziało pod adresem, pod którym inne porty się otworzyły.
     } Sieć je filtruje; usługi, które ich potrzebują (na przykład DNS przez TLS na 853, VPN), tu nie zadziałają.
 
+## Wnioski: radio (Wi-Fi, S20)
+
+diag-weak-wifi-signal = Słaby sygnał Wi-Fi
+diag-weak-wifi-signal-detail = Sygnał jest słabszy niż −75 dBm albo mniej niż 15 dB ponad szumem. Należy się spodziewać utraconych i powtarzanych pakietów oraz mniejszej prędkości. Pomoże zbliżenie się do routera, inny kanał lub pasmo albo kabel.
+diag-loss-on-wifi-link = Straty są prawdopodobnie na Wi-Fi
+diag-loss-on-wifi-link-detail = { $gateway_loss } pingów do routera zginęło przy słabym sygnale Wi-Fi. Prawdopodobnym miejscem jest radio między tym komputerem a routerem; rozstrzygnie to kabel do tego samego routera.
+diag-slow-wifi-link = Połączenie Wi-Fi z routerem jest wolne
+diag-slow-wifi-link-detail = Nawet najszybszy ping do routera trwał { $gateway_rtt_min } ms (mediana { $gateway_rtt_median } ms); przez kabel router odpowiada w około milisekundę. Prawdopodobnie kanał jest zajęty lub zaszumiony albo router wolno odpowiada na pingi. Kabel do tego samego routera pozwoli to rozróżnić.
+diag-wifi-power-save = Wi-Fi oszczędza energię między pakietami
+diag-wifi-power-save-detail = Router odpowiadał w { $gateway_rtt_min } ms, a mimo to { $gateway_slow_share } pingów czekało 20 ms lub dłużej. To typowy obraz oszczędzania energii przez Wi-Fi: radio usypia między sygnałami nawigacyjnymi routera. Opóźnia to pierwsze pakiety po przerwie, co mogą zauważyć rozmowy i gry; nie są to straty ani usterka sieci.
+diag-wifi-roamed-during-run = Komputer zmienił punkt dostępowy w trakcie skanu
+diag-wifi-roamed-during-run-detail = W trakcie skanu komputer przełączył się na inny punkt dostępowy tej samej sieci Wi-Fi (węzeł mesh, wzmacniacz lub drugie pasmo). Straty z tej chwili mogą wynikać z samego przełączenia.
+
 ## Wnioski: werdykt
 
 diag-no-problem-found = Nie znaleziono problemu
@@ -178,8 +202,12 @@ diag-next-contact-isp = Zgłoś problem dostawcy internetu, razem z tymi dowodam
 diag-next-log-in-to-network = Otwórz stronę w przeglądarce i zaloguj się do sieci, jeśli pojawi się taka prośba.
 diag-next-change-dns-server = Użyj innego serwera DNS.
 diag-next-use-encrypted-dns = Włącz szyfrowany DNS (DNS przez HTTPS lub TLS) w systemie lub w przeglądarce.
-diag-next-check-bufferbloat = Sprawdź, czy opóźnienie rośnie pod obciążeniem (bufferbloat), gdy ten test będzie dostępny.
+diag-next-check-bufferbloat = Uruchom test prędkości (Narzędzia), aby sprawdzić, czy opóźnienie rośnie pod obciążeniem (bufferbloat).
+diag-next-enable-sqm = Włącz w routerze inteligentne zarządzanie kolejką (SQM, na przykład fq_codel lub CAKE), ustawione nieco poniżej prędkości łącza.
+diag-next-repeat-speed-test = Powtórz test prędkości, gdy nic innego nie korzysta z łącza.
 diag-next-enable-monitoring = Obserwuj połączenie dalej za pomocą monitorów.
+diag-next-move-closer = Zbliż się do routera lub punktu dostępowego albo przestaw go w bardziej otwarte miejsce.
+diag-next-check-wifi-channel = Sprawdź otoczenie radiowe na karcie Wi-Fi: inny kanał lub pasmo może być mniej zajęte.
 
 ## Dowody („Skąd to wiemy?”)
 # $value to wartość faktu: liczba, sformatowany udział lub wartość p albo „true”/„false”.
@@ -271,6 +299,22 @@ diag-fact-direction-replies-lost = Żadna odpowiedź nie dociera do interfejsu; 
 diag-fact-direction-path-ends-after = Żadna odpowiedź nie dociera do interfejsu; martwy przepływ kończy się po przeskoku { $value }
 diag-fact-direction-before-this-computer = Żadna odpowiedź nie dociera do interfejsu sieciowego
 diag-fact-direction-undetermined = Nie udało się zmierzyć kierunku strat
+diag-fact-on-wifi =
+    { $value ->
+        [true] Połączenie przez Wi-Fi
+       *[false] Połączenie nie przez Wi-Fi
+    }
+diag-fact-wifi-rssi = Sygnał Wi-Fi (RSSI): { $value } dBm
+diag-fact-wifi-snr = Sygnał ponad szumem (SNR): { $value } dB
+diag-fact-wifi-roamed =
+    { $value ->
+        [true] Inny punkt dostępowy w trakcie skanu
+       *[false] Ten sam punkt dostępowy przez cały skan
+    }
+diag-fact-gateway-rtt-min = Najszybszy ping do routera: { $value } ms
+diag-fact-gateway-rtt-median = Mediana pingu do routera: { $value } ms
+diag-fact-gateway-rtt-max = Najwolniejszy ping do routera: { $value } ms
+diag-fact-gateway-slow-share = Pingi do routera trwające 20 ms lub dłużej: { $value }
 diag-fact-dns-plain-blocked = Publiczne serwery DNS dostępne tylko przez szyfrowany DNS: { $value }
 diag-fact-dns-encrypted-blocked = Publiczne serwery DNS dostępne tylko przez zwykły DNS: { $value }
 diag-fact-dns-tcp-failing = Serwery DNS odpowiadające przez UDP, ale nie przez TCP: { $value }
@@ -328,3 +372,12 @@ diag-fact-captive-portal =
         [true] Sprawdzenie łączności dostało stronę logowania
        *[false] Sprawdzenie łączności dostało zwykłą odpowiedź
     }
+diag-fact-load-idle-rtt = Czas odpowiedzi na wolnym łączu: { $value }
+diag-fact-load-increase = Opóźnienie dodane pod obciążeniem: { $value }
+diag-fact-load-down-increase = Opóźnienie dodane podczas pobierania: { $value }
+diag-fact-load-up-increase = Opóźnienie dodane podczas wysyłania: { $value }
+diag-fact-load-answered = Odpowiedzi na pomiar opóźnienia pod obciążeniem: { $value }
+diag-fact-load-loss = Utracone pakiety pomiaru opóźnienia pod obciążeniem: { $value }
+diag-fact-load-idle-loss = Utracone pakiety pomiaru opóźnienia na wolnym łączu: { $value }
+diag-fact-load-down-rate = Prędkość pobierania: { $value }
+diag-fact-load-up-rate = Prędkość wysyłania: { $value }

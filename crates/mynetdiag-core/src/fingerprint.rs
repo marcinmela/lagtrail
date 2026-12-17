@@ -77,6 +77,16 @@ pub struct LocalFingerprint {
     pub proxy: Option<bool>,
     /// macOS Local Network permission (`not-required` elsewhere, `unknown` when not checked).
     pub local_network: PermissionState,
+    /// Wi-Fi network names (SSIDs; S20, ADR 025). A reading has at most one: the network of the
+    /// default route's interface when that interface is Wi-Fi. A stored network collects every
+    /// name seen on it (its bands, a guest network) through [`crate::network::merge`]. Empty:
+    /// not on Wi-Fi, or the name is hidden (macOS without Location, ADR 005).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ssids: Vec<String>,
+    /// The access point (BSSID) of that connection, `aa:bb:…` in lower case. Informational: it
+    /// changes when the computer roams between access points of one network.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bssid: Option<String>,
 }
 
 impl LocalFingerprint {
@@ -118,7 +128,34 @@ impl LocalFingerprint {
             }),
             proxy: snapshot.proxy.ok().map(|p| p.any()),
             local_network: snapshot.permissions.local_network_state,
+            ssids: Vec::new(),
+            bssid: None,
         }
+    }
+
+    /// Adds the Wi-Fi network's name and access point, when `wifi` is the interface of the
+    /// default route. A Wi-Fi radio associated while the route goes over a cable says nothing
+    /// about the network being measured (ADR 005's own setup was like that).
+    pub fn add_wifi(&mut self, wifi: Option<&mynetdiag_platform::wifi::WifiConnection>) {
+        let Some(wifi) = wifi.filter(|w| w.associated()) else {
+            return;
+        };
+        let on_route = match (&self.interface, &wifi.interface) {
+            (Some(route), Some(radio)) => route.name == *radio,
+            _ => false,
+        };
+        if !on_route {
+            return;
+        }
+        if let Some(ssid) = wifi.ssid_text() {
+            self.ssids = vec![ssid];
+        }
+        self.bssid = wifi.bssid.map(mynetdiag_platform::wifi::format_mac);
+    }
+
+    /// The current Wi-Fi network's name: the first one known.
+    pub fn ssid(&self) -> Option<&str> {
+        self.ssids.first().map(String::as_str)
     }
 
     /// The gateway to probe: the first IPv4 gateway, else the first one.
@@ -150,6 +187,9 @@ pub enum FingerprintField {
     GatewayMac,
     DhcpServer,
     Vpn,
+    /// The Wi-Fi network's name (S20). A new access point of the same network (roaming) is
+    /// not a change.
+    WifiNetwork,
 }
 
 /// The fields that differ between two local fingerprints, counting only values known on both
@@ -179,6 +219,12 @@ pub fn compare(before: &LocalFingerprint, after: &LocalFingerprint) -> Vec<Finge
         && a != b
     {
         changed.push(FingerprintField::Vpn);
+    }
+    if !before.ssids.is_empty()
+        && !after.ssids.is_empty()
+        && !before.ssids.iter().any(|s| after.ssids.contains(s))
+    {
+        changed.push(FingerprintField::WifiNetwork);
     }
     changed
 }

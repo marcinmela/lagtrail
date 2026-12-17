@@ -54,6 +54,12 @@ export function autoName(t: T, config: MonitorConfig): string {
       return t('monitors-name-public-ip');
     case 'ntp':
       return config.server;
+    case 'wifi':
+      return t('monitors-name-wifi');
+    case 'speed':
+      return t('monitors-name-speed');
+    case 'bufferbloat':
+      return t('monitors-name-bufferbloat');
   }
 }
 
@@ -82,6 +88,12 @@ export function kindLabel(t: T, config: MonitorConfig): string {
       return t('monitors-kind-public-ip');
     case 'ntp':
       return t('monitors-kind-ntp');
+    case 'wifi':
+      return t('monitors-kind-wifi');
+    case 'speed':
+      return t('monitors-kind-speed');
+    case 'bufferbloat':
+      return t('monitors-kind-bufferbloat');
   }
 }
 
@@ -104,6 +116,12 @@ export function kindOption(t: T, kind: MonitorKind): string {
       return t('monitors-type-public-ip');
     case 'ntp':
       return t('monitors-type-ntp');
+    case 'wifi':
+      return t('monitors-type-wifi');
+    case 'speed':
+      return t('monitors-type-speed');
+    case 'bufferbloat':
+      return t('monitors-type-bufferbloat');
   }
 }
 
@@ -139,6 +157,11 @@ export function chartTitle(t: T, kind: MonitorKind): string {
       return t('monitors-chart-mtr');
     case 'ntp':
       return t('monitors-chart-ntp');
+    case 'wifi':
+      return t('monitors-chart-wifi');
+    case 'speed':
+    case 'bufferbloat':
+      return t('monitors-chart-load');
     case 'flowTest':
     case 'publicIp':
       return t('monitors-chart-runs');
@@ -166,6 +189,8 @@ export function gapText(t: T, reason: GapReason): string {
       return t('monitors-gap-paused');
     case 'not-running':
       return t('monitors-gap-not-running');
+    case 'load':
+      return t('monitors-gap-load');
   }
 }
 
@@ -278,12 +303,20 @@ export function metricText(t: T, metric: AlertMetric): string {
       return t('monitors-alert-metric-latency-p50');
     case 'latency-p95':
       return t('monitors-alert-metric-latency-p95');
+    case 'signal-p50':
+      return t('monitors-alert-metric-signal-p50');
   }
 }
 
 /** The unit of a metric's threshold. */
 export function metricUnit(t: T, metric: AlertMetric): string {
+  if (metric === 'signal-p50') return t('monitors-chart-dbm');
   return metric === 'failures' ? '%' : t('monitors-chart-ms');
+}
+
+/** The unit of a kind's chart value: dBm for the Wi-Fi signal, else milliseconds. */
+export function valueUnit(t: T, kind: MonitorKind): string {
+  return kind === 'wifi' ? t('monitors-chart-dbm') : t('monitors-chart-ms');
 }
 
 /** Mockup 03: "timeouts > 5 % for 3 min → system notification". */

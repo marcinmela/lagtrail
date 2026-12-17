@@ -132,6 +132,9 @@ pub enum Control {
     NetworkChanged,
     /// Run a monitor now, off its grid.
     RunNow(MonitorId),
+    /// A speed test outside the scheduler (the Tools tab) starts (`true`) or ends: other
+    /// monitors pause meanwhile, as a `load` gap (DESIGN §8.4, S22).
+    Load(bool),
     Shutdown,
 }
 
@@ -203,6 +206,10 @@ struct Loop<E, X, S> {
     schedule: Schedule,
     network: NetworkContext,
     user_paused: bool,
+    /// A speed test outside the scheduler is running.
+    load_external: bool,
+    /// The speed or bufferbloat monitor whose run is loading the connection.
+    load_monitor: Option<MonitorId>,
     settle: Option<Settle>,
     gap: Option<GapReason>,
     epoch: u64,
@@ -238,6 +245,8 @@ pub async fn run<E: Environment, X: Executor, S: Sink>(
         schedule: Schedule::new(Budget::monitors(now)),
         network,
         user_paused: false,
+        load_external: false,
+        load_monitor: None,
         settle: None,
         gap: None,
         epoch: 0,
@@ -307,6 +316,8 @@ impl<E: Environment, X: Executor, S: Sink> Loop<E, X, S> {
             Some(GapReason::Offline)
         } else if self.network.metered {
             Some(GapReason::Metered)
+        } else if self.load_external || self.load_monitor.is_some() {
+            Some(GapReason::Load)
         } else {
             None
         }
@@ -328,6 +339,7 @@ impl<E: Environment, X: Executor, S: Sink> Loop<E, X, S> {
                 self.begin_settle(GapReason::NetworkChange, now + CHANGE_SETTLE);
             }
             Control::RunNow(id) => self.schedule.run_soon(id, now),
+            Control::Load(on) => self.load_external = on,
             Control::Shutdown => {}
         }
     }
@@ -410,6 +422,9 @@ impl<E: Environment, X: Executor, S: Sink> Loop<E, X, S> {
     }
 
     fn done(&mut self, d: Done) {
+        if self.load_monitor == Some(d.id) {
+            self.load_monitor = None;
+        }
         if d.epoch != self.epoch || !self.schedule.contains(d.id) {
             // Cancelled by a sleep or a pause (its slot was already freed), or removed.
             if self.sleep_epochs.contains(&d.epoch) {
@@ -463,8 +478,9 @@ impl<E: Environment, X: Executor, S: Sink> Loop<E, X, S> {
                 start: wall,
                 reason,
             });
-            if self.gap.is_none() {
-                // Entering a pause: runs in flight would measure the change, not the network.
+            if self.gap.is_none() || self.gap == Some(GapReason::Load) {
+                // Entering a pause: runs in flight would measure the change, not the network
+                // (from a `load` gap: the speed test itself stops for the new reason).
                 self.cancel_all();
             }
         }
@@ -509,6 +525,19 @@ impl<E: Environment, X: Executor, S: Sink> Loop<E, X, S> {
 
     fn start(&mut self, dispatch: Dispatch, now: Instant, wall: i64) {
         let Dispatch { monitor, late } = dispatch;
+        if self.load_monitor.is_some() {
+            // Due in the same tick as a speed test that has just begun: skipped, like any run
+            // due during a pause.
+            self.schedule.finished(monitor.id);
+            return;
+        }
+        if monitor.config.loads_the_connection() {
+            // Other monitors pause while this one loads the connection; runs in flight are
+            // cancelled as the gap opens, so this run starts after them.
+            self.load_monitor = Some(monitor.id);
+            self.update_gap(wall, false);
+            self.schedule.mark_running(monitor.id);
+        }
         self.counters.runs += 1;
         if late.as_millis() > u128::from(mynetdiag_store::STALLED_MS) {
             self.counters.stalled_ticks += 1;

@@ -5,8 +5,10 @@
 //! monitors' 20 packets/s budget before the first is stored. Names stay empty, so the UI shows
 //! each monitor's automatic, translated name.
 //!
-//! Parts of DESIGN's templates that S15's monitor types cannot measure yet are listed in
-//! `missing` (bufferbloat arrives with S22, the weekly report with S19); the UI names them.
+//! Parts of DESIGN's templates the monitor types cannot measure are listed in `missing` (the
+//! weekly report, S19); the UI names them. "Gaming / video" and "ISP complaint" include the
+//! Wi-Fi monitor (S20) where it is supported. S22 added bufferbloat to "Gaming / video": like
+//! every monitor that loads the connection, it is created turned off (ADR 027).
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -55,6 +57,16 @@ fn m(config: Value, interval_ms: u64) -> TemplateMonitor {
     }
 }
 
+/// The Wi-Fi monitor (S20), where the OS supports it: the radio is part of jitter and of a
+/// complaint's evidence ("is it the Wi-Fi?").
+fn wifi() -> Vec<TemplateMonitor> {
+    if mynetdiag_core::wifi::SUPPORTED {
+        vec![m(json!({"kind": "wifi"}), 10 * S)]
+    } else {
+        Vec::new()
+    }
+}
+
 /// The four templates of DESIGN §10.1. Targets are the gateway, the system resolver, public
 /// resolvers and `example.com`.
 pub fn templates() -> Vec<Template> {
@@ -75,7 +87,8 @@ pub fn templates() -> Vec<Template> {
             ],
             missing: vec![],
         },
-        // Jitter (five echo requests per cycle), connection set-up, the flow test (F8).
+        // Jitter (five echo requests per cycle), connection set-up, the flow test (F8), latency
+        // under load (F3, created off: it needs the speed test's consent and uses data).
         Template {
             id: "gaming",
             param: None,
@@ -93,8 +106,12 @@ pub fn templates() -> Vec<Template> {
                     10 * S,
                 ),
                 m(json!({"kind": "flowTest", "target": "1.1.1.1"}), 15 * MIN),
-            ],
-            missing: vec!["bufferbloat"],
+                m(json!({"kind": "bufferbloat"}), 6 * H),
+            ]
+            .into_iter()
+            .chain(wifi())
+            .collect(),
+            missing: vec![],
         },
         // The company's services by name: HTTPS, TCP, DNS; the local link.
         Template {
@@ -131,7 +148,10 @@ pub fn templates() -> Vec<Template> {
                 m(json!({"kind": "mtr", "target": "1.1.1.1"}), 30 * S),
                 m(json!({"kind": "flowTest", "target": "1.1.1.1"}), 15 * MIN),
                 m(json!({"kind": "publicIp"}), H),
-            ],
+            ]
+            .into_iter()
+            .chain(wifi())
+            .collect(),
             missing: vec!["weeklyReport"],
         },
         // The same resolver over every protocol it speaks (S21, ADR 020's "DNS over TCP, DoT and

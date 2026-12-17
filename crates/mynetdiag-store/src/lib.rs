@@ -9,6 +9,7 @@
 //! - [`experiments`]: experiments and their runs (S18).
 //! - [`alerts`], [`events`], [`annotations`], [`availability`] (S17): alert rules and their
 //!   state, timeline events (alerts), the user's notes, hourly availability.
+//! - [`speed`] (S22): speed tests and the data they used (ADR 027).
 //!
 //! The store knows rows, not the core's types: JSON columns arrive as text, already serialized
 //! by the caller. That keeps the dependency pointing from `mynetdiag-core` (the scheduler, S15)
@@ -29,6 +30,7 @@ pub mod migrations;
 pub mod monitors;
 pub mod networks;
 pub mod runs;
+pub mod speed;
 
 #[cfg(test)]
 mod history_tests;
@@ -55,6 +57,7 @@ pub use runs::{
     FindingRow, FinishedRun, NewRun, ResultRow, RunId, RunState, RunSummary, StoredRun,
 };
 pub use rusqlite::Error;
+pub use speed::{NewSpeedTest, SpeedTestId, SpeedTestRow};
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 

@@ -12,14 +12,19 @@ export function sparkPath(
   height: number,
 ): string {
   if (!series || series.resolution === 'raw' || series.t.length === 0) return '';
-  let max = 0;
+  let max = -Infinity;
+  let min = Infinity;
   for (let i = 0; i < series.p50.length; i++) {
     const v = series.p50[i]!;
-    if (Number.isFinite(v) && v > max) max = v;
+    if (!Number.isFinite(v)) continue;
+    max = Math.max(max, v);
+    min = Math.min(min, v);
   }
-  if (max <= 0) return '';
+  if (!Number.isFinite(max) || max === 0) return '';
+  // Times from zero; the Wi-Fi signal (negative dBm, S20) between its lowest and highest value.
+  const lo = max > 0 ? 0 : min - 1;
   const x = (t: number) => ((t - from) / Math.max(to - from, 1)) * width;
-  const y = (v: number) => height - 1 - (v / max) * (height - 2);
+  const y = (v: number) => height - 1 - ((v - lo) / (max - lo)) * (height - 2);
   const parts: string[] = [];
   let previous = -Infinity;
   for (let i = 0; i < series.t.length; i++) {

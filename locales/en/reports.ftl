@@ -104,6 +104,7 @@ reports-doc-field-cleared = Ruled out
 reports-doc-technical-location = Where the problem sits:
 reports-doc-technical-why = Why we think so:
 reports-doc-field-connection = How the computer is connected
+reports-doc-field-wifi-network = Wi-Fi network
 reports-doc-field-provider = Provider (AS)
 reports-doc-field-public-address = Public address
 reports-doc-field-gateway = Router (gateway)

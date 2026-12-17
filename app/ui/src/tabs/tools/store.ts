@@ -20,6 +20,7 @@ export const DEFAULT_FORMS: Forms = {
   tcp: { tool: 'tcp', target: '', port: 443, count: 3, timeoutMs: 2000 },
   http: { tool: 'http', url: '', method: 'get', timeoutMs: 15000 },
   whoami: { tool: 'whoami' },
+  speed: { tool: 'speed', allowMetered: false },
 };
 
 /**

@@ -25,6 +25,9 @@
 //! and the fault gone after the router restart, over Wi-Fi and over cable. The run above is its
 //! second run. The other network uses the allowlisted gateway placeholder `10.44.0.1`, a second
 //! RFC 7042 MAC and AS64501; its probes record no local address.
+//!
+//! The Wi-Fi runs (S20) carry the synthetic network names `ExampleNet-5G` (home) and
+//! `Neighbour-1` (the other network), RFC 7042 access points and a good signal.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::{Duration, SystemTime};
@@ -37,9 +40,11 @@ use mynetdiag_core::scan::{
     StepStatus,
 };
 use mynetdiag_core::suite::{Probe, QuickScanTargets, StepKind, Target, quick_scan_for};
+use mynetdiag_core::wifi::{Radio, RunWifi};
 use mynetdiag_platform::local::events::InterfaceRef;
 use mynetdiag_platform::local::interfaces::InterfaceKind;
 use mynetdiag_platform::permissions::PermissionState;
+use mynetdiag_platform::wifi::{Band, Standard};
 use mynetdiag_probe::direction::{
     CounterUnit, RxMeasurement, RxVerdict, RxWindow, WindowKind, analyze_rx, infer_direction,
 };
@@ -275,6 +280,9 @@ struct Net {
     prefix: &'static str,
     name: &'static str,
     hops: &'static [Option<Ipv4Addr>; 5],
+    /// The Wi-Fi network's name and access point (S20), for runs over Wi-Fi.
+    ssid: &'static str,
+    bssid: &'static str,
 }
 
 /// The home network: the router of the original session, its provider ExampleNet (AS64500).
@@ -287,6 +295,8 @@ const HOME: Net = Net {
     prefix: "203.0.113.0/24",
     name: "ExampleNet",
     hops: &HOPS,
+    ssid: "ExampleNet-5G",
+    bssid: "00:00:5e:00:53:10",
 };
 
 /// The network the computer joined by mistake: another router (the allowlisted placeholder
@@ -300,6 +310,8 @@ const OTHER: Net = Net {
     prefix: "198.51.100.0/24",
     name: "ExampleMobile",
     hops: &OTHER_HOPS,
+    ssid: "Neighbour-1",
+    bssid: "00:00:5e:00:53:20",
 };
 
 /// The fault of the original session: which flows of each flow test group are dead
@@ -343,6 +355,91 @@ const RUN_B: RunSpec = RunSpec {
 /// The Quick scan report of the original session.
 pub fn original_session() -> ScanReport {
     build(&RUN_B)
+}
+
+/// A Quick scan over a weak Wi-Fi signal (S20, ADR 025): the home network after the router
+/// restart (no fault on the path), the Local Network permission granted, the computer far from
+/// the router. Four of the ten pings to the router are lost, the RSSI is −80 dBm at a noise
+/// floor of −90 dBm. The diagnosis must find loss to the router, placed on the radio.
+pub fn weak_wifi_session() -> ScanReport {
+    let mut report = build(&RunSpec {
+        offset: 3600,
+        duration: 71,
+        interface: ("en0", InterfaceKind::WiFi),
+        client: Some(Ipv4Addr::new(192, 168, 50, 23)),
+        net: &HOME,
+        fault: None,
+    });
+    if let Some(f) = &mut report.fingerprint {
+        f.local.local_network = PermissionState::Granted;
+    }
+    let ctx = Ctx {
+        started: report.started_at,
+        client: Some(v4(192, 168, 50, 23)),
+    };
+    let gateway = IpAddr::V4(HOME.gateway);
+    // Round trips over a weak radio: retries make them uneven; `None` is lost.
+    let rtts = [
+        Some(7),
+        None,
+        Some(12),
+        None,
+        Some(9),
+        Some(15),
+        None,
+        Some(6),
+        None,
+        Some(11),
+    ];
+    for step in &mut report.steps {
+        if let StepKind::Series {
+            target: Target::Gateway,
+            probe,
+            ..
+        } = &step.step.kind
+        {
+            let spec = probe.spec(gateway, ms(1000), Duration::ZERO);
+            let results: Vec<ProbeResult> = rtts
+                .iter()
+                .map(|rtt| match rtt {
+                    Some(rtt) => answered(ctx, &spec, *rtt, 0),
+                    None => lost(ctx, &spec, 0),
+                })
+                .map(|mut r| {
+                    // One echo identifier for the whole series, as the real ping uses.
+                    r.local_addr = None;
+                    r
+                })
+                .collect();
+            step.status = StepStatus::Done;
+            step.result = Some(StepResult::Series {
+                series: vec![Series {
+                    target: gateway,
+                    summary: SeriesSummary::from_results(&results),
+                    results,
+                }],
+            });
+        }
+    }
+    let weak = Radio {
+        rssi_dbm: Some(-79),
+        noise_dbm: Some(-90),
+        tx_rate_mbps: Some(58.5),
+        channel: Some(36),
+        band: Some(Band::Ghz5),
+        channel_width_mhz: Some(80),
+        standard: Some(Standard::Wifi6),
+    };
+    report.wifi = Some(RunWifi {
+        start: weak,
+        end: Some(Radio {
+            rssi_dbm: Some(-80),
+            tx_rate_mbps: Some(43.3),
+            ..weak
+        }),
+        roamed: Some(false),
+    });
+    report
 }
 
 /// The five runs of the original session's experiment (DESIGN §16, PLAN.md S18): cable, Wi-Fi,
@@ -449,6 +546,7 @@ fn build(run: &RunSpec) -> ScanReport {
         record_type: DnsRecordType::A,
     };
 
+    let wifi = run.interface.1 == InterfaceKind::WiFi;
     let fingerprint = Fingerprint {
         local: LocalFingerprint {
             interface: Some(InterfaceRef {
@@ -465,6 +563,8 @@ fn build(run: &RunSpec) -> ScanReport {
             }),
             proxy: Some(false),
             local_network: PermissionState::Denied,
+            ssids: wifi.then(|| net.ssid.to_owned()).into_iter().collect(),
+            bssid: wifi.then(|| net.bssid.to_owned()),
         },
         public: PublicFingerprint {
             address: Lookup::Found {
@@ -675,5 +775,161 @@ fn build(run: &RunSpec) -> ScanReport {
             ttls: Vec::new(),
         }],
         watchdog_overruns: Some(0),
+        // A good signal on every Wi-Fi run: the radio is not what the session was about.
+        wifi: wifi.then(|| {
+            let radio = Radio {
+                rssi_dbm: Some(-58),
+                noise_dbm: Some(-92),
+                tx_rate_mbps: Some(866.7),
+                channel: Some(36),
+                band: Some(Band::Ghz5),
+                channel_width_mhz: Some(80),
+                standard: Some(Standard::Wifi6),
+            };
+            RunWifi {
+                start: radio,
+                end: Some(Radio {
+                    rssi_dbm: Some(-60),
+                    ..radio
+                }),
+                roamed: Some(false),
+            }
+        }),
     }
+}
+
+// --- Speed tests (S22, ADR 027) -----------------------------------------------------------------
+
+/// The speed tests of the load rules' fixtures (`fixtures/speed-tests.json`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LoadScenario {
+    /// A line with smart queueing: 6 ms more under load.
+    Clean,
+    /// A deep queue on the uplink: the download adds 15 ms, the upload 380 ms (grade D).
+    BloatedUpload,
+    /// Latency grows by 90 ms and one probe in ten is lost, only under load.
+    LossUnderLoad,
+    /// ICMP and TCP probes unanswered: speeds without a grade.
+    Unanswered,
+}
+
+impl LoadScenario {
+    pub const ALL: [LoadScenario; 4] = [
+        LoadScenario::Clean,
+        LoadScenario::BloatedUpload,
+        LoadScenario::LossUnderLoad,
+        LoadScenario::Unanswered,
+    ];
+}
+
+/// A speed test of `scenario`, built from a few numbers with the real statistics and grading of
+/// `mynetdiag_core::speed`. Documentation addresses only; fixed times.
+pub fn speed_report(scenario: LoadScenario) -> mynetdiag_core::speed::SpeedReport {
+    use mynetdiag_core::speed::grade::{self, LatencyStats};
+    use mynetdiag_core::speed::run::{
+        LatencyProtocol, LatencySample, Outcome, Phase, PhaseReport, ServerReport, SpeedReport,
+    };
+    use mynetdiag_probe::speed::{Direction, RatePoint, StopReason, TransferResult};
+
+    // (idle ms, download ms, upload ms, every n-th loaded probe lost, all unanswered)
+    let (idle_ms, down_ms, up_ms, lose_every, silent) = match scenario {
+        LoadScenario::Clean => (14.0, 20.0, 19.0, 0, false),
+        LoadScenario::BloatedUpload => (14.0, 29.0, 394.0, 0, false),
+        LoadScenario::LossUnderLoad => (14.0, 104.0, 60.0, 10, false),
+        LoadScenario::Unanswered => (0.0, 0.0, 0.0, 0, true),
+    };
+    // A little deterministic spread around each level.
+    let wobble = |i: u32| f64::from(i % 5) * 0.4 - 0.8;
+    let series = |phase: Phase, n: u32, level: f64, lose: u32| -> Vec<LatencySample> {
+        (0..n)
+            .map(|i| LatencySample {
+                phase,
+                at_ms: i * 100,
+                rtt_ms: (!silent && !(lose > 0 && i % lose == lose - 1))
+                    .then(|| ((level + wobble(i)) * 10.0).round() / 10.0),
+            })
+            .collect()
+    };
+    let idle = series(Phase::Idle, 20, idle_ms, 0);
+    let idle_stats = LatencyStats::from_samples(&idle.iter().map(|s| s.rtt_ms).collect::<Vec<_>>());
+    let phase = |direction: Direction, level: f64, mbps: f64| {
+        let samples = series(direction.into(), 60, level, lose_every);
+        let stats =
+            LatencyStats::from_samples(&samples.iter().map(|s| s.rtt_ms).collect::<Vec<_>>());
+        let increase = grade::increase(&idle_stats, &stats);
+        let bps = mbps * 1e6;
+        let transfer = TransferResult {
+            direction,
+            stop: StopReason::Completed,
+            error: None,
+            streams: 1,
+            connect: Some(Duration::from_millis(42)),
+            elapsed: Duration::from_secs(10),
+            bytes: (bps / 8.0 * 10.0) as u64,
+            client_bps: Some(bps),
+            server_bps: None,
+            server_tcp: None,
+            timeline: (1..=10)
+                .map(|i| RatePoint {
+                    at_ms: i * 1000,
+                    bps,
+                })
+                .collect(),
+        };
+        let report = PhaseReport {
+            bps: Some(bps),
+            grade: increase.map(|i| grade::grade(i, stats.loss())),
+            transfer,
+            latency: stats,
+            increase_ms: increase,
+        };
+        (report, samples)
+    };
+    let (download, down_samples) = phase(Direction::Download, down_ms, 95.0);
+    let (upload, up_samples) = phase(Direction::Upload, up_ms, 19.0);
+    let worst = [&download, &upload]
+        .into_iter()
+        .filter_map(|p| Some((p.increase_ms?, p.grade?)))
+        .max_by(|a, b| a.1.cmp(&b.1).then(a.0.total_cmp(&b.0)));
+    let loaded: Vec<Option<f64>> = down_samples
+        .iter()
+        .chain(&up_samples)
+        .map(|s| s.rtt_ms)
+        .collect();
+    let loaded = LatencyStats::from_samples(&loaded);
+    let mut samples = idle;
+    samples.extend(down_samples);
+    samples.extend(up_samples);
+    SpeedReport {
+        started_at: 1_765_000_000_000,
+        duration_ms: 24_600,
+        server: ServerReport {
+            kind: "ndt7".into(),
+            machine: Some("ndt.example.com".into()),
+        },
+        latency_target: "192.0.2.10".into(),
+        latency_protocol: LatencyProtocol::Icmp,
+        idle: idle_stats,
+        bytes: download.transfer.bytes + upload.transfer.bytes,
+        download: Some(download),
+        upload: Some(upload),
+        increase_ms: worst.map(|w| w.0),
+        grade: worst.map(|w| w.1),
+        rpm: (loaded.sent - loaded.lost >= grade::MIN_ANSWERED)
+            .then_some(loaded.p50_ms)
+            .flatten()
+            .and_then(grade::rpm),
+        outcome: Outcome::Completed,
+        failure: None,
+        samples,
+    }
+}
+
+/// Every scenario's report, for the committed file.
+pub fn speed_reports() -> Vec<(LoadScenario, mynetdiag_core::speed::SpeedReport)> {
+    LoadScenario::ALL
+        .iter()
+        .map(|s| (*s, speed_report(*s)))
+        .collect()
 }

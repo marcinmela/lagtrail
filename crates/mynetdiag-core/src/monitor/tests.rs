@@ -99,6 +99,9 @@ fn run_time(config: &MonitorConfig) -> Duration {
         MonitorConfig::FlowTest { .. } => 45_000,
         MonitorConfig::PublicIp {} => 200,
         MonitorConfig::Ntp { .. } => 40,
+        MonitorConfig::Wifi {} => 5,
+        MonitorConfig::Speed { .. } => 25_000,
+        MonitorConfig::Bufferbloat { .. } => 15_000,
     })
 }
 
@@ -119,6 +122,10 @@ fn meta(config: &MonitorConfig) -> Option<String> {
         }
         MonitorConfig::PublicIp {} => Some(r#"{"address":"203.0.113.7","asn":64500}"#.into()),
         MonitorConfig::Ntp { .. } => Some(r#"{"offsetMs":-1.3,"stratum":2}"#.into()),
+        MonitorConfig::Wifi {} => Some(
+            r#"{"band":"5 GHz","bssid":"00:00:5e:00:53:10","ch":36,"noise":-92,"rate":866.7,"std":"wifi6","width":80}"#
+                .into(),
+        ),
         _ => None,
     }
 }
@@ -590,6 +597,60 @@ async fn a_removed_monitor_writes_nothing() {
             tokio::time::sleep(Duration::from_secs(120)).await;
             assert_eq!(h.sink.store.borrow().counts().unwrap().samples, 0);
             assert_eq!(h.status.lock().unwrap().monitors, 0);
+        })
+        .await;
+}
+
+/// A speed test pauses every other monitor as a `load` gap (DESIGN §8.4, S22): one run by a
+/// monitor, and one from outside the scheduler (the Tools tab).
+#[tokio::test(flavor = "current_thread", start_paused = true)]
+async fn a_speed_test_pauses_other_monitors_as_a_load_gap() {
+    let local = tokio::task::LocalSet::new();
+    local
+        .run_until(async {
+            let h = harness(
+                Store::open_in_memory().unwrap(),
+                &[
+                    ("Gateway", r#"{"kind":"icmp","target":"gateway"}"#),
+                    ("Bufferbloat", r#"{"kind":"bufferbloat"}"#),
+                ],
+            );
+            let bloat = h.monitors[1].id;
+            while !h.in_flight.borrow().contains(&"bufferbloat") {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            assert_eq!(h.status.lock().unwrap().paused, Some("load"));
+            // Only the load test runs.
+            assert_eq!(*h.in_flight.borrow(), ["bufferbloat"]);
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            assert_eq!(h.status.lock().unwrap().paused, None);
+
+            // A test from the Tools tab.
+            h.control.send(Control::Load(true)).unwrap();
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            assert_eq!(h.status.lock().unwrap().paused, Some("load"));
+            h.control.send(Control::Load(false)).unwrap();
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            assert_eq!(h.status.lock().unwrap().paused, None);
+
+            let store = h.sink.store.borrow();
+            let gaps = store.gaps(0, i64::MAX).unwrap();
+            assert_eq!(gaps.len(), 2);
+            assert!(gaps.iter().all(|g| g.reason == GapReason::Load));
+            assert!(gaps.iter().all(|g| g.end.is_some()));
+            // The bufferbloat run stored its sample; no ICMP sample lies inside a load gap.
+            let bloat_samples = store.samples(bloat, 0, i64::MAX).unwrap();
+            assert_eq!(bloat_samples.len(), 1);
+            let icmp = store.samples(h.monitors[0].id, 0, i64::MAX).unwrap();
+            assert!(!icmp.is_empty());
+            for s in &icmp {
+                assert!(
+                    gaps.iter().all(|g| s.t < g.start || s.t >= g.end.unwrap()),
+                    "an ICMP sample at {} lies in a load gap",
+                    s.t
+                );
+            }
         })
         .await;
 }

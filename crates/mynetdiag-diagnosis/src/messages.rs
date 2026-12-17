@@ -68,6 +68,13 @@ pub fn finding(id: FindingId) -> (&'static str, &'static str) {
         FindingId::LossStartsAtHop => ("diag-loss-starts-at-hop", "diag-loss-starts-at-hop-detail"),
         FindingId::HopRateLimited => ("diag-hop-rate-limited", "diag-hop-rate-limited-detail"),
         FindingId::SilentHops => ("diag-silent-hops", "diag-silent-hops-detail"),
+        FindingId::Bufferbloat => ("diag-bufferbloat", "diag-bufferbloat-detail"),
+        FindingId::LossUnderLoad => ("diag-loss-under-load", "diag-loss-under-load-detail"),
+        FindingId::LowLatencyUnderLoad => (
+            "diag-low-latency-under-load",
+            "diag-low-latency-under-load-detail",
+        ),
+        FindingId::LoadNotMeasured => ("diag-load-not-measured", "diag-load-not-measured-detail"),
         FindingId::SystemDnsFailing => {
             ("diag-system-dns-failing", "diag-system-dns-failing-detail")
         }
@@ -77,6 +84,14 @@ pub fn finding(id: FindingId) -> (&'static str, &'static str) {
         ),
         FindingId::DnsBlocked => ("diag-dns-blocked", "diag-dns-blocked-detail"),
         FindingId::DnsIntercepted => ("diag-dns-intercepted", "diag-dns-intercepted-detail"),
+        FindingId::WeakWifiSignal => ("diag-weak-wifi-signal", "diag-weak-wifi-signal-detail"),
+        FindingId::LossOnWifiLink => ("diag-loss-on-wifi-link", "diag-loss-on-wifi-link-detail"),
+        FindingId::SlowWifiLink => ("diag-slow-wifi-link", "diag-slow-wifi-link-detail"),
+        FindingId::WifiPowerSave => ("diag-wifi-power-save", "diag-wifi-power-save-detail"),
+        FindingId::WifiRoamedDuringRun => (
+            "diag-wifi-roamed-during-run",
+            "diag-wifi-roamed-during-run-detail",
+        ),
         FindingId::DnsPlainBlocked => ("diag-dns-plain-blocked", "diag-dns-plain-blocked-detail"),
         FindingId::DnsEncryptedBlocked => (
             "diag-dns-encrypted-blocked",
@@ -154,7 +169,11 @@ pub fn next(next: Next) -> &'static str {
         Next::ChangeDnsServer => "diag-next-change-dns-server",
         Next::UseEncryptedDns => "diag-next-use-encrypted-dns",
         Next::CheckBufferbloat => "diag-next-check-bufferbloat",
+        Next::EnableSqm => "diag-next-enable-sqm",
+        Next::RepeatSpeedTest => "diag-next-repeat-speed-test",
         Next::EnableMonitoring => "diag-next-enable-monitoring",
+        Next::MoveCloser => "diag-next-move-closer",
+        Next::CheckWifiChannel => "diag-next-check-wifi-channel",
     }
 }
 
@@ -212,6 +231,14 @@ pub fn fact(fact: Fact) -> &'static str {
         Fact::DirectionPathEndsAfter => "diag-fact-direction-path-ends-after",
         Fact::DirectionBeforeThisComputer => "diag-fact-direction-before-this-computer",
         Fact::DirectionUndetermined => "diag-fact-direction-undetermined",
+        Fact::OnWifi => "diag-fact-on-wifi",
+        Fact::WifiRssi => "diag-fact-wifi-rssi",
+        Fact::WifiSnr => "diag-fact-wifi-snr",
+        Fact::WifiRoamed => "diag-fact-wifi-roamed",
+        Fact::GatewayRttMin => "diag-fact-gateway-rtt-min",
+        Fact::GatewayRttMedian => "diag-fact-gateway-rtt-median",
+        Fact::GatewayRttMax => "diag-fact-gateway-rtt-max",
+        Fact::GatewaySlowShare => "diag-fact-gateway-slow-share",
         Fact::DnsPlainBlocked => "diag-fact-dns-plain-blocked",
         Fact::DnsEncryptedBlocked => "diag-fact-dns-encrypted-blocked",
         Fact::DnsTcpFailing => "diag-fact-dns-tcp-failing",
@@ -245,6 +272,15 @@ pub fn fact(fact: Fact) -> &'static str {
         Fact::QuicBlocked => "diag-fact-quic-blocked",
         Fact::PortsFiltered => "diag-fact-ports-filtered",
         Fact::CaptivePortal => "diag-fact-captive-portal",
+        Fact::LoadIdleRtt => "diag-fact-load-idle-rtt",
+        Fact::LoadIncrease => "diag-fact-load-increase",
+        Fact::LoadDownIncrease => "diag-fact-load-down-increase",
+        Fact::LoadUpIncrease => "diag-fact-load-up-increase",
+        Fact::LoadAnswered => "diag-fact-load-answered",
+        Fact::LoadLoss => "diag-fact-load-loss",
+        Fact::LoadIdleLoss => "diag-fact-load-idle-loss",
+        Fact::LoadDownRate => "diag-fact-load-down-rate",
+        Fact::LoadUpRate => "diag-fact-load-up-rate",
     }
 }
 
@@ -302,6 +338,14 @@ pub fn fact_arg(fact: Fact) -> &'static str {
         Fact::DirectionPathEndsAfter => "direction_path_ends_after",
         Fact::DirectionBeforeThisComputer => "direction_before_this_computer",
         Fact::DirectionUndetermined => "direction_undetermined",
+        Fact::OnWifi => "on_wifi",
+        Fact::WifiRssi => "wifi_rssi",
+        Fact::WifiSnr => "wifi_snr",
+        Fact::WifiRoamed => "wifi_roamed",
+        Fact::GatewayRttMin => "gateway_rtt_min",
+        Fact::GatewayRttMedian => "gateway_rtt_median",
+        Fact::GatewayRttMax => "gateway_rtt_max",
+        Fact::GatewaySlowShare => "gateway_slow_share",
         Fact::DnsPlainBlocked => "dns_plain_blocked",
         Fact::DnsEncryptedBlocked => "dns_encrypted_blocked",
         Fact::DnsTcpFailing => "dns_tcp_failing",
@@ -335,5 +379,14 @@ pub fn fact_arg(fact: Fact) -> &'static str {
         Fact::QuicBlocked => "quic_blocked",
         Fact::PortsFiltered => "ports_filtered",
         Fact::CaptivePortal => "captive_portal",
+        Fact::LoadIdleRtt => "load_idle_rtt",
+        Fact::LoadIncrease => "load_increase",
+        Fact::LoadDownIncrease => "load_down_increase",
+        Fact::LoadUpIncrease => "load_up_increase",
+        Fact::LoadAnswered => "load_answered",
+        Fact::LoadLoss => "load_loss",
+        Fact::LoadIdleLoss => "load_idle_loss",
+        Fact::LoadDownRate => "load_down_rate",
+        Fact::LoadUpRate => "load_up_rate",
     }
 }

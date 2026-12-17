@@ -33,6 +33,7 @@ pub enum ToolResult {
     Tcp(TcpResult),
     Http(HttpView),
     Whoami(WhoamiResult),
+    Speed(Box<crate::speed::SpeedView>),
 }
 
 /// One probe of a series (ping, TCP).

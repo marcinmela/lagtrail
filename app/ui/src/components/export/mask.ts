@@ -18,6 +18,8 @@ export const MASKS = {
   ipv4: '•••.•••.•••.•••',
   ipv6: '••••:••••::••••',
   mac: '••:••:••:••:••:••',
+  /** A Wi-Fi network name (S20): text marked `data-mask="wifi-name"`, and chart labels. */
+  wifiName: '••••••',
 } as const;
 
 const PATTERN = new RegExp(`(${MAC})|(${IPV4})|(${IPV6})`, 'g');

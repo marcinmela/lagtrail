@@ -5,6 +5,7 @@ import { toolName } from './format';
 import { HttpTool } from './HttpTool';
 import { useResyncRuns, useToolEvents } from './queries';
 import { PingTool, TcpTool } from './SeriesTools';
+import { SpeedTool } from './SpeedTool';
 import { useToolsStore } from './store';
 import { TraceTool } from './TraceTool';
 import type { ToolId } from './types';
@@ -17,6 +18,7 @@ const TOOLS: { id: ToolId; Panel: () => React.JSX.Element }[] = [
   { id: 'tcp', Panel: TcpTool },
   { id: 'http', Panel: HttpTool },
   { id: 'whoami', Panel: WhoamiTool },
+  { id: 'speed', Panel: SpeedTool },
 ];
 
 /** The Tools tab (DESIGN §7 H, ADR 018): manual tools, each stoppable and with a time limit. */

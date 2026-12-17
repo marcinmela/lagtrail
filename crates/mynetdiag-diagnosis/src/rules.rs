@@ -113,6 +113,10 @@ use Segment as S;
 
 const NONE: &[Segment] = &[];
 
+/// The weak-signal thresholds of `mynetdiag_core::wifi` (DESIGN §7 B2), as the rules compare.
+const WEAK_RSSI: f64 = mynetdiag_core::wifi::WEAK_RSSI_DBM as f64;
+const WEAK_SNR: f64 = mynetdiag_core::wifi::WEAK_SNR_DB as f64;
+
 /// A rule with no suspects, cleared segments, next steps or extra evidence.
 const fn rule(finding: FindingId, when: &'static [Cond], level: Level) -> Rule {
     Rule {
@@ -534,6 +538,84 @@ pub static RULES: &[Rule] = &[
     // §8.4: a hop that limits its ICMP answers, or never answers, is not loss.
     rule(F::HopRateLimited, &[AtLeast(RateLimitedHops, 1.0)], Strong),
     rule(F::SilentHops, &[AtLeast(SilentHops, 1.0)], Strong),
+    // --- Load (F3, from a speed test; S22, ADR 027) --------------------------------------------
+    // Latency added under load, with the grade thresholds of `mynetdiag_core::speed::grade`:
+    // from D (200 ms) the queue is a problem whatever else is going on; C (60 ms) is felt in
+    // calls and games. Twenty answered probes under load are enough for a median; ten are thin.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::EnableSqm, N::RepeatSpeedTest],
+        show: &[
+            LoadIdleRtt,
+            LoadDownIncrease,
+            LoadUpIncrease,
+            LoadDownRate,
+            LoadUpRate,
+        ],
+        ..rule(
+            F::Bufferbloat,
+            &[AtLeast(LoadIncrease, 200.0), AtLeast(LoadAnswered, 20.0)],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::EnableSqm, N::RepeatSpeedTest],
+        show: &[LoadIdleRtt, LoadDownIncrease, LoadUpIncrease],
+        ..rule(
+            F::Bufferbloat,
+            &[AtLeast(LoadIncrease, 60.0), AtLeast(LoadAnswered, 10.0)],
+            Circumstantial,
+        )
+    },
+    // DESIGN §8.2: loss that appears only under load is congestion (a queue that overflows),
+    // not random loss on the line.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::EnableSqm, N::ContactIsp],
+        show: &[LoadAnswered, LoadIncrease],
+        ..rule(
+            F::LossUnderLoad,
+            &[
+                AtLeast(LoadLoss, 0.05),
+                AtMost(LoadIdleLoss, 0.01),
+                AtLeast(LoadAnswered, 20.0),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        next: &[N::RepeatSpeedTest],
+        show: &[LoadIdleLoss, LoadAnswered],
+        ..rule(
+            F::LossUnderLoad,
+            &[AtLeast(LoadLoss, 0.05), AtMost(LoadIdleLoss, 0.05)],
+            Circumstantial,
+        )
+    },
+    Rule {
+        show: &[
+            LoadIdleRtt,
+            LoadDownIncrease,
+            LoadUpIncrease,
+            LoadDownRate,
+            LoadUpRate,
+        ],
+        ..rule(
+            F::LowLatencyUnderLoad,
+            &[
+                Below(LoadIncrease, 30.0),
+                AtLeast(LoadAnswered, 20.0),
+                Below(LoadLoss, 0.05),
+            ],
+            Strong,
+        )
+    },
+    // A test ran but its latency probes went unanswered: the grade is not known, not good.
+    Rule {
+        next: &[N::RepeatSpeedTest],
+        ..rule(F::LoadNotMeasured, &[AtMost(LoadAnswered, 4.0)], Certain)
+    },
     // --- DNS (E1, E5) ---------------------------------------------------------------------------
     // With flow-dependent loss, DNS failing is a symptom (DESIGN §2), not a resolver problem.
     Rule {
@@ -819,6 +901,94 @@ pub static RULES: &[Rule] = &[
         next: &[N::TryOtherNetwork],
         ..rule(F::PortsBlocked, &[AtLeast(PortsFiltered, 1.0)], Strong)
     },
+    // --- Radio (B2, B3, B5, B6; S20) -------------------------------------------------------------
+    // After the path stages, so a weak signal is the main finding only when nothing else is wrong.
+    // RSSI and noise need no Location, so these rules work in the CLI too.
+    // Weak: both the RSSI and the SNR is strong; either alone is circumstantial.
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::MoveCloser, N::CheckWifiChannel, N::TryCable],
+        ..rule(
+            F::WeakWifiSignal,
+            &[
+                True(OnWifi),
+                Below(WifiRssi, WEAK_RSSI),
+                Below(WifiSnr, WEAK_SNR),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::MoveCloser, N::CheckWifiChannel, N::TryCable],
+        show: &[WifiSnr],
+        ..rule(
+            F::WeakWifiSignal,
+            &[True(OnWifi), Below(WifiRssi, WEAK_RSSI)],
+            Circumstantial,
+        )
+    },
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::MoveCloser, N::CheckWifiChannel, N::TryCable],
+        show: &[WifiRssi],
+        ..rule(
+            F::WeakWifiSignal,
+            &[True(OnWifi), Below(WifiSnr, WEAK_SNR)],
+            Circumstantial,
+        )
+    },
+    // Loss on the way to the router over a weak signal: the radio is the likely place (§8.2,
+    // "Wi-Fi? weak signal → radio segment"). A cable decides it.
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::TryCable, N::MoveCloser],
+        show: &[GatewayLoss, WifiRssi, WifiSnr],
+        ..rule(
+            F::LossOnWifiLink,
+            &[
+                Found(F::GatewayLoss),
+                Found(F::WeakWifiSignal),
+                AtLeast(GatewayLoss, 0.3),
+            ],
+            Strong,
+        )
+    },
+    // B5: even the fastest ping to the router is slow over Wi-Fi. A note, not a problem: many
+    // routers answer pings slowly while forwarding traffic fine (§8.4), and ten pings are a small
+    // sample. A cable to the same router decides.
+    Rule {
+        next: &[N::TryCable, N::CheckWifiChannel],
+        show: &[GatewayRttMax],
+        ..rule(
+            F::SlowWifiLink,
+            &[
+                True(OnWifi),
+                AtLeast(GatewayRttMin, 10.0),
+                AtLeast(GatewayRttMedian, 30.0),
+            ],
+            Circumstantial,
+        )
+    },
+    // B6: the router answers fast, but many pings wait up to about a beacon interval (DTIM 3 is
+    // about 300 ms): the computer's Wi-Fi power save. Ten pings are a small sample, so never
+    // more than circumstantial.
+    Rule {
+        show: &[GatewayRttMedian],
+        ..rule(
+            F::WifiPowerSave,
+            &[
+                True(OnWifi),
+                Below(GatewayRttMin, 5.0),
+                AtLeast(GatewaySlowShare, 0.3),
+                AtMost(GatewayRttMax, 320.0),
+                AtMost(GatewayLoss, 0.1),
+            ],
+            Circumstantial,
+        )
+    },
+    // B3: another access point during the run; seen, so certain.
+    rule(F::WifiRoamedDuringRun, &[True(WifiRoamed)], Certain),
     // --- Verdict ---------------------------------------------------------------------------------
     Rule {
         next: &[N::EnableMonitoring],

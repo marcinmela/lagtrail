@@ -119,6 +119,17 @@ diag-silent-hops-detail =
        *[other] { $silent_hops } routers never answer while later ones do. They forward traffic but do not reply to traceroute.
     } This is not loss.
 
+## Findings: latency under load (speed test, S22)
+
+diag-bufferbloat = Latency grows under load (bufferbloat)
+diag-bufferbloat-detail = While the connection was busy, round trips took { $load_increase } longer than when it was idle. A queue in the router or the modem fills up: calls, games and browsing lag whenever someone downloads or uploads.
+diag-loss-under-load = Packets are lost only under load
+diag-loss-under-load-detail = { $load_loss } of the latency probes were lost while the connection was busy, but hardly any while it was idle. A queue overflows under load (congestion); this is not random loss on the line.
+diag-low-latency-under-load = Latency stays low under load
+diag-low-latency-under-load-detail = Round trips grew by only { $load_increase } while the connection was busy: no bufferbloat.
+diag-load-not-measured = Latency under load could not be measured
+diag-load-not-measured-detail = Only { $load_answered } latency probes were answered during the test, too few to compare with the idle connection. The speeds stand; the bufferbloat grade is unknown.
+
 ## Findings: DNS
 
 diag-system-dns-failing = The DNS server of this network does not answer
@@ -181,6 +192,19 @@ diag-ports-blocked-detail = { $ports_filtered ->
        *[other] { $ports_filtered } ports got no answer at an address where other ports opened.
     } The network filters them; services that need them (for example DNS over TLS on 853, VPNs) will not work here.
 
+## Findings: the radio (Wi-Fi, S20)
+
+diag-weak-wifi-signal = The Wi-Fi signal is weak
+diag-weak-wifi-signal-detail = The signal is below −75 dBm, or less than 15 dB above the noise. Expect lost and repeated packets and a lower speed. Moving closer to the router, another channel or band, or a cable helps.
+diag-loss-on-wifi-link = The loss is likely on the Wi-Fi
+diag-loss-on-wifi-link-detail = { $gateway_loss } of the pings to the router were lost while the Wi-Fi signal was weak. The radio between this computer and the router is the likely place; a cable to the same router decides it.
+diag-slow-wifi-link = The Wi-Fi link to the router is slow
+diag-slow-wifi-link-detail = Even the fastest ping to the router took { $gateway_rtt_min } ms (median { $gateway_rtt_median } ms); over a cable a router answers in about a millisecond. A busy or noisy channel is likely, or a router slow to answer pings. A cable to the same router tells them apart.
+diag-wifi-power-save = The Wi-Fi saves power between packets
+diag-wifi-power-save-detail = The router answered within { $gateway_rtt_min } ms, yet { $gateway_slow_share } of the pings waited 20 ms or more. This is the usual pattern of Wi-Fi power saving: the radio sleeps between the router's beacons. It delays the first packets after a pause, which calls and games may notice; it is not loss and not a fault of the network.
+diag-wifi-roamed-during-run = The computer switched access points during the scan
+diag-wifi-roamed-during-run-detail = The computer moved to another access point of the same Wi-Fi network during the scan (a mesh node, a repeater or the other band). Losses around that moment may come from the switch itself.
+
 ## Findings: the verdict
 
 diag-no-problem-found = No problem found
@@ -201,8 +225,12 @@ diag-next-contact-isp = Report the problem to the internet provider, with this e
 diag-next-log-in-to-network = Open a web page in the browser and log in to the network if asked.
 diag-next-change-dns-server = Use a different DNS server.
 diag-next-use-encrypted-dns = Use encrypted DNS (DNS over HTTPS or TLS) in the system or the browser.
-diag-next-check-bufferbloat = Check whether latency grows under load (bufferbloat), once that test is available.
+diag-next-check-bufferbloat = Run the speed test (Tools) to see whether latency grows under load (bufferbloat).
+diag-next-enable-sqm = Turn on smart queue management (SQM, for example fq_codel or CAKE) on the router, set a little below the line's speed.
+diag-next-repeat-speed-test = Repeat the speed test while nothing else uses the connection.
 diag-next-enable-monitoring = Keep watching the connection with monitors.
+diag-next-move-closer = Move closer to the router or the access point, or move it somewhere more open.
+diag-next-check-wifi-channel = Look at the radio environment in the Wi-Fi tab: another channel or band may be less busy.
 
 ## Evidence ("Why do we think so?")
 # $value is the fact's value: a number, a formatted share or p-value, or "true"/"false".
@@ -294,6 +322,22 @@ diag-fact-direction-replies-lost = No replies reach the interface; requests reac
 diag-fact-direction-path-ends-after = No replies reach the interface; the dead flow stops after hop { $value }
 diag-fact-direction-before-this-computer = No replies reach the network interface
 diag-fact-direction-undetermined = The loss direction could not be measured
+diag-fact-on-wifi =
+    { $value ->
+        [true] Connected over Wi-Fi
+       *[false] Not connected over Wi-Fi
+    }
+diag-fact-wifi-rssi = Wi-Fi signal (RSSI): { $value } dBm
+diag-fact-wifi-snr = Signal above the noise (SNR): { $value } dB
+diag-fact-wifi-roamed =
+    { $value ->
+        [true] Another access point during the scan
+       *[false] The same access point for the whole scan
+    }
+diag-fact-gateway-rtt-min = Fastest ping to the router: { $value } ms
+diag-fact-gateway-rtt-median = Median ping to the router: { $value } ms
+diag-fact-gateway-rtt-max = Slowest ping to the router: { $value } ms
+diag-fact-gateway-slow-share = Pings to the router taking 20 ms or more: { $value }
 diag-fact-dns-plain-blocked = Public DNS servers reachable only over encrypted DNS: { $value }
 diag-fact-dns-encrypted-blocked = Public DNS servers reachable only over plain DNS: { $value }
 diag-fact-dns-tcp-failing = DNS servers that answer over UDP but not over TCP: { $value }
@@ -351,3 +395,12 @@ diag-fact-captive-portal =
         [true] The connectivity check got a login page
        *[false] The connectivity check got its normal answer
     }
+diag-fact-load-idle-rtt = Round trip while idle: { $value }
+diag-fact-load-increase = Latency added under load: { $value }
+diag-fact-load-down-increase = Latency added during the download: { $value }
+diag-fact-load-up-increase = Latency added during the upload: { $value }
+diag-fact-load-answered = Latency probes answered under load: { $value }
+diag-fact-load-loss = Latency probes lost under load: { $value }
+diag-fact-load-idle-loss = Latency probes lost while idle: { $value }
+diag-fact-load-down-rate = Download speed: { $value }
+diag-fact-load-up-rate = Upload speed: { $value }

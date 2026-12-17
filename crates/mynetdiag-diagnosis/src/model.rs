@@ -82,24 +82,31 @@ pub enum Stage {
     Internet,
     /// Partly: flow-dependent or random loss (D3, D4, D5, D2)?
     Loss,
+    /// Does latency or loss grow under load (F3, from a speed test; S22)?
+    Load,
     /// DNS (E1, E5; with the Full diagnostics E2–E8 and C7).
     Dns,
     /// Services slow or filtered (F5, F6, F7, D7; the Full diagnostics, S21).
     Services,
+    /// The radio segment (B2, B3, B5, B6; S20). After the path stages, so a weak signal is the
+    /// main finding only when nothing else is wrong.
+    Radio,
     /// Nothing found.
     Verdict,
 }
 
 impl Stage {
-    pub const ALL: [Stage; 9] = [
+    pub const ALL: [Stage; 11] = [
         Stage::Run,
         Stage::Permissions,
         Stage::Local,
         Stage::Gateway,
         Stage::Internet,
         Stage::Loss,
+        Stage::Load,
         Stage::Dns,
         Stage::Services,
+        Stage::Radio,
         Stage::Verdict,
     ];
 }
@@ -140,6 +147,11 @@ pub enum FindingId {
     LossStartsAtHop,
     HopRateLimited,
     SilentHops,
+    // Load (S22)
+    Bufferbloat,
+    LossUnderLoad,
+    LowLatencyUnderLoad,
+    LoadNotMeasured,
     // DNS
     SystemDnsFailing,
     OneDnsServerFailing,
@@ -167,12 +179,18 @@ pub enum FindingId {
     PmtuBlackHole,
     QuicBlocked,
     PortsBlocked,
+    // Radio (S20)
+    WeakWifiSignal,
+    LossOnWifiLink,
+    SlowWifiLink,
+    WifiPowerSave,
+    WifiRoamedDuringRun,
     // Verdict
     NoProblemFound,
 }
 
 impl FindingId {
-    pub const ALL: [FindingId; 51] = [
+    pub const ALL: [FindingId; 60] = [
         FindingId::RunInvalidated,
         FindingId::NoMeasurements,
         FindingId::RunIncomplete,
@@ -199,6 +217,10 @@ impl FindingId {
         FindingId::LossStartsAtHop,
         FindingId::HopRateLimited,
         FindingId::SilentHops,
+        FindingId::Bufferbloat,
+        FindingId::LossUnderLoad,
+        FindingId::LowLatencyUnderLoad,
+        FindingId::LoadNotMeasured,
         FindingId::SystemDnsFailing,
         FindingId::OneDnsServerFailing,
         FindingId::DnsBlocked,
@@ -223,6 +245,11 @@ impl FindingId {
         FindingId::PmtuBlackHole,
         FindingId::QuicBlocked,
         FindingId::PortsBlocked,
+        FindingId::WeakWifiSignal,
+        FindingId::LossOnWifiLink,
+        FindingId::SlowWifiLink,
+        FindingId::WifiPowerSave,
+        FindingId::WifiRoamedDuringRun,
         FindingId::NoProblemFound,
     ];
 
@@ -253,6 +280,9 @@ impl FindingId {
             | DnsAnswersLate | DnsUncachedSlow | DnsLargeAnswersLost | DnsTcpFallbackBroken
             | DnssecNotValidated | RouterDnsSlow | RouterDnsFailing => Stage::Dns,
             TlsIntercepted | PmtuBlackHole | QuicBlocked | PortsBlocked => Stage::Services,
+            WeakWifiSignal | LossOnWifiLink | SlowWifiLink | WifiPowerSave
+            | WifiRoamedDuringRun => Stage::Radio,
+            Bufferbloat | LossUnderLoad | LowLatencyUnderLoad | LoadNotMeasured => Stage::Load,
             NoProblemFound => Stage::Verdict,
         }
     }
@@ -266,23 +296,27 @@ impl FindingId {
             | WatchdogFired
             | LocalNetworkBlocked
             | ProbesBlocked
-            | DirectionUndetermined => Kind::Warning,
+            | DirectionUndetermined
+            | LoadNotMeasured => Kind::Warning,
             ThroughVpn | GatewayIgnoresPing | IcmpFiltered | IcmpSplitIntoFlows
             | HopRateLimited | SilentHops | DnsEncryptedBlocked | DnssecNotValidated
-            | Ipv6Slower | Cgnat | DoubleNat | QuicBlocked | PortsBlocked => Kind::Note,
+            | Ipv6Slower | Cgnat | DoubleNat | QuicBlocked | PortsBlocked | WifiPowerSave
+            | WifiRoamedDuringRun | SlowWifiLink => Kind::Note,
             LossOnThisComputer
             | RepliesLost
             | PathEndsAfterHop
             | LossBeforeThisComputer
             | RouterOrIsp
-            | LossStartsAtHop => Kind::Location,
+            | LossStartsAtHop
+            | LossOnWifiLink => Kind::Location,
             NoConnection | GatewayUnreachable | GatewayLoss | InternetUnreachable
             | TrafficRestricted | FlowDependentLoss | RandomLoss | SystemDnsFailing
             | OneDnsServerFailing | DnsBlocked | DnsIntercepted | DnsPlainBlocked
             | DnsRedirected | NxdomainRewritten | DnsAnswersLate | DnsUncachedSlow
             | DnsLargeAnswersLost | DnsTcpFallbackBroken | CaptivePortal | Ipv6Broken
-            | RouterDnsSlow | RouterDnsFailing | TlsIntercepted | PmtuBlackHole => Kind::Problem,
-            NoProblemFound => Kind::Healthy,
+            | RouterDnsSlow | RouterDnsFailing | TlsIntercepted | PmtuBlackHole
+            | WeakWifiSignal | Bufferbloat | LossUnderLoad => Kind::Problem,
+            NoProblemFound | LowLatencyUnderLoad => Kind::Healthy,
         }
     }
 
@@ -342,12 +376,21 @@ pub enum Next {
     UseEncryptedDns,
     /// Measure latency under load (F3, not part of the Quick scan).
     CheckBufferbloat,
+    /// Turn on smart queue management (SQM: fq_codel, CAKE) on the router, set a little below
+    /// the line's speed (S22).
+    EnableSqm,
+    /// Repeat the speed test while nothing else uses the connection (S22).
+    RepeatSpeedTest,
     /// Keep watching with monitors.
     EnableMonitoring,
+    /// Move closer to the router or the access point, or move it (S20).
+    MoveCloser,
+    /// Look at the Wi-Fi tab: another channel or band (S20).
+    CheckWifiChannel,
 }
 
 impl Next {
-    pub const ALL: [Next; 15] = [
+    pub const ALL: [Next; 19] = [
         Next::RepeatScan,
         Next::GrantLocalNetwork,
         Next::AllowIcmp,
@@ -362,7 +405,11 @@ impl Next {
         Next::ChangeDnsServer,
         Next::UseEncryptedDns,
         Next::CheckBufferbloat,
+        Next::EnableSqm,
+        Next::RepeatSpeedTest,
         Next::EnableMonitoring,
+        Next::MoveCloser,
+        Next::CheckWifiChannel,
     ];
 }
 

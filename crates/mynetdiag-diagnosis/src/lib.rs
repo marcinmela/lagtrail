@@ -32,5 +32,24 @@ pub fn diagnose(report: &ScanReport) -> Diagnosis {
     engine::evaluate_builtin(&facts::extract(report))
 }
 
+/// Diagnoses a speed test: latency and loss under load (F3; S22, ADR 027). Only the load
+/// stage's rules can hold: the scan's facts are absent.
+pub fn diagnose_load(report: &mynetdiag_core::speed::SpeedReport) -> Diagnosis {
+    engine::evaluate_builtin(&facts::extract_load(report))
+}
+
+/// Diagnoses a scan together with a speed test run on the same network: the decision tree's
+/// "loss grows under load?" branch (DESIGN §8.2) then has its answer.
+pub fn diagnose_with_load(
+    report: &ScanReport,
+    load: &mynetdiag_core::speed::SpeedReport,
+) -> Diagnosis {
+    let mut facts = facts::extract(report);
+    for (fact, value) in facts::extract_load(load).iter() {
+        facts.set(fact, value.value, value.step);
+    }
+    engine::evaluate_builtin(&facts)
+}
+
 #[cfg(test)]
 mod tests;

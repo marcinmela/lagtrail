@@ -1,5 +1,5 @@
 tools-tab = Tools
-tools-description = Manual tools: ping, traceroute, DNS query, TCP port, HTTP timing.
+tools-description = Manual tools: ping, traceroute, DNS query, TCP port, HTTP timing, speed test.
 
 ## Tool names
 
@@ -9,6 +9,7 @@ tools-dns = DNS query
 tools-tcp = TCP port
 tools-http = HTTP timing
 tools-whoami = Who is answering me
+tools-speed = Speed test
 
 tools-ping-help = Sends ICMP echo requests and measures the round-trip time, loss and jitter.
 tools-trace-help = Shows the routers on the way to a host. One round is a traceroute; more rounds give MTR statistics per hop. A router that does not answer is not necessarily losing packets.
@@ -232,3 +233,67 @@ tools-whoami-registry = Registry
 tools-whoami-not-found = Not found.
 tools-whoami-failed = The lookup got no answer.
 tools-whoami-skipped = Not looked up.
+
+## Speed test (S22)
+
+tools-speed-help = Measures download and upload speed, and how much latency grows while the connection is busy (bufferbloat), graded A to F. Other monitors pause while it runs.
+tools-speed-start = Start the speed test
+tools-speed-server-mlab = Server: the nearest M-Lab server
+tools-speed-server-cloudflare = Server: Cloudflare (speed.cloudflare.com)
+tools-speed-server-own-settings = Server: your own (Settings)
+# $host – the server's host name or address
+tools-speed-server-own = Server: { $host }
+# $perTest – MB a test may use; $used – MB used today; $daily – MB a day
+tools-speed-limits = Up to { $perTest } MB per test · { $used } of { $daily } MB used today
+tools-speed-consent-title = Before the first speed test
+tools-speed-consent-mlab-what = The test runs against Measurement Lab (M-Lab), a public research platform. Your computer downloads and uploads data to its nearest server for about 20 seconds.
+tools-speed-consent-mlab-published = M-Lab publishes every test as open data, including your public IP address, the time and the result. Published data is kept indefinitely.
+# $limit – MB a test may use
+tools-speed-consent-mlab-data = A test uses up to { $limit } MB of data; on a fast connection it stops early at that limit.
+tools-speed-consent-mlab-alternative = If you do not want your address published, choose Cloudflare or a server of your own in Settings instead: nothing is published then.
+tools-speed-consent-privacy = M-Lab privacy policy
+tools-speed-consent-aup = M-Lab acceptable use policy
+tools-speed-consent-accept-mlab = I agree: run tests on M-Lab
+tools-speed-consent-cloudflare-what = The test downloads and uploads data to Cloudflare's speed test servers (speed.cloudflare.com) for about 20 seconds.
+tools-speed-consent-cloudflare-ip = Cloudflare sees your public IP address, as any website does, under its privacy policy. MyNetDiag does not send Cloudflare the results, and nothing is published.
+tools-speed-consent-accept-cloudflare = I agree: run tests on Cloudflare
+tools-speed-consent-cloudflare-privacy = Cloudflare privacy policy
+tools-speed-consent-own-what = The test downloads and uploads data to the server you set in Settings for about 20 seconds. Nothing is published.
+# $limit – MB a test may use
+tools-speed-consent-own-data = A test uses up to { $limit } MB of data.
+tools-speed-consent-accept = I agree: run tests on my server
+tools-speed-metered-title = Metered connection
+tools-speed-metered-body = This connection is metered (for example a phone hotspot or Low Data Mode). The speed test is off here by default: it can use a lot of data.
+tools-speed-metered-allow = Run this one test anyway
+tools-speed-phase-locate = Finding the nearest server…
+tools-speed-phase-idle = Measuring latency on the idle connection…
+tools-speed-phase-download = Download, with latency under load…
+tools-speed-phase-upload = Upload, with latency under load…
+tools-speed-download = Download
+tools-speed-upload = Upload
+tools-speed-idle = Latency (idle)
+tools-speed-grade = Bufferbloat grade
+# $grade – A to F
+tools-speed-grade-label = Bufferbloat grade { $grade }
+# $value – milliseconds added under load
+tools-speed-added = +{ $value } ms under load
+tools-speed-latency = Latency under load
+tools-speed-loaded-download = During download
+tools-speed-loaded-upload = During upload
+tools-speed-col-median = Median
+tools-speed-col-p90 = 90th percentile
+tools-speed-col-added = Added
+tools-speed-col-lost = Lost
+tools-speed-col-when = When
+tools-speed-data = Data used
+# $target – the address measured
+tools-speed-probe-icmp = Latency: ping to { $target }
+tools-speed-probe-tcp = Latency: TCP connects to { $target }
+tools-speed-failed-locate = No M-Lab server could be found (it may be busy). Try again later or use your own server.
+tools-speed-failed-transfer = No data could be moved to or from the server.
+tools-speed-history = Recent tests
+tools-speed-by-monitor = monitor
+# $value – megabits per second
+tools-speed-mbps = { NUMBER($value, maximumFractionDigits: 1) } Mbit/s
+# $value – megabytes
+tools-speed-mb = { NUMBER($value, maximumFractionDigits: 1) } MB

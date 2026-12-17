@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-wifi-status"
+description = "Enables the wifi_status command without any pre-configured scope."
+commands.allow = ["wifi_status"]
+
+[[permission]]
+identifier = "deny-wifi-status"
+description = "Denies the wifi_status command without any pre-configured scope."
+commands.deny = ["wifi_status"]
