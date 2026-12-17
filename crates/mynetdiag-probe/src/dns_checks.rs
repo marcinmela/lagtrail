@@ -40,6 +40,8 @@ pub enum ServerRole {
     System,
     /// A public resolver, the reference.
     Public,
+    /// The gateway's own resolver, when the system does not use it (C7, S21).
+    Router,
 }
 
 /// A question whose answer says who is on the other end (E5), e.g. Cloudflare's
@@ -67,6 +69,9 @@ pub struct DnsServer {
     /// E5's question for this server, if it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identity: Option<IdentityQuery>,
+    /// The server is the gateway (C7: the router's resolver, whatever its role).
+    #[serde(default)]
+    pub gateway: bool,
 }
 
 /// A large answer to ask for (E8).
@@ -330,6 +335,9 @@ pub struct LargeResult {
 pub struct ServerReport {
     pub address: IpAddr,
     pub role: ServerRole,
+    /// The server is the gateway (C7).
+    #[serde(default)]
+    pub gateway: bool,
     pub transports: Vec<TransportResult>,
     pub cache: Option<CacheResult>,
     pub late: Option<LateResult>,
@@ -372,7 +380,9 @@ pub async fn run<R: ProbeRunner>(
     }
 }
 
-async fn join_all<F: std::future::Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Output> {
+pub(crate) async fn join_all<F: std::future::Future>(
+    futures: impl IntoIterator<Item = F>,
+) -> Vec<F::Output> {
     let futures: Vec<_> = futures.into_iter().map(Box::pin).collect();
     let mut outputs: Vec<Option<F::Output>> = futures.iter().map(|_| None).collect();
     let mut pending: Vec<_> = futures.into_iter().enumerate().collect();
@@ -423,6 +433,7 @@ async fn run_server<R: ProbeRunner>(
     let mut report = ServerReport {
         address: server.address,
         role: server.role,
+        gateway: server.gateway,
         transports,
         cache,
         late,

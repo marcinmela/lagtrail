@@ -38,6 +38,7 @@ pub mod flow;
 pub mod http_timing;
 mod limiter;
 mod net;
+pub mod net_checks;
 pub mod ntp;
 pub mod packet;
 mod probes;

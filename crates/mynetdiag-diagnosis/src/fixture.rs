@@ -488,7 +488,9 @@ fn build(run: &RunSpec) -> ScanReport {
     for step in suite.stages.iter().flat_map(|s| &s.steps) {
         let (status, result) = match &step.kind {
             // Not in the Quick scan the fixtures describe.
-            StepKind::DnsChecks { .. } => (StepStatus::Skipped(SkipReason::NotReached), None),
+            StepKind::DnsChecks { .. } | StepKind::NetChecks { .. } => {
+                (StepStatus::Skipped(SkipReason::NotReached), None)
+            }
             StepKind::Series {
                 target: Target::Gateway,
                 ..

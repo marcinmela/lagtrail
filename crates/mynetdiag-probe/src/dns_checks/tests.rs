@@ -125,6 +125,7 @@ fn server(transports: &[Transport]) -> DnsServer {
             record_type: DnsRecordType::Txt,
             class: DnsClass::Ch,
         }),
+        gateway: false,
     }
 }
 

@@ -16,7 +16,7 @@
 //!   address, with the TLS name as SNI and `Host`. HTTP/2 is not offered (ADR 026).
 //! - **DoQ** is one query on one bidirectional QUIC stream with message id 0 (RFC 9250).
 
-mod secure;
+pub(crate) mod secure;
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;

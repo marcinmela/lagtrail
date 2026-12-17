@@ -75,6 +75,7 @@ fn full_report() -> ScanReport {
     let server = ServerReport {
         address: "192.0.2.53".parse().unwrap(),
         role: ServerRole::System,
+        gateway: false,
         transports: Vec::new(),
         cache: None,
         late: None,

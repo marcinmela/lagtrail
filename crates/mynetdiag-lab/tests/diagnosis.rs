@@ -23,7 +23,9 @@ use mynetdiag_core::suite::{
     QuickScanTargets, StepKind, Suite, full_diagnostics_with, quick_scan_with,
 };
 use mynetdiag_diagnosis::{Diagnosis, Fact, FindingId, Kind, Level, Segment, Value, diagnose};
-use mynetdiag_lab::{Direction, Lab, LabFlow, Node, Scenario, lab_dns_targets, lab_targets};
+use mynetdiag_lab::{
+    Direction, Lab, LabFlow, Node, Scenario, lab_dns_targets, lab_net_targets, lab_targets,
+};
 use mynetdiag_probe::ProbeKind;
 use mynetdiag_probe::dig::Transport;
 use mynetdiag_probe::direction::RxVerdict;
@@ -39,7 +41,7 @@ fn suite() -> Suite {
 
 /// The Full diagnostics against the lab's servers: the Quick scan and the DNS tests (S21).
 fn full() -> Suite {
-    full_diagnostics_with(&lab_targets(), &lab_dns_targets())
+    full_diagnostics_with(&lab_targets(), &lab_dns_targets(), &lab_net_targets())
 }
 
 /// The Quick scan with `flows` flows per flow-test group. 16 flows make a share of dead flows

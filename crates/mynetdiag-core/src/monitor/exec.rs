@@ -262,10 +262,9 @@ impl ProbeExecutor {
                 url, expect_status, ..
             } => {
                 let spec = http::HttpSpec {
-                    url: url.clone(),
-                    method: http::HttpMethod::Get,
                     timeout,
                     max_body: HTTP_MAX_BODY,
+                    ..http::HttpSpec::get(url.clone())
                 };
                 let started = now_ms();
                 match http_off_engine(self.prober.clone(), spec, cancel.clone()).await {

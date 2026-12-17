@@ -422,10 +422,9 @@ pub async fn run(
             timeout_ms,
         } => {
             let spec = HttpSpec {
-                url: normalize_url(url),
                 method: *method,
                 timeout: ms(*timeout_ms),
-                max_body: http::DEFAULT_MAX_BODY,
+                ..HttpSpec::get(normalize_url(url))
             };
             http_request(prober.clone(), spec, cancel.clone(), publish).await;
         }

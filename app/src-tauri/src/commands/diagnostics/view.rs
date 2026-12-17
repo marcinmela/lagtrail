@@ -602,6 +602,11 @@ fn probes_sent(report: &ScanReport) -> u64 {
             StepResult::LossDirection { measurement, .. } => {
                 measurement.windows.iter().map(|w| u64::from(w.sent)).sum()
             }
+            StepResult::NetChecks { report } => {
+                let ports: u64 = report.ports.len() as u64 * 2;
+                let ipv6 = report.ipv6.map_or(0, |f| u64::from(f.v4.sent + f.v6.sent));
+                ports + ipv6 + 2 * report.quic.len() as u64
+            }
             StepResult::DnsChecks { report } => report
                 .servers
                 .iter()

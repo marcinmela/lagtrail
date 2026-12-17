@@ -107,6 +107,7 @@ mod tests {
             servers: vec![ServerReport {
                 address: "192.0.2.53".parse().unwrap(),
                 role: ServerRole::System,
+                gateway: false,
                 transports: vec![TransportResult {
                     transport: Transport::Udp,
                     attempts: 2,
