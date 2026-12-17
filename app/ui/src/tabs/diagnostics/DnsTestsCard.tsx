@@ -24,6 +24,17 @@ function transportName(t: T, transport: DnsTransport): string {
   }
 }
 
+function roleText(t: T, role: DnsServerView['role']): string {
+  switch (role) {
+    case 'system':
+      return t('diagnostics-dns-role-system');
+    case 'public':
+      return t('diagnostics-dns-role-public');
+    case 'router':
+      return t('diagnostics-dns-role-router');
+  }
+}
+
 function TransportCell({ result }: { result: DnsTransportView | undefined }) {
   const t = useT();
   if (!result) {
@@ -147,9 +158,7 @@ export function DnsTestsCard({ dnsTests }: { dnsTests: DnsTests }) {
                       {s.address}
                     </Text>
                     <Text size="xs" c="dimmed">
-                      {s.role === 'system'
-                        ? t('diagnostics-dns-role-system')
-                        : t('diagnostics-dns-role-public')}
+                      {roleText(t, s.role)}
                     </Text>
                   </Table.Td>
                   {TRANSPORTS.map((transport) => (

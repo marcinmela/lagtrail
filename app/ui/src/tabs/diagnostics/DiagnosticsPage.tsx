@@ -20,6 +20,7 @@ import { DnsTestsCard } from './DnsTestsCard';
 import { FlowTestCard } from './FlowTestCard';
 import { MainFindingCard, NextStepsCard, OtherFindingsCard } from './FindingCards';
 import { linkLabel } from './labels';
+import { NetTestsCard } from './NetTestsCard';
 import { diagnosticsKeys, useDemoView, useRunView } from './queries';
 import { RunList } from './RunList';
 import { ScanPanel } from './ScanPanel';
@@ -68,6 +69,7 @@ function RunViewLayout({ view }: { view: DiagnosticsView }) {
           </Grid>
           <MainFindingCard key={`main-${key}`} view={view} />
           {view.dnsTests && <DnsTestsCard dnsTests={view.dnsTests} />}
+          {view.netTests && <NetTestsCard netTests={view.netTests} />}
           <NextStepsCard view={view} />
           <OtherFindingsCard key={`other-${key}`} view={view} />
         </Stack>

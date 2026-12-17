@@ -205,4 +205,76 @@ mod tests {
         assert_eq!(json["ports"][0]["state"], "filtered");
         assert_eq!(json["ipv6Route"], false);
     }
+
+    /// The shape `app/ui/src/tabs/diagnostics/types.ts` (`NetTests`) reads.
+    #[test]
+    fn the_view_serializes_with_the_names_the_ui_reads() {
+        let view = NetTestsView {
+            router: Some(RouterView {
+                model: Some("ExampleNet EX-1000".into()),
+                upnp: true,
+                natpmp: true,
+                pcp: false,
+                wan: Some("public"),
+                uptime_s: Some(60),
+            }),
+            https: vec![HttpsView {
+                url: "https://example.com/".into(),
+                ok: false,
+                certificate_rejected: true,
+                total_ms: 12,
+            }],
+            large_transfer: Some(TransferVerdict::Stalled),
+            captive: Some(CaptiveVerdict::Portal),
+            quic: vec![QuicView {
+                target: "example.com:443".into(),
+                ok: true,
+                handshake_ms: Some(20),
+            }],
+            ports: vec![PortView {
+                target: "192.0.2.10:853".into(),
+                state: PortState::NotMeasured,
+            }],
+            ipv6_route: Some(true),
+            ipv6: Some(Ipv6View {
+                sent: 3,
+                v4_answered: 3,
+                v6_answered: 0,
+                v4_ms: Some(10),
+                v6_ms: None,
+            }),
+        };
+        let json = serde_json::to_value(&view).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "router": {
+                    "model": "ExampleNet EX-1000",
+                    "upnp": true,
+                    "natpmp": true,
+                    "pcp": false,
+                    "wan": "public",
+                    "uptimeS": 60,
+                },
+                "https": [{
+                    "url": "https://example.com/",
+                    "ok": false,
+                    "certificateRejected": true,
+                    "totalMs": 12,
+                }],
+                "largeTransfer": "stalled",
+                "captive": "portal",
+                "quic": [{ "target": "example.com:443", "ok": true, "handshakeMs": 20 }],
+                "ports": [{ "target": "192.0.2.10:853", "state": "not_measured" }],
+                "ipv6Route": true,
+                "ipv6": {
+                    "sent": 3,
+                    "v4Answered": 3,
+                    "v6Answered": 0,
+                    "v4Ms": 10,
+                    "v6Ms": null,
+                },
+            })
+        );
+    }
 }

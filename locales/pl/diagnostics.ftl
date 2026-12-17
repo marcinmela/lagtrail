@@ -159,6 +159,7 @@ diagnostics-dns-title = Testy DNS
 diagnostics-dns-server = Serwer DNS
 diagnostics-dns-role-system = tego komputera
 diagnostics-dns-role-public = publiczny
+diagnostics-dns-role-router = routera
 diagnostics-dns-udp = UDP
 diagnostics-dns-tcp = TCP
 diagnostics-dns-dot = DoT
@@ -186,3 +187,45 @@ diagnostics-dns-dnssec-not-validating = Nie sprawdza podpisów DNSSEC
 diagnostics-dns-large-ok = Duże odpowiedzi docierają
 diagnostics-dns-large-udp-lost = Duże odpowiedzi giną przez UDP
 diagnostics-dns-large-tcp-broken = Skróconych odpowiedzi nie da się pobrać przez TCP
+
+## Testy sieci (pełna diagnostyka, S21 część 2)
+
+diagnostics-net-title = Testy sieci
+diagnostics-net-test = Test
+diagnostics-net-result = Wynik
+diagnostics-net-not-tested = –
+diagnostics-net-works = działa
+diagnostics-net-failed = nie udało się
+diagnostics-net-no-answer = brak odpowiedzi
+# $ms – milisekundy
+diagnostics-net-ms = { $ms } ms
+diagnostics-net-router = Router (UPnP, NAT-PMP, PCP)
+diagnostics-net-router-silent = Nie odpowiedział ani na UPnP, ani na NAT-PMP, ani na PCP
+diagnostics-net-router-unnamed = Nie podał modelu
+# $protocols – protokoły, na które router odpowiedział, np. „UPnP, NAT-PMP”
+diagnostics-net-router-protocols = Odpowiedział: { $protocols }
+diagnostics-net-wan-public = Strona internetowa: adres publiczny
+diagnostics-net-wan-shared = Strona internetowa: adres współdzielony (NAT operatora)
+diagnostics-net-wan-private = Strona internetowa: adres prywatny (przed nim jest drugi router)
+# $hours – pełne godziny
+diagnostics-net-uptime-hours = Czas pracy: { $hours } h
+# $days, $hours – pełne dni i pozostałe godziny
+diagnostics-net-uptime-days = Czas pracy: { $days } d { $hours } h
+diagnostics-net-captive = Strona logowania (captive portal)
+diagnostics-net-captive-open = brak
+diagnostics-net-captive-portal = odpowiedziała strona logowania
+diagnostics-net-https = HTTPS
+diagnostics-net-https-certificate = certyfikat nie został przyjęty
+diagnostics-net-large = Duże pobieranie (MTU ścieżki)
+diagnostics-net-large-ok = dotarło w całości
+diagnostics-net-large-stalled = utknęło
+diagnostics-net-ipv6 = IPv4 i IPv6
+diagnostics-net-ipv6-no-route = Brak trasy IPv6: nie testowano
+# $family – IPv4 lub IPv6; $answered, $sent – połączenia
+diagnostics-net-ipv6-family = { $family }: połączono { $answered } z { $sent }
+# $family – IPv4 lub IPv6; $answered, $sent – połączenia; $ms – mediana czasu w milisekundach
+diagnostics-net-ipv6-family-ms = { $family }: połączono { $answered } z { $sent }, { $ms } ms
+diagnostics-net-quic = QUIC (HTTP/3)
+diagnostics-net-port = Port wychodzący
+diagnostics-net-port-open = otwarty
+diagnostics-net-port-closed = odrzucony (sieć go przepuściła)
