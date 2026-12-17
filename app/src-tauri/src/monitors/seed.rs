@@ -10,7 +10,7 @@
 //!
 //! The week holds what the tab must show: a daily wave, spikes, scattered timeouts, stalled
 //! ticks, a loss burst, a DNS incident like mockup 03's, a night's sleep and a network change
-//! (both gaps, with no samples inside).
+//! (both gaps, with no samples inside). S20 adds a Wi-Fi monitor (`seed_wifi`).
 
 use std::time::Instant;
 
@@ -263,11 +263,20 @@ pub fn seed(store: &mut Store, now: i64, days: i64) -> Result<SeedReport, SeedEr
         store.aggregate(day_end)?;
         day_start = day_end;
     }
+    // S20: the Wi-Fi monitor, after the others so their indexes stay.
+    let (_, wifi_samples) = super::seed_wifi::seed(
+        store,
+        from,
+        now,
+        created,
+        &[(sleep.start, sleep.end), (change.start, change.end)],
+    )?;
+    samples += wifi_samples;
     store.aggregate(now)?;
     let alerts =
         super::seed_history::seed(store, &ids, from, now, &dns_incident_span(&dns_incident))?;
     Ok(SeedReport {
-        monitors: ids.len(),
+        monitors: ids.len() + 1,
         samples,
         gaps,
         alerts,
@@ -421,7 +430,7 @@ mod tests {
     fn a_seeded_day_has_samples_aggregates_gaps_and_the_incident() {
         let mut store = Store::open_in_memory().unwrap();
         let report = seed(&mut store, NOW, 1).unwrap();
-        assert_eq!(report.monitors, 10);
+        assert_eq!(report.monitors, 11);
         assert_eq!(report.gaps, 2);
         // S17: the router's DNS incident and the 12-minute loss burst raise one alert each;
         // scattered timeouts raise none, although many single minutes are above the threshold.
@@ -434,7 +443,7 @@ mod tests {
         assert_eq!(store.annotations(0, i64::MAX).unwrap().len(), 2);
         // About a day of each monitor, minus the gaps.
         assert!(
-            report.samples > 40_000 && report.samples < 70_000,
+            report.samples > 45_000 && report.samples < 80_000,
             "{report:?}"
         );
         assert_eq!(store.kv_get(SYNTHETIC_KEY).unwrap().as_deref(), Some("1"));

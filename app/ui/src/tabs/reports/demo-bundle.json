@@ -113,7 +113,7 @@
             "fields": [
               {
                 "label": "How the computer is connected",
-                "value": "Cable (en5), Wi-Fi (en0)"
+                "value": "Cable (en5), Wi-Fi (en0), Wi-Fi network: [wifi-1]"
               },
               {
                 "label": "Provider (AS)",
@@ -423,18 +423,18 @@
     "files": [
       {
         "path": "report.json",
-        "sha256": "f27e7bc44abc79a164e4b662d34f47c8b4387b06623c112d4a1a0fa9be9f0934",
-        "size": 14885
+        "sha256": "c528d531543e90ce293295385716c8789ac69714445382912c38cf147d947c42",
+        "size": 14910
       },
       {
         "path": "report.html",
-        "sha256": "87fcb97f513e24cdcbc60e3df97020ef324309e63470c3c1d15821352aa208bd",
-        "size": 11188
+        "sha256": "488064bc05a47577ae88551b045d4a20e376291f98694f49ba6a2140f44850f4",
+        "size": 11213
       },
       {
         "path": "report.md",
-        "sha256": "09da9cc3192e59b7d3a670fc544d7c8c0d4226d6317f0dc290a3f0395f63b02f",
-        "size": 8055
+        "sha256": "ca2c8214b996263259c0b49da5d1fd59b75101bfd1b0f1da377c522172fb0c2b",
+        "size": 8082
       },
       {
         "path": "ticket.txt",
@@ -452,7 +452,8 @@
     "replaced": {
       "localAddress": 2,
       "macAddress": 1,
-      "publicAddress": 1
+      "publicAddress": 1,
+      "ssid": 1
     },
     "version": 1
   },

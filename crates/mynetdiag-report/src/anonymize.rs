@@ -395,11 +395,27 @@ impl Anonymizer {
         }
     }
 
-    /// Registers what a fingerprint knows about the user: the public address. (Local addresses
-    /// and MACs are found by their shape; SSIDs join the fingerprint in S20.)
+    /// Registers what a fingerprint knows about the user: the public address and the Wi-Fi
+    /// network names (S20). Local addresses and MACs, the access point's BSSID among them, are
+    /// found by their shape. Call it for every run's fingerprint: an experiment's runs may be on
+    /// different networks.
     pub fn learn_fingerprint(&mut self, fp: &Fingerprint) {
         if let Some(ip) = fp.public.address.value() {
             self.register(IdentifierKind::PublicAddress, &ip.to_string());
+        }
+        let Fingerprint { local: lan, .. } = fp;
+        for ssid in &lan.ssids {
+            self.register(IdentifierKind::Ssid, ssid);
+        }
+    }
+
+    /// A Wi-Fi network name as the report shows it: its placeholder when SSIDs are hidden, even a
+    /// name too short to be found in free text.
+    pub fn ssid(&mut self, ssid: &str) -> String {
+        if self.options.ssid {
+            self.placeholder(IdentifierKind::Ssid, ssid.to_owned())
+        } else {
+            ssid.to_owned()
         }
     }
 
@@ -435,12 +451,21 @@ impl Anonymizer {
     fn canonical(kind: IdentifierKind, value: &str) -> String {
         match kind {
             IdentifierKind::MacAddress => {
-                let hex: String = value
-                    .chars()
-                    .filter(char::is_ascii_hexdigit)
-                    .map(|c| c.to_ascii_lowercase())
-                    .collect();
-                hex
+                // Octets without their leading zero (`0:0:5e:…`, as CoreWLAN may write a BSSID)
+                // are padded, so both forms get one placeholder.
+                let parts: Vec<&str> = value.split([':', '-']).collect();
+                if parts.len() == 6 {
+                    parts
+                        .iter()
+                        .map(|p| format!("{:0>2}", p.to_ascii_lowercase()))
+                        .collect()
+                } else {
+                    value
+                        .chars()
+                        .filter(char::is_ascii_hexdigit)
+                        .map(|c| c.to_ascii_lowercase())
+                        .collect()
+                }
             }
             IdentifierKind::LocalAddress | IdentifierKind::PublicAddress => {
                 let bare = value.split('%').next().unwrap_or(value);
@@ -483,7 +508,9 @@ impl Anonymizer {
         out
     }
 
-    /// Replaces identifiers in every string and object key of a JSON value (raw data).
+    /// Replaces identifiers in every string and object key of a JSON value (raw data). The
+    /// values of `ssid` and `ssids` fields are replaced whole, whatever their length, and those
+    /// of `bssid` fields as MAC addresses (S20).
     pub fn json(&mut self, value: &mut serde_json::Value) {
         use serde_json::Value;
         match value {
@@ -492,11 +519,28 @@ impl Anonymizer {
             Value::Object(map) => {
                 let old = std::mem::take(map);
                 for (key, mut v) in old {
-                    self.json(&mut v);
+                    match key.as_str() {
+                        "ssid" | "ssids" => self.whole(&mut v, IdentifierKind::Ssid),
+                        "bssid" => self.whole(&mut v, IdentifierKind::MacAddress),
+                        _ => self.json(&mut v),
+                    }
                     map.insert(self.text(&key), v);
                 }
             }
             Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        }
+    }
+
+    /// Replaces every string in `value` as one identifier of `kind`, when that class is on.
+    fn whole(&mut self, value: &mut serde_json::Value, kind: IdentifierKind) {
+        use serde_json::Value;
+        match value {
+            Value::String(s) if self.options.enabled(kind) && !s.is_empty() => {
+                let canonical = Self::canonical(kind, s);
+                *s = self.placeholder(kind, canonical);
+            }
+            Value::Array(items) => items.iter_mut().for_each(|v| self.whole(v, kind)),
+            _ => self.json(value),
         }
     }
 
@@ -684,6 +728,32 @@ mod tests {
         let report = serde_json::json!({"x": [{"local_addr": "[2001:db8::42]:5353"}, {"local_addr": "192.168.50.24:1234"}]});
         a.learn_own_addresses(&report);
         assert_eq!(a.text("from 2001:db8::42"), "from [public-1]");
+    }
+
+    #[test]
+    fn wifi_names_and_access_points_are_replaced_whole() {
+        let mut a = Anonymizer::new(AnonymizeOptions::ALL);
+        let mut v = serde_json::json!({
+            "local": {"ssids": ["ExampleNet-5G", "AB"], "bssid": "0:0:5e:0:53:a"},
+            "note": "joined ExampleNet-5G at 00:00:5e:00:53:0a"
+        });
+        // Registered from the fingerprint, the name is also found in free text; a name too short
+        // to search for is still replaced where its field is known.
+        a.register(Ssid, "ExampleNet-5G");
+        a.json(&mut v);
+        assert_eq!(
+            v,
+            serde_json::json!({
+                "local": {"ssids": ["[wifi-1]", "[wifi-2]"], "bssid": "[mac-1]"},
+                "note": "joined [wifi-1] at [mac-1]"
+            })
+        );
+        assert_eq!(a.ssid("AB"), "[wifi-2]");
+        let mut keep = Anonymizer::new(AnonymizeOptions {
+            ssid: false,
+            ..AnonymizeOptions::ALL
+        });
+        assert_eq!(keep.ssid("ExampleNet-5G"), "ExampleNet-5G");
     }
 
     #[test]

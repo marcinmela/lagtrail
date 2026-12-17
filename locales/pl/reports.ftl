@@ -93,6 +93,7 @@ reports-doc-field-cleared = Wykluczone
 reports-doc-technical-location = Gdzie leży problem:
 reports-doc-technical-why = Dlaczego tak sądzimy:
 reports-doc-field-connection = Jak podłączony jest komputer
+reports-doc-field-wifi-network = sieć Wi-Fi
 reports-doc-field-provider = Operator (AS)
 reports-doc-field-public-address = Adres publiczny
 reports-doc-field-gateway = Router (brama)

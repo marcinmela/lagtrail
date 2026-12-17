@@ -643,6 +643,10 @@
     "tcp_answered": 3,
     "tcp_refused": 0,
     "vpn_full_tunnel": "false",
-    "watchdog_overruns": 0
+    "watchdog_overruns": 0,
+    "on_wifi": "true",
+    "wifi_roamed": "false",
+    "wifi_rssi": "-60",
+    "wifi_snr": "32"
   }
 }
