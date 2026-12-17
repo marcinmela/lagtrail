@@ -13,7 +13,15 @@ import {
   type ChartSeries,
   type Range,
 } from './chartOption';
-import { bucketText, chartTitle, gapText, hasValue, monitorName, samplesPerRun } from './format';
+import {
+  bucketText,
+  chartTitle,
+  gapText,
+  hasValue,
+  monitorName,
+  samplesPerRun,
+  valueUnit,
+} from './format';
 import { useMonitorCharts } from './MonitorCharts';
 import { useGaps, useSeries, type SeriesRequest } from './queries';
 import {
@@ -175,9 +183,11 @@ export function ChartsPanel({
       })),
     [gaps.data, range.to, t],
   );
+  // Every shown monitor is of the selected one's kind, so one unit: ms, or dBm for Wi-Fi.
+  const unit = valueUnit(t, shown[0]?.kind ?? 'icmp');
   const labels: ChartLabels = useMemo(
     () => ({
-      ms: t('monitors-chart-ms'),
+      ms: unit,
       max: t('monitors-chart-max'),
       stalled: t('monitors-chart-stalled'),
       gaps: t('monitors-chart-gaps'),
@@ -186,7 +196,7 @@ export function ChartsPanel({
       errors: t('monitors-chart-errors'),
       formatTime,
     }),
-    [t, formatTime],
+    [t, formatTime, unit],
   );
   const latency = useMemo(
     () => latencyOption(series, chartGaps, range, labels, showMax),

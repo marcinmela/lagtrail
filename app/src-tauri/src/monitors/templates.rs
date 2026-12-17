@@ -7,6 +7,7 @@
 //!
 //! Parts of DESIGN's templates that S15's monitor types cannot measure yet are listed in
 //! `missing` (bufferbloat arrives with S22, the weekly report with S19); the UI names them.
+//! "Gaming / video" and "ISP complaint" include the Wi-Fi monitor (S20) where it is supported.
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -55,6 +56,16 @@ fn m(config: Value, interval_ms: u64) -> TemplateMonitor {
     }
 }
 
+/// The Wi-Fi monitor (S20), where the OS supports it: the radio is part of jitter and of a
+/// complaint's evidence ("is it the Wi-Fi?").
+fn wifi() -> Vec<TemplateMonitor> {
+    if mynetdiag_core::wifi::SUPPORTED {
+        vec![m(json!({"kind": "wifi"}), 10 * S)]
+    } else {
+        Vec::new()
+    }
+}
+
 /// The four templates of DESIGN §10.1. Targets are the gateway, the system resolver, public
 /// resolvers and `example.com`.
 pub fn templates() -> Vec<Template> {
@@ -93,7 +104,10 @@ pub fn templates() -> Vec<Template> {
                     10 * S,
                 ),
                 m(json!({"kind": "flowTest", "target": "1.1.1.1"}), 15 * MIN),
-            ],
+            ]
+            .into_iter()
+            .chain(wifi())
+            .collect(),
             missing: vec!["bufferbloat"],
         },
         // The company's services by name: HTTPS, TCP, DNS; the local link.
@@ -131,7 +145,10 @@ pub fn templates() -> Vec<Template> {
                 m(json!({"kind": "mtr", "target": "1.1.1.1"}), 30 * S),
                 m(json!({"kind": "flowTest", "target": "1.1.1.1"}), 15 * MIN),
                 m(json!({"kind": "publicIp"}), H),
-            ],
+            ]
+            .into_iter()
+            .chain(wifi())
+            .collect(),
             missing: vec!["weeklyReport"],
         },
     ]

@@ -41,6 +41,7 @@ export const DEFAULT_INTERVAL_MS: Record<MonitorKind, number> = {
   flowTest: 15 * 60_000,
   publicIp: 3_600_000,
   ntp: 3_600_000,
+  wifi: 10_000,
 };
 
 const UNIT_MS: Record<IntervalUnit, number> = { s: 1_000, min: 60_000, h: 3_600_000 };
@@ -88,6 +89,7 @@ export function newForm(kind: MonitorKind): EditorForm {
     case 'ntp':
       return { ...form, server: 'time.cloudflare.com' };
     case 'publicIp':
+    case 'wifi':
       return form;
   }
 }
@@ -137,6 +139,7 @@ export function formFromMonitor(m: MonitorView): EditorForm {
     case 'ntp':
       return { ...form, server: c.server };
     case 'publicIp':
+    case 'wifi':
       return form;
   }
 }
@@ -189,6 +192,8 @@ export function configFromForm(f: EditorForm): MonitorConfig {
       return { kind: 'publicIp' };
     case 'ntp':
       return { kind: 'ntp', server };
+    case 'wifi':
+      return { kind: 'wifi' };
   }
 }
 

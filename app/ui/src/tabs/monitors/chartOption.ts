@@ -285,7 +285,14 @@ export function latencyOption(
     legend: legend(series, extra),
     tooltip: tooltip(series, labels, false),
     xAxis: timeAxis(range, true),
-    yAxis: { type: 'value', min: 0, name: labels.ms, nameGap: 10, splitNumber: 4 },
+    yAxis: {
+      type: 'value',
+      // From zero for times; for the Wi-Fi signal (negative dBm, S20) from below its lowest value.
+      min: (extent: { min: number }) => (extent.min < 0 ? Math.floor(extent.min / 10) * 10 : 0),
+      name: labels.ms,
+      nameGap: 10,
+      splitNumber: 4,
+    },
     dataZoom: zoomComponents(false),
     series: out,
   };

@@ -1,7 +1,8 @@
 // What the monitors commands (app/src-tauri/src/commands/monitors.rs; S15, ADR 019; S16,
 // ADR 020) send and take. Field names are the Rust ones in camelCase.
 
-export type MonitorKind = 'icmp' | 'tcp' | 'dns' | 'http' | 'mtr' | 'flowTest' | 'publicIp' | 'ntp';
+export type MonitorKind =
+  'icmp' | 'tcp' | 'dns' | 'http' | 'mtr' | 'flowTest' | 'publicIp' | 'ntp' | 'wifi';
 
 export const MONITOR_KINDS: readonly MonitorKind[] = [
   'icmp',
@@ -12,6 +13,7 @@ export const MONITOR_KINDS: readonly MonitorKind[] = [
   'flowTest',
   'publicIp',
   'ntp',
+  'wifi',
 ];
 
 /** `mynetdiag_core::monitor::MonitorConfig`: tagged by `kind`, unknown fields refused. */
@@ -30,7 +32,9 @@ export type MonitorConfig =
   | { kind: 'mtr'; target: string; maxHops?: number }
   | { kind: 'flowTest'; target: string; flows?: number; repetitions?: number; port?: number }
   | { kind: 'publicIp' }
-  | { kind: 'ntp'; server: string };
+  | { kind: 'ntp'; server: string }
+  /** S20: the Wi-Fi connection, read from the OS (macOS only until stage 7). */
+  | { kind: 'wifi' };
 
 /** DESIGN §5.3. */
 export type SampleStatus = 'ok' | 'timeout' | 'error' | 'skipped' | 'blocked';
@@ -127,10 +131,18 @@ export interface Template {
 
 // Alerts (S17, ADR 022): `app/src-tauri/src/monitors/alert_rules.rs`.
 
-/** What a rule watches: timeouts and errors (%), or median / 95th percentile latency (ms). */
-export type AlertMetric = 'failures' | 'latency-p50' | 'latency-p95';
+/**
+ * What a rule watches: timeouts and errors (%), median / 95th percentile latency (ms), or the
+ * median Wi-Fi signal (dBm, bad when below the threshold; Wi-Fi monitors only, S20).
+ */
+export type AlertMetric = 'failures' | 'latency-p50' | 'latency-p95' | 'signal-p50';
 
 export const ALERT_METRICS: readonly AlertMetric[] = ['failures', 'latency-p50', 'latency-p95'];
+
+/** The metrics a monitor of `kind` can have rules on. */
+export function alertMetrics(kind: MonitorKind): readonly AlertMetric[] {
+  return kind === 'wifi' ? ['signal-p50'] : ALERT_METRICS;
+}
 
 /** `mynetdiag_core::monitor::alerts::Phase`. */
 export type AlertPhase = 'ok' | 'pending' | 'raised' | 'clearing';

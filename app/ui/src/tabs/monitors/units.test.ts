@@ -11,10 +11,11 @@ import {
   inputFromForm,
   newForm,
 } from './editorForm';
-import { autoName, intervalText, monitorState } from './format';
+import { autoName, intervalText, monitorState, valueUnit } from './format';
+import { defaultRule } from './AlertRules';
 import { chartRows, type AggSeries } from './series';
 import { anchorTime } from './MonitorsPage';
-import type { MonitorView } from './types';
+import { alertMetrics, type MonitorView } from './types';
 
 const t = (id: string, args?: Record<string, unknown>) =>
   args ? `${id}(${Object.values(args).join(',')})` : id;
@@ -252,5 +253,37 @@ describe('chart data', () => {
     ];
     expect(anchorTime(2_000_000_000, list, false)).toBe(2_000_000_000);
     expect(anchorTime(2_000_000_000, list, true)).toBe(1_000_080_000);
+  });
+});
+
+describe('the Wi-Fi monitor (S20)', () => {
+  it('has no fields, a 10 s default and dBm as its unit', () => {
+    const form = newForm('wifi');
+    expect(inputFromForm(form)).toEqual({
+      name: '',
+      intervalMs: 10_000,
+      config: { kind: 'wifi' },
+      enabled: true,
+    });
+    const wifi = monitor({ kind: 'wifi', config: { kind: 'wifi' }, intervalMs: 10_000 });
+    expect(configFromForm(formFromMonitor(wifi))).toEqual({ kind: 'wifi' });
+    expect(autoName(t as never, wifi.config)).toBe('monitors-name-wifi');
+    expect(valueUnit(t as never, 'wifi')).toBe('monitors-chart-dbm');
+    expect(valueUnit(t as never, 'icmp')).toBe('monitors-chart-ms');
+  });
+
+  it('alerts on a weak signal, and only Wi-Fi monitors do', () => {
+    expect(alertMetrics('wifi')).toEqual(['signal-p50']);
+    expect(alertMetrics('icmp')).not.toContain('signal-p50');
+    expect(defaultRule(3, 'wifi')).toMatchObject({ metric: 'signal-p50', threshold: -75 });
+    expect(defaultRule(3)).toMatchObject({ metric: 'failures', threshold: 5 });
+  });
+
+  it('draws negative values below zero', () => {
+    const option = latencyOption([], [], { from: 0, to: 1 }, labels, false) as {
+      yAxis: { min: (e: { min: number }) => number };
+    };
+    expect(option.yAxis.min({ min: -83 })).toBe(-90);
+    expect(option.yAxis.min({ min: 12 })).toBe(0);
   });
 });
