@@ -183,6 +183,8 @@ export interface DiagnosticsView {
   flowTest: FlowTest | null;
   /** The Full diagnostics' DNS tests (S21); `null` for a Quick scan. */
   dnsTests: DnsTests | null;
+  /** The Full diagnostics' network tests (S21 part 2); shown in a later commit. */
+  netTests: unknown;
   main: FindingView | null;
   problems: FindingView[];
   locations: FindingView[];

@@ -100,6 +100,19 @@ pub fn finding(id: FindingId) -> (&'static str, &'static str) {
             "diag-dnssec-not-validated",
             "diag-dnssec-not-validated-detail",
         ),
+        FindingId::CaptivePortal => ("diag-captive-portal", "diag-captive-portal-detail"),
+        FindingId::Ipv6Broken => ("diag-ipv6-broken", "diag-ipv6-broken-detail"),
+        FindingId::Ipv6Slower => ("diag-ipv6-slower", "diag-ipv6-slower-detail"),
+        FindingId::Cgnat => ("diag-cgnat", "diag-cgnat-detail"),
+        FindingId::DoubleNat => ("diag-double-nat", "diag-double-nat-detail"),
+        FindingId::RouterDnsSlow => ("diag-router-dns-slow", "diag-router-dns-slow-detail"),
+        FindingId::RouterDnsFailing => {
+            ("diag-router-dns-failing", "diag-router-dns-failing-detail")
+        }
+        FindingId::TlsIntercepted => ("diag-tls-intercepted", "diag-tls-intercepted-detail"),
+        FindingId::PmtuBlackHole => ("diag-pmtu-black-hole", "diag-pmtu-black-hole-detail"),
+        FindingId::QuicBlocked => ("diag-quic-blocked", "diag-quic-blocked-detail"),
+        FindingId::PortsBlocked => ("diag-ports-blocked", "diag-ports-blocked-detail"),
         FindingId::NoProblemFound => ("diag-no-problem-found", "diag-no-problem-found-detail"),
     }
 }
@@ -215,6 +228,23 @@ pub fn fact(fact: Fact) -> &'static str {
         Fact::PublicDnsValidating => "diag-fact-public-dns-validating",
         Fact::DnsLargeUdpLost => "diag-fact-dns-large-udp-lost",
         Fact::DnsTcpFallbackBroken => "diag-fact-dns-tcp-fallback-broken",
+        Fact::RouterWanCgnat => "diag-fact-router-wan-cgnat",
+        Fact::RouterWanPrivate => "diag-fact-router-wan-private",
+        Fact::TraceCgnatHop => "diag-fact-trace-cgnat-hop",
+        Fact::RouterDnsAnswered => "diag-fact-router-dns-answered",
+        Fact::RouterDnsLost => "diag-fact-router-dns-lost",
+        Fact::RouterDnsMs => "diag-fact-router-dns-ms",
+        Fact::RouterDnsSlowerMs => "diag-fact-router-dns-slower-ms",
+        Fact::RouterDnsRatio => "diag-fact-router-dns-ratio",
+        Fact::LargeTransferStalled => "diag-fact-large-transfer-stalled",
+        Fact::Ipv6Route => "diag-fact-ipv6-route",
+        Fact::Ipv4Answered => "diag-fact-ipv4-answered",
+        Fact::Ipv6Answered => "diag-fact-ipv6-answered",
+        Fact::Ipv6SlowerMs => "diag-fact-ipv6-slower-ms",
+        Fact::HttpsCertificateRejected => "diag-fact-https-certificate-rejected",
+        Fact::QuicBlocked => "diag-fact-quic-blocked",
+        Fact::PortsFiltered => "diag-fact-ports-filtered",
+        Fact::CaptivePortal => "diag-fact-captive-portal",
     }
 }
 
@@ -288,5 +318,22 @@ pub fn fact_arg(fact: Fact) -> &'static str {
         Fact::PublicDnsValidating => "public_dns_validating",
         Fact::DnsLargeUdpLost => "dns_large_udp_lost",
         Fact::DnsTcpFallbackBroken => "dns_tcp_fallback_broken",
+        Fact::RouterWanCgnat => "router_wan_cgnat",
+        Fact::RouterWanPrivate => "router_wan_private",
+        Fact::TraceCgnatHop => "trace_cgnat_hop",
+        Fact::RouterDnsAnswered => "router_dns_answered",
+        Fact::RouterDnsLost => "router_dns_lost",
+        Fact::RouterDnsMs => "router_dns_ms",
+        Fact::RouterDnsSlowerMs => "router_dns_slower_ms",
+        Fact::RouterDnsRatio => "router_dns_ratio",
+        Fact::LargeTransferStalled => "large_transfer_stalled",
+        Fact::Ipv6Route => "ipv6_route",
+        Fact::Ipv4Answered => "ipv4_answered",
+        Fact::Ipv6Answered => "ipv6_answered",
+        Fact::Ipv6SlowerMs => "ipv6_slower_ms",
+        Fact::HttpsCertificateRejected => "https_certificate_rejected",
+        Fact::QuicBlocked => "quic_blocked",
+        Fact::PortsFiltered => "ports_filtered",
+        Fact::CaptivePortal => "captive_portal",
     }
 }

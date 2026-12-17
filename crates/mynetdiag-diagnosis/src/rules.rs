@@ -242,6 +242,13 @@ pub static RULES: &[Rule] = &[
     },
     // --- Internet (F1, D1) --------------------------------------------------------------------
     // Nothing answers, but a router beyond the gateway does: further inside the ISP.
+    // G4 (S21): the connectivity check gets a login page instead of its own answer. First in
+    // its stage, so it becomes the main finding before the restrictions it explains.
+    Rule {
+        suspects: &[S::RouterLan],
+        next: &[N::LogInToNetwork],
+        ..rule(F::CaptivePortal, &[True(CaptivePortal)], Certain)
+    },
     Rule {
         suspects: &[S::Isp, S::Internet],
         next: &[N::ContactIsp, N::TryOtherNetwork],
@@ -728,6 +735,89 @@ pub static RULES: &[Rule] = &[
             &[AtLeast(SystemDnsNotValidating, 1.0)],
             Strong,
         )
+    },
+    // S21 part 2: the network tests of the Full diagnostics.
+    // D9: IPv6 is configured but carries nothing, where IPv4 to the same service works.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::RestartRouter, N::ContactIsp],
+        show: &[Ipv6Route],
+        ..rule(
+            F::Ipv6Broken,
+            &[
+                True(Ipv6Route),
+                AtMost(Ipv6Answered, 0.0),
+                AtLeast(Ipv4Answered, 3.0),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        ..rule(
+            F::Ipv6Slower,
+            &[AtLeast(Ipv6SlowerMs, 50.0), AtLeast(Ipv6Answered, 3.0)],
+            Circumstantial,
+        )
+    },
+    // C6: the router's own WAN address is shared (carrier-grade NAT) or private (a second NAT).
+    Rule {
+        ..rule(F::Cgnat, &[True(RouterWanCgnat)], Strong)
+    },
+    Rule {
+        ..rule(F::Cgnat, &[True(TraceCgnatHop)], Circumstantial)
+    },
+    Rule {
+        ..rule(F::DoubleNat, &[True(RouterWanPrivate)], Strong)
+    },
+    // C7: the router's own resolver against the fastest public one.
+    Rule {
+        suspects: &[S::RouterLan],
+        next: &[N::ChangeDnsServer, N::RestartRouter],
+        show: &[RouterDnsAnswered],
+        ..rule(
+            F::RouterDnsFailing,
+            &[AtLeast(RouterDnsLost, 3.0), AtLeast(RouterDnsAnswered, 1.0)],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::RouterLan],
+        next: &[N::ChangeDnsServer],
+        ..rule(
+            F::RouterDnsSlow,
+            &[
+                AtLeast(RouterDnsSlowerMs, 50.0),
+                AtLeast(RouterDnsRatio, 3.0),
+                AtLeast(RouterDnsAnswered, 2.0),
+                AtLeast(RouterDnsMs, 0.0),
+            ],
+            Circumstantial,
+        )
+    },
+    // F5: HTTPS certificates the system refuses: something on the way decrypts TLS.
+    Rule {
+        suspects: &[S::Computer, S::RouterLan],
+        next: &[N::CheckThisComputer, N::TryOtherNetwork],
+        ..rule(
+            F::TlsIntercepted,
+            &[AtLeast(HttpsCertificateRejected, 1.0)],
+            Strong,
+        )
+    },
+    // D7: a large download stalls after the connection opened and the small one arrived.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::TryOtherNetwork, N::ContactIsp],
+        ..rule(F::PmtuBlackHole, &[True(LargeTransferStalled)], Strong)
+    },
+    // F6, F7: filters that are not faults; browsers and apps fall back to TCP.
+    Rule {
+        next: &[N::TryOtherNetwork],
+        ..rule(F::QuicBlocked, &[AtLeast(QuicBlocked, 1.0)], Strong)
+    },
+    Rule {
+        next: &[N::TryOtherNetwork],
+        ..rule(F::PortsBlocked, &[AtLeast(PortsFiltered, 1.0)], Strong)
     },
     // --- Verdict ---------------------------------------------------------------------------------
     Rule {

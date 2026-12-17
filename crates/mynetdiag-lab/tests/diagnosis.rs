@@ -514,6 +514,36 @@ fn full_diagnostics_baseline_has_no_problem() {
         );
     }
     assert_eq!(run.fact(Fact::PublicDnsValidating), Some(Value::Count(1)));
+    // Every network test was judged, and found nothing (S21 part 2).
+    for fact in [
+        Fact::HttpsCertificateRejected,
+        Fact::QuicBlocked,
+        Fact::PortsFiltered,
+    ] {
+        assert_eq!(
+            run.fact(fact),
+            Some(Value::Count(0)),
+            "{fact:?}: {}",
+            run.summary()
+        );
+    }
+    for (fact, value) in [
+        (Fact::CaptivePortal, false),
+        (Fact::LargeTransferStalled, false),
+        (Fact::TraceCgnatHop, false),
+        (Fact::Ipv6Route, true),
+    ] {
+        assert_eq!(
+            run.fact(fact),
+            Some(Value::Flag(value)),
+            "{fact:?}: {}",
+            run.summary()
+        );
+    }
+    assert_eq!(run.fact(Fact::Ipv6Answered), Some(Value::Count(5)));
+    // The lab's router runs no DNS server of its own and answers no UPnP: nothing to judge.
+    assert_eq!(run.fact(Fact::RouterDnsAnswered), None);
+    assert_eq!(run.fact(Fact::RouterWanCgnat), None);
     let public = run
         .dns_checks()
         .servers
@@ -647,6 +677,127 @@ fn dns_interception_is_shown_by_the_encrypted_answer() {
         run.summary()
     );
     run.assert_problems(&[FindingId::DnsIntercepted, FindingId::DnsRedirected]);
+}
+
+// --- The Full diagnostics' network tests (S21 part 2) ---------------------------------------
+
+impl Run {
+    fn notes(&self) -> Vec<FindingId> {
+        self.diagnosis
+            .findings
+            .iter()
+            .filter(|f| f.kind == Kind::Note)
+            .map(|f| f.id)
+            .collect()
+    }
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn a_shared_wan_address_is_carrier_grade_nat() {
+    let wan = std::net::Ipv4Addr::new(100, 64, 0, 1);
+    let run = scan("router-igd-cgnat", Scenario::RouterIgd { wan }, &full());
+    assert_eq!(
+        run.level(FindingId::Cgnat),
+        Some(Level::Strong),
+        "{}",
+        run.summary()
+    );
+    run.assert_no_problem();
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn a_private_wan_address_is_double_nat() {
+    let wan = std::net::Ipv4Addr::new(10, 44, 0, 1);
+    let run = scan("router-igd-double", Scenario::RouterIgd { wan }, &full());
+    assert!(run.has(FindingId::DoubleNat), "{}", run.summary());
+    assert!(!run.has(FindingId::Cgnat), "{}", run.summary());
+    run.assert_no_problem();
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn a_router_reporting_its_real_wan_address_raises_nothing() {
+    let wan = mynetdiag_lab::addr::ROUTER_WAN4;
+    let run = scan("router-igd", Scenario::RouterIgd { wan }, &full());
+    assert_eq!(run.fact(Fact::RouterWanCgnat), Some(Value::Flag(false)));
+    assert_eq!(run.fact(Fact::RouterWanPrivate), Some(Value::Flag(false)));
+    run.assert_no_problem();
+    assert!(run.notes().is_empty(), "{}", run.summary());
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn a_slow_router_dns_is_found() {
+    let run = scan("router-dns", Scenario::RouterDns { delay_ms: 300 }, &full());
+    run.assert_problems(&[FindingId::RouterDnsSlow]);
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn intercepted_tls_is_found() {
+    let run = scan("tls-intercept", Scenario::TlsIntercept, &full());
+    run.assert_problems(&[FindingId::TlsIntercepted]);
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn blocked_quic_and_ports_are_notes() {
+    let run = scan(
+        "port-block",
+        Scenario::PortBlock {
+            tcp: vec![853],
+            udp: vec![443],
+        },
+        &full(),
+    );
+    let notes = run.notes();
+    assert!(
+        notes.contains(&FindingId::QuicBlocked) && notes.contains(&FindingId::PortsBlocked),
+        "{}",
+        run.summary()
+    );
+    run.assert_no_problem();
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn broken_ipv6_is_found() {
+    let run = scan("ipv6-broken", Scenario::Ipv6Broken, &full());
+    assert!(run.has(FindingId::Ipv6Broken), "{}", run.summary());
+    for wrong in [
+        FindingId::FlowDependentLoss,
+        FindingId::RandomLoss,
+        FindingId::PmtuBlackHole,
+    ] {
+        assert!(!run.has(wrong), "{wrong:?}: {}", run.summary());
+    }
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn a_path_mtu_black_hole_is_found_by_the_full_diagnostics() {
+    let blackhole = Scenario::MtuBlackhole {
+        mtu: 1400,
+        allow_icmp: false,
+    };
+    let run = scan("mtu-blackhole-full", blackhole, &full());
+    assert!(run.has(FindingId::PmtuBlackHole), "{}", run.summary());
+    assert!(!run.has(FindingId::FlowDependentLoss), "{}", run.summary());
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn a_captive_portal_is_named_by_the_full_diagnostics() {
+    let run = scan("captive-portal-full", Scenario::CaptivePortal, &full());
+    assert_eq!(
+        run.main(),
+        Some(FindingId::CaptivePortal),
+        "{}",
+        run.summary()
+    );
+    assert!(run.has(FindingId::TrafficRestricted), "{}", run.summary());
 }
 
 /// The lab's targets are what the tests above assume.

@@ -128,6 +128,35 @@ diag-dns-tcp-fallback-broken = Nie da się pobrać skróconych odpowiedzi DNS
 diag-dns-tcp-fallback-broken-detail = Serwer DNS skrócił dużą odpowiedź i poprosił o pobranie jej przez TCP, ale DNS przez TCP nie zadziałał. Nazwy z długimi odpowiedziami mogą się wtedy nie rozwiązywać.
 diag-dnssec-not-validated = Serwer DNS nie sprawdza DNSSEC
 diag-dnssec-not-validated-detail = Serwer DNS tego komputera podał adres dla nazwy testowej z celowo uszkodzonym podpisem DNSSEC. Nie sprawdza podpisów, więc nie zauważyłby podrobionej odpowiedzi. Tak działają serwery wielu dostawców; to nie jest usterka połączenia.
+diag-captive-portal = Między tym komputerem a internetem jest strona logowania
+diag-captive-portal-detail = Standardowe sprawdzenie łączności, które zwykle dostaje pustą odpowiedź, dostało inną stronę albo przekierowanie. Sieć pokazuje stronę logowania lub regulaminu (hotel, lotnisko, kawiarnia) i do czasu akceptacji przepuszcza niewiele.
+diag-ipv6-broken = IPv6 jest skonfigurowany, ale nie działa
+diag-ipv6-broken-detail = Ten komputer ma trasę IPv6, ale żadne połączenie przez IPv6 się nie otworzyło, a ta sama usługa odpowiedziała przez IPv4. Programy próbują najpierw IPv6 i czekają, zanim przejdą na IPv4, więc strony mogą otwierać się wolno.
+diag-ipv6-slower = IPv6 jest wolniejszy niż IPv4
+diag-ipv6-slower-detail = Połączenia przez IPv6 trwały o { $ipv6_slower_ms } dłużej niż te same połączenia przez IPv4. Obie wersje idą różnymi trasami; programy, które wolą IPv6, dostają wolniejszą.
+diag-cgnat = Dostawca dzieli adres publiczny między klientów (NAT operatorski)
+diag-cgnat-detail = Strona internetowa routera ma adres z zakresu, którego dostawcy używają za własnym NAT-em (100.64.0.0/10). Połączenia przychodzące (przekierowanie portów, hosting, niektóre gry i rozmowy) nie dotrą do tej sieci. To nie jest usterka połączenia.
+diag-double-nat = Adresy tłumaczą dwa routery (podwójny NAT)
+diag-double-nat-detail = Router podaje adres prywatny po stronie internetu, więc adresy tłumaczy też inne urządzenie (często modem dostawcy). Przekierowanie portów i niektóre gry oraz rozmowy wymagają ustawień w obu; tryb mostu w urządzeniu dostawcy tego unika.
+diag-router-dns-slow = Serwer DNS routera jest wolny
+diag-router-dns-slow-detail = Router odpowiada na DNS w { $router_dns_ms }, kilka razy wolniej niż publiczny serwer DNS. Urządzenia, które używają routera jako DNS, czekają dłużej na każdą nową nazwę.
+diag-router-dns-failing = Serwer DNS routera gubi zapytania
+diag-router-dns-failing-detail = Własny serwer DNS routera nie odpowiedział na { $router_dns_lost ->
+        [few] { $router_dns_lost } zapytania
+       *[other] { $router_dns_lost } zapytań
+    }, choć na inne odpowiedział. Urządzenia, które używają routera jako DNS, co jakiś czas nie mogą rozwiązać nazw.
+diag-tls-intercepted = Bezpieczne połączenia są przechwytywane
+diag-tls-intercepted-detail = Strony przedstawiły certyfikaty, którym ten komputer nie ufa, więc coś między nimi a tym komputerem odszyfrowuje bezpieczne połączenia: oprogramowanie zabezpieczające na tym komputerze albo filtr sieci firmowej lub publicznej. Przeglądarki pokazują ostrzeżenia o certyfikatach.
+diag-pmtu-black-hole = Duże pakiety giną po drodze (czarna dziura MTU)
+diag-pmtu-black-hole-detail = Połączenie się otworzyło i małe pobieranie zadziałało, ale duże z tego samego serwera stanęło. Pakiety większe, niż pozwala któreś łącze po drodze, są odrzucane bez komunikatu, który kazałby nadawcy je zmniejszyć. Niektóre strony i pobierania się zawieszają, a inne działają.
+diag-quic-blocked = QUIC (HTTP/3) jest blokowany w tej sieci
+diag-quic-blocked-detail = Serwer odpowiedział przez TCP, ale nie przez QUIC na porcie UDP 443. Przeglądarki przechodzą na TCP, więc strony się otwierają; to filtr sieci, nie usterka.
+diag-ports-blocked = Niektóre porty wychodzące są blokowane
+diag-ports-blocked-detail = { $ports_filtered ->
+        [one] Jeden port nie odpowiedział pod adresem, pod którym inne porty się otworzyły.
+        [few] { $ports_filtered } porty nie odpowiedziały pod adresem, pod którym inne porty się otworzyły.
+       *[other] { $ports_filtered } portów nie odpowiedziało pod adresem, pod którym inne porty się otworzyły.
+    } Sieć je filtruje; usługi, które ich potrzebują (na przykład DNS przez TLS na 853, VPN), tu nie zadziałają.
 
 ## Wnioski: werdykt
 
@@ -258,3 +287,44 @@ diag-fact-system-dns-not-validating = Serwery DNS tego komputera niesprawdzając
 diag-fact-public-dns-validating = Publiczne serwery DNS sprawdzające DNSSEC: { $value }
 diag-fact-dns-large-udp-lost = Serwery DNS, których duże odpowiedzi giną przez UDP: { $value }
 diag-fact-dns-tcp-fallback-broken = Serwery DNS, których skróconych odpowiedzi nie da się pobrać przez TCP: { $value }
+diag-fact-router-wan-cgnat =
+    { $value ->
+        [true] Strona internetowa routera ma adres współdzielony (NAT operatorski)
+       *[false] Strona internetowa routera nie ma adresu współdzielonego
+    }
+diag-fact-router-wan-private =
+    { $value ->
+        [true] Strona internetowa routera ma adres prywatny
+       *[false] Strona internetowa routera nie ma adresu prywatnego
+    }
+diag-fact-trace-cgnat-hop =
+    { $value ->
+        [true] Router za Twoim odpowiedział z adresu współdzielonego (NAT operatorski)
+       *[false] Żaden router za Twoim nie odpowiedział z adresu współdzielonego
+    }
+diag-fact-router-dns-answered = Zapytania, na które odpowiedział serwer DNS routera: { $value }
+diag-fact-router-dns-lost = Zapytania bez odpowiedzi serwera DNS routera: { $value }
+diag-fact-router-dns-ms = Czas serwera DNS routera: { $value }
+diag-fact-router-dns-slower-ms = Wolniej niż najszybszy publiczny serwer DNS o: { $value }
+diag-fact-router-dns-ratio = Czas DNS routera w porównaniu z najszybszym publicznym: { $value }
+diag-fact-large-transfer-stalled =
+    { $value ->
+        [true] Duże pobieranie stanęło, choć małe zadziałało
+       *[false] Duże pobieranie dotarło w całości
+    }
+diag-fact-ipv6-route =
+    { $value ->
+        [true] Ten komputer ma trasę IPv6
+       *[false] Ten komputer nie ma trasy IPv6
+    }
+diag-fact-ipv4-answered = Połączenia przez IPv4, które się otworzyły: { $value }
+diag-fact-ipv6-answered = Połączenia przez IPv6, które się otworzyły: { $value }
+diag-fact-ipv6-slower-ms = IPv6 wolniejszy od IPv4 o: { $value }
+diag-fact-https-certificate-rejected = Strony, których certyfikat nie został przyjęty: { $value }
+diag-fact-quic-blocked = Serwery dostępne przez TCP, ale nie przez QUIC: { $value }
+diag-fact-ports-filtered = Porty bez odpowiedzi tam, gdzie inne się otworzyły: { $value }
+diag-fact-captive-portal =
+    { $value ->
+        [true] Sprawdzenie łączności dostało stronę logowania
+       *[false] Sprawdzenie łączności dostało zwykłą odpowiedź
+    }

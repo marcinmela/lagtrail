@@ -570,6 +570,97 @@ fn a_quick_scan_makes_no_extended_dns_finding() {
     assert_eq!(ids(&d), [FindingId::NoProblemFound]);
 }
 
+// --- The Full diagnostics' network tests (S21 part 2) -------------------------------------------
+
+#[test]
+fn a_captive_portal_is_the_main_finding() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(CaptivePortal, Flag(true))
+            .with(TcpRefused, Count(5)),
+    );
+    let main = d.main_finding().unwrap();
+    assert_eq!(
+        (main.id, main.level),
+        (FindingId::CaptivePortal, Level::Certain)
+    );
+    assert!(!has(
+        &evaluate_builtin(&healthy_full().with(CaptivePortal, Flag(false))),
+        FindingId::CaptivePortal
+    ));
+}
+
+#[test]
+fn ipv6_that_carries_nothing_is_a_problem_and_a_slower_one_a_note() {
+    let broken = healthy_full()
+        .with(Ipv6Route, Flag(true))
+        .with(Ipv4Answered, Count(5))
+        .with(Ipv6Answered, Count(0));
+    assert!(has(&evaluate_builtin(&broken), FindingId::Ipv6Broken));
+    // Without an IPv6 route nothing is expected over IPv6.
+    assert!(!has(
+        &evaluate_builtin(&broken.clone().with(Ipv6Route, Flag(false))),
+        FindingId::Ipv6Broken
+    ));
+    let slower = healthy_full()
+        .with(Ipv6Answered, Count(5))
+        .with(Ipv6SlowerMs, Millis(80));
+    let d = evaluate_builtin(&slower);
+    assert!(has(&d, FindingId::Ipv6Slower) && has(&d, FindingId::NoProblemFound));
+}
+
+#[test]
+fn shared_and_private_wan_addresses_are_notes() {
+    let d = evaluate_builtin(&healthy_full().with(RouterWanCgnat, Flag(true)));
+    assert_eq!(
+        d.finding(FindingId::Cgnat).map(|f| f.level),
+        Some(Level::Strong)
+    );
+    assert!(has(&d, FindingId::NoProblemFound));
+    let d = evaluate_builtin(&healthy_full().with(TraceCgnatHop, Flag(true)));
+    assert_eq!(
+        d.finding(FindingId::Cgnat).map(|f| f.level),
+        Some(Level::Circumstantial)
+    );
+    let d = evaluate_builtin(&healthy_full().with(RouterWanPrivate, Flag(true)));
+    assert!(has(&d, FindingId::DoubleNat));
+}
+
+#[test]
+fn the_routers_own_dns_slow_or_losing_queries() {
+    let slow = healthy_full()
+        .with(RouterDnsAnswered, Count(7))
+        .with(RouterDnsLost, Count(0))
+        .with(RouterDnsMs, Millis(300))
+        .with(RouterDnsSlowerMs, Millis(290))
+        .with(RouterDnsRatio, Ratio(30.0));
+    assert!(has(&evaluate_builtin(&slow), FindingId::RouterDnsSlow));
+    let fine = slow
+        .clone()
+        .with(RouterDnsSlowerMs, Millis(20))
+        .with(RouterDnsRatio, Ratio(2.0));
+    assert!(!has(&evaluate_builtin(&fine), FindingId::RouterDnsSlow));
+    let losing = fine.with(RouterDnsLost, Count(4));
+    assert!(has(&evaluate_builtin(&losing), FindingId::RouterDnsFailing));
+}
+
+#[test]
+fn services_tls_interception_black_hole_and_filters() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(HttpsCertificateRejected, Count(3))
+            .with(LargeTransferStalled, Flag(true)),
+    );
+    assert!(has(&d, FindingId::TlsIntercepted) && has(&d, FindingId::PmtuBlackHole));
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(QuicBlocked, Count(1))
+            .with(PortsFiltered, Count(2)),
+    );
+    assert!(has(&d, FindingId::QuicBlocked) && has(&d, FindingId::PortsBlocked));
+    assert!(has(&d, FindingId::NoProblemFound), "filters are notes");
+}
+
 // --- Safeguards against false alarms (§8.4) ---------------------------------------------------
 
 #[test]

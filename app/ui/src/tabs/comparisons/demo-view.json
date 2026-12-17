@@ -359,15 +359,23 @@
       "id": "link_ruled_out",
       "kind": "ruled_out",
       "others": [],
-      "runs": ["A", "B"],
+      "runs": [
+        "A",
+        "B"
+      ],
       "textId": "comparisons-conclusion-link-ruled-out"
     },
     {
       "changeId": null,
       "id": "computer_ruled_out",
       "kind": "ruled_out",
-      "others": ["A", "B"],
-      "runs": ["C"],
+      "others": [
+        "A",
+        "B"
+      ],
+      "runs": [
+        "C"
+      ],
       "textId": "comparisons-conclusion-computer-ruled-out"
     },
     {
@@ -375,15 +383,23 @@
       "id": "other_network_says_nothing",
       "kind": "note",
       "others": [],
-      "runs": ["C"],
+      "runs": [
+        "C"
+      ],
       "textId": "comparisons-conclusion-other-network"
     },
     {
       "changeId": null,
       "id": "cleared_by_restart",
       "kind": "cause",
-      "others": ["A", "B"],
-      "runs": ["D", "E"],
+      "others": [
+        "A",
+        "B"
+      ],
+      "runs": [
+        "D",
+        "E"
+      ],
       "textId": "comparisons-conclusion-cleared-by-restart"
     },
     {

@@ -82,14 +82,16 @@ pub enum Stage {
     Internet,
     /// Partly: flow-dependent or random loss (D3, D4, D5, D2)?
     Loss,
-    /// DNS (E1, E5; with the Full diagnostics E2–E8).
+    /// DNS (E1, E5; with the Full diagnostics E2–E8 and C7).
     Dns,
+    /// Services slow or filtered (F5, F6, F7, D7; the Full diagnostics, S21).
+    Services,
     /// Nothing found.
     Verdict,
 }
 
 impl Stage {
-    pub const ALL: [Stage; 8] = [
+    pub const ALL: [Stage; 9] = [
         Stage::Run,
         Stage::Permissions,
         Stage::Local,
@@ -97,6 +99,7 @@ impl Stage {
         Stage::Internet,
         Stage::Loss,
         Stage::Dns,
+        Stage::Services,
         Stage::Verdict,
     ];
 }
@@ -152,12 +155,24 @@ pub enum FindingId {
     DnsLargeAnswersLost,
     DnsTcpFallbackBroken,
     DnssecNotValidated,
+    // The extended network tests of the Full diagnostics (C5–C7, D7, D9, F5–F7, G4, S21)
+    CaptivePortal,
+    Ipv6Broken,
+    Ipv6Slower,
+    Cgnat,
+    DoubleNat,
+    RouterDnsSlow,
+    RouterDnsFailing,
+    TlsIntercepted,
+    PmtuBlackHole,
+    QuicBlocked,
+    PortsBlocked,
     // Verdict
     NoProblemFound,
 }
 
 impl FindingId {
-    pub const ALL: [FindingId; 40] = [
+    pub const ALL: [FindingId; 51] = [
         FindingId::RunInvalidated,
         FindingId::NoMeasurements,
         FindingId::RunIncomplete,
@@ -197,6 +212,17 @@ impl FindingId {
         FindingId::DnsLargeAnswersLost,
         FindingId::DnsTcpFallbackBroken,
         FindingId::DnssecNotValidated,
+        FindingId::CaptivePortal,
+        FindingId::Ipv6Broken,
+        FindingId::Ipv6Slower,
+        FindingId::Cgnat,
+        FindingId::DoubleNat,
+        FindingId::RouterDnsSlow,
+        FindingId::RouterDnsFailing,
+        FindingId::TlsIntercepted,
+        FindingId::PmtuBlackHole,
+        FindingId::QuicBlocked,
+        FindingId::PortsBlocked,
         FindingId::NoProblemFound,
     ];
 
@@ -208,7 +234,8 @@ impl FindingId {
             LocalNetworkBlocked | ProbesBlocked => Stage::Permissions,
             NoConnection | ThroughVpn => Stage::Local,
             GatewayUnreachable | GatewayLoss | GatewayIgnoresPing => Stage::Gateway,
-            InternetUnreachable | TrafficRestricted | IcmpFiltered => Stage::Internet,
+            InternetUnreachable | TrafficRestricted | IcmpFiltered | CaptivePortal | Ipv6Broken
+            | Ipv6Slower | Cgnat | DoubleNat => Stage::Internet,
             FlowDependentLoss
             | LossOnThisComputer
             | RepliesLost
@@ -224,7 +251,8 @@ impl FindingId {
             SystemDnsFailing | OneDnsServerFailing | DnsBlocked | DnsIntercepted
             | DnsPlainBlocked | DnsEncryptedBlocked | DnsRedirected | NxdomainRewritten
             | DnsAnswersLate | DnsUncachedSlow | DnsLargeAnswersLost | DnsTcpFallbackBroken
-            | DnssecNotValidated => Stage::Dns,
+            | DnssecNotValidated | RouterDnsSlow | RouterDnsFailing => Stage::Dns,
+            TlsIntercepted | PmtuBlackHole | QuicBlocked | PortsBlocked => Stage::Services,
             NoProblemFound => Stage::Verdict,
         }
     }
@@ -240,7 +268,8 @@ impl FindingId {
             | ProbesBlocked
             | DirectionUndetermined => Kind::Warning,
             ThroughVpn | GatewayIgnoresPing | IcmpFiltered | IcmpSplitIntoFlows
-            | HopRateLimited | SilentHops | DnsEncryptedBlocked | DnssecNotValidated => Kind::Note,
+            | HopRateLimited | SilentHops | DnsEncryptedBlocked | DnssecNotValidated
+            | Ipv6Slower | Cgnat | DoubleNat | QuicBlocked | PortsBlocked => Kind::Note,
             LossOnThisComputer
             | RepliesLost
             | PathEndsAfterHop
@@ -251,7 +280,8 @@ impl FindingId {
             | TrafficRestricted | FlowDependentLoss | RandomLoss | SystemDnsFailing
             | OneDnsServerFailing | DnsBlocked | DnsIntercepted | DnsPlainBlocked
             | DnsRedirected | NxdomainRewritten | DnsAnswersLate | DnsUncachedSlow
-            | DnsLargeAnswersLost | DnsTcpFallbackBroken => Kind::Problem,
+            | DnsLargeAnswersLost | DnsTcpFallbackBroken | CaptivePortal | Ipv6Broken
+            | RouterDnsSlow | RouterDnsFailing | TlsIntercepted | PmtuBlackHole => Kind::Problem,
             NoProblemFound => Kind::Healthy,
         }
     }

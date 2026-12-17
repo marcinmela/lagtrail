@@ -327,6 +327,8 @@ pub struct DiagnosticsView {
     pub flow_test: Option<FlowTestView>,
     /// The DNS tests of the Full diagnostics (S21); `None` for a Quick scan.
     pub dns_tests: Option<super::dns_tests::DnsTestsView>,
+    /// The network tests of the Full diagnostics (S21 part 2); `None` for a Quick scan.
+    pub net_tests: Option<super::net_tests::NetTestsView>,
     pub main: Option<FindingView>,
     /// Other problems, in the order of the decision tree.
     pub problems: Vec<FindingView>,
@@ -426,6 +428,7 @@ fn build(
         segments: segments(&diagnosis),
         flow_test: report.and_then(flow_test),
         dns_tests: report.and_then(super::dns_tests::of),
+        net_tests: report.and_then(super::net_tests::of),
         main,
         problems,
         locations,

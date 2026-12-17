@@ -226,6 +226,7 @@ pub struct CacheResult {
 /// E4: answers within the timeout, late, or never.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LateResult {
+    /// Measured queries; those neither answered, late nor lost got an error.
     pub sent: u16,
     pub answered: u16,
     pub late: u16,
@@ -596,9 +597,10 @@ async fn late<R: ProbeRunner>(
     if measured_results.is_empty() {
         return None;
     }
+    // An answer is `ok`; an error (port unreachable, refused) is neither an answer nor loss.
     let answered = measured_results
         .iter()
-        .filter(|r| r.status != ProbeStatus::Timeout)
+        .filter(|r| r.status == ProbeStatus::Ok)
         .count() as u16;
     let late_rtts: Vec<Duration> = measured_results
         .iter()
@@ -606,11 +608,15 @@ async fn late<R: ProbeRunner>(
         .filter_map(|r| r.late)
         .collect();
     let late = late_rtts.len() as u16;
+    let lost = measured_results
+        .iter()
+        .filter(|r| r.status == ProbeStatus::Timeout && r.late.is_none())
+        .count() as u16;
     Some(LateResult {
         sent: measured_results.len() as u16,
         answered,
         late,
-        lost: measured_results.len() as u16 - answered - late,
+        lost,
         late_after: median(late_rtts),
         timeout: config.late_timeout,
     })
