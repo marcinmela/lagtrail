@@ -67,4 +67,10 @@ impl AppState {
     pub fn start_scan(&self) -> Result<RunId, StartError> {
         self.scans.start(&self.engine, ScanOptions::default())
     }
+
+    /// Starts the suite `id` (the Quick scan or the Full diagnostics, S21).
+    pub fn start_suite(&self, id: mynetdiag_core::suite::SuiteId) -> Result<RunId, StartError> {
+        self.scans
+            .start_suite(&self.engine, ScanOptions::default(), id)
+    }
 }

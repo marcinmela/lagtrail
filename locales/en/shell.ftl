@@ -46,6 +46,7 @@ shell-error-alert-not-found = This alert rule no longer exists.
 shell-error-annotation-invalid = The note needs a text of at most 500 characters, and its end cannot be before its start.
 shell-error-annotation-not-found = This note no longer exists.
 shell-error-export-failed = The file could not be written.
+shell-error-wifi-scan-failed = The Wi-Fi scan did not finish. Try again in a moment.
 shell-error-speed-consent-required = The speed test needs your consent first.
 shell-error-speed-metered = The connection is metered: the speed test is off unless you allow it for this test.
 shell-error-speed-data-limit = Today's data limit for speed tests is used up.

@@ -13,6 +13,7 @@
 //! | Flow test | median RTT | `flows`, `dead`, `loss`, `p` |
 //! | Public IP | — | `address`, `asn` |
 //! | NTP | round trip | `offsetMs`, `stratum` |
+//! | Wi-Fi | RSSI (dBm) | `noise`, `rate`, `ch`, `band`, `width`, `std`, `bssid`; `reason` when skipped |
 //! | Speed, bufferbloat | latency added under load | `down`, `up` (Mbit/s), `idle` (ms), `grade`, `bytes` |
 //!
 //! Speed and bufferbloat runs (S22, ADR 027) go through [`crate::speed::start`], so the policy
@@ -22,6 +23,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use mynetdiag_probe::dig::{self, DigQuery, DigResult, Transport};
 use mynetdiag_probe::flow::{self, FlowGroup, FlowTestConfig};
 use mynetdiag_probe::trace::{self, HopPacer, TraceConfig};
 use mynetdiag_probe::{
@@ -35,6 +37,7 @@ use super::schedule::Monitor;
 use super::scheduler::{Executor, Measurement, NetworkContext};
 use crate::fingerprint::{self, Lookup};
 use crate::speed::{self, SpeedReport};
+use crate::wifi::{self, WifiReader};
 use mynetdiag_store::{MonitorId, NetworkId};
 use std::sync::Arc;
 
@@ -51,11 +54,12 @@ pub trait SpeedHost: Send + Sync + 'static {
     fn finished(&self, monitor: MonitorId, network: Option<NetworkId>, report: &SpeedReport);
 }
 
-/// Runs monitors with a [`Prober`].
+/// Runs monitors with a [`Prober`], and the Wi-Fi monitor with a [`WifiReader`].
 #[derive(Clone)]
 pub struct ProbeExecutor {
     prober: Prober,
     pacer: HopPacer,
+    wifi: WifiReader,
     speed: Option<Arc<dyn SpeedHost>>,
 }
 
@@ -64,8 +68,15 @@ impl ProbeExecutor {
         ProbeExecutor {
             prober,
             pacer: HopPacer::default(),
+            wifi: wifi::system_reader(),
             speed: None,
         }
+    }
+
+    /// The same, reading the Wi-Fi with `reader` (tests).
+    pub fn with_wifi(mut self, reader: WifiReader) -> ProbeExecutor {
+        self.wifi = reader;
+        self
     }
 
     /// Enables speed and bufferbloat monitors (without a host they are skipped).
@@ -129,6 +140,34 @@ pub fn from_probe(result: &ProbeResult, seq: u32) -> Measurement {
     Measurement {
         t: wall_ms(result.started_at),
         seq,
+        value_ms: result.rtt.map(ms),
+        status,
+        meta: meta.map(|m| m.to_string()),
+    }
+}
+
+/// A DNS monitor's sample from a whole-message query (TCP, DoT, DoH, DoQ): the time to the
+/// answer (with the connect and handshake), and the same rcode rule as over UDP.
+pub fn dig_measurement(started: i64, result: &DigResult) -> Measurement {
+    let (mut status, mut meta) = match result.status {
+        ProbeStatus::Ok => (SampleStatus::Ok, None),
+        ProbeStatus::Timeout => (SampleStatus::Timeout, None),
+        ProbeStatus::Error(code) => (SampleStatus::Error, Some(json!({ "error": code }))),
+        ProbeStatus::Skipped(reason) => (SampleStatus::Skipped, Some(json!({ "skipped": reason }))),
+        ProbeStatus::Blocked(p) => (SampleStatus::Blocked, Some(json!({ "blocked": p }))),
+    };
+    if let Some(rcode) = result.rcode {
+        // NOERROR and NXDOMAIN are answers; SERVFAIL, REFUSED… are errors.
+        if !matches!(rcode, 0 | 3) {
+            status = SampleStatus::Error;
+        }
+        if rcode != 0 {
+            meta = Some(json!({ "rcode": rcode }));
+        }
+    }
+    Measurement {
+        t: started,
+        seq: 0,
         value_ms: result.rtt.map(ms),
         status,
         meta: meta.map(|m| m.to_string()),
@@ -220,6 +259,9 @@ impl ProbeExecutor {
                 name,
                 record_type,
                 random_subdomain,
+                protocol,
+                tls_name,
+                doh_path,
                 ..
             } => {
                 let address = match resolve(server, network).await {
@@ -231,6 +273,17 @@ impl ProbeExecutor {
                 } else {
                     name.clone()
                 };
+                if *protocol != Transport::Udp {
+                    // TCP and the encrypted transports (S21): a whole-message query, encrypted
+                    // ones on a thread of their own (`dig`).
+                    let mut query = DigQuery::new(address, name, *record_type).over(*protocol);
+                    query.timeout = timeout;
+                    query.tls_name = tls_name.clone();
+                    query.doh_path = doh_path.clone();
+                    let started = now_ms();
+                    let result = dig::query(&self.prober, &query, cancel).await;
+                    return vec![dig_measurement(started, &result)];
+                }
                 let spec = ProbeSpec::dns(address, name, *record_type).with_timeout(timeout);
                 let result = self.prober.run(&spec, cancel).await;
                 let mut m = from_probe(&result, 0);
@@ -316,6 +369,15 @@ impl ProbeExecutor {
                 let r =
                     ntp::query(&self.prober, SocketAddr::new(address, 123), timeout, cancel).await;
                 vec![ntp_measurement(&r)]
+            }
+            MonitorConfig::Wifi {} => {
+                // CoreWLAN is a blocking call: never on the engine thread.
+                let reader = self.wifi.clone();
+                let t = now_ms();
+                let read = tokio::task::spawn_blocking(move || reader())
+                    .await
+                    .unwrap_or(wifi::WifiRead::Failed);
+                vec![wifi::measurement(&read, t)]
             }
             MonitorConfig::Speed { .. } | MonitorConfig::Bufferbloat { .. } => {
                 not_measured("speed")
@@ -716,6 +778,24 @@ mod tests {
         assert_eq!(m[0].status, SampleStatus::Ok, "{:?}", m[0].meta);
         assert!(m[0].value_ms.is_some());
         assert!(m[0].meta.as_deref().unwrap().contains("\"tls\""));
+    }
+
+    #[tokio::test]
+    async fn the_wifi_monitor_uses_its_reader() {
+        use std::sync::Arc;
+        let config = MonitorConfig::from_json(r#"{"kind":"wifi"}"#).unwrap();
+        let exec = ProbeExecutor::new(Prober::default())
+            .with_wifi(Arc::new(|| wifi::WifiRead::NotAssociated));
+        let m = exec
+            .measure(
+                &config,
+                &NetworkContext::default(),
+                &CancellationToken::new(),
+            )
+            .await;
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].status, SampleStatus::Skipped);
+        assert_eq!(m[0].meta.as_deref(), Some(r#"{"reason":"not-associated"}"#));
     }
 
     #[test]

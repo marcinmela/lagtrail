@@ -61,6 +61,82 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   check in the lab is a follow-up. A live M-Lab validation is an optional open item (it needs
   the user's consent, since M-Lab publishes the IP address) (ADR 027).
 
+- Merged `main` with S20 (Wi-Fi) and S21 (extended DNS). The `Load` stage stays after `Loss`,
+  before `Dns` and `Radio`. Neither the Quick scan nor the Full diagnostics runs a speed test,
+  because a speed test needs consent. Load facts use S21's whole-millisecond `Millis`, rounded
+  down so the rules agree with the A–F grade (ADR 027 §13).
+
+### S20: Wi-Fi (2026-12-17)
+
+- Wi-Fi tab (DESIGN §7 B1–B4, ADR 025): the connection (network, access point, RSSI, noise, SNR,
+  transmit rate, channel, band, width, standard, security) with a good/fair/weak badge; the signal
+  over 1 h – 7 days with the −67 and −75 dBm thresholds; roaming, disconnects with their reconnect
+  time and channel changes; nearby networks by channel per band with a suggested quieter channel.
+  The scan runs only on a click and is stored nowhere.
+- Location (macOS): when the network name is hidden, the tab shows the fitting `permissions.ftl`
+  notice with its fix (the system prompt, or System Settings) and keeps measuring signal, noise and
+  channel. Windows and Linux show "not supported yet".
+- Wi-Fi monitor (`{"kind":"wifi"}`, every 10 s, 0 packets): the RSSI as the value, the rest in
+  `meta`; nothing to measure (Wi-Fi off, no Wi-Fi, not connected, not supported) is `skipped`, never
+  a failure. The Monitors tab offers it (dBm axis), "Gaming / video" and "ISP complaint" include it
+  on macOS. New alert metric `signal-p50`, bad **below** its threshold (default −75 dBm).
+- Diagnosis: a Radio stage after DNS with `weak_wifi_signal` (problem), `loss_on_wifi_link` (location)
+  and the notes `slow_wifi_link`, `wifi_power_save` and `wifi_roamed_during_run`; a run over Wi-Fi records the radio at its start
+  and end (no identifiers). New fixture `fixtures/weak-wifi-session.json`; the original session is
+  still certain flow-dependent loss.
+- Network fingerprint: SSIDs and the BSSID of the default route's Wi-Fi. Different names are
+  different networks unless the gateway MAC agrees (one router, several names); a new BSSID is
+  roaming, not a new network; a stored network keeps every name seen on it.
+- Report anonymisation (ADR 023): every run's Wi-Fi names are registered, `ssid`/`ssids`/`bssid`
+  fields are replaced whole, unpadded MACs match padded ones; the environment names the Wi-Fi
+  network. The "no identifiers" test covers SSIDs and BSSIDs. Screenshots mask Wi-Fi names.
+- The synthetic week (`--monitors-seed-week`) gets a Wi-Fi monitor (evening roaming, a weak hour
+  with a signal alert rule, a daily disconnect), and a seeded database shows a synthetic connection and
+  scan. No store migration.
+- Monitors tab fixes found on the seeded week: the list's sparkline draws negative values (it drew
+  nothing), and the p10–p90 band stacks on a negative p10 (ECharts stacked it at zero).
+- Live on the development Mac: with Wi-Fi off the tab says so and the monitor stores
+  `skipped`/`wifi-off`; over Wi-Fi the radio fields match `system_profiler`, the monitor, a scan
+  without and with Location, a Quick scan (`weak_wifi_signal` as the main finding) and the
+  Location prompt (allowed) all worked. Two bugs found there are fixed: WPA/WPA2 mixed mode shown as
+  WPA, and the channel chart cutting off a 160 MHz network. Roaming and the "Don't allow" answer
+  were not observed live.
+
+### Leaner AI assistant setup (2026-12-17)
+
+- The assistant's project settings (`.claude/settings.json`) compact its context near 350k tokens,
+  and a start hook gives the stage notes back after a compaction (`.claude/hooks/after-compact.sh`).
+- `CLAUDE.md`: a Working economy section (stage notes in the untracked `.claude/stage-notes.md`,
+  fewer tool rounds, large docs read by section, Edit over Write, quiet checks, screenshots checked
+  separately).
+- A read-only Explore helper on a smaller model for questions about the code
+  (`.claude/agents/Explore.md`).
+
+### S21, part 1: extended DNS tests (2026-12-17)
+
+- DNS over TLS, HTTPS and QUIC in `mynetdiag_probe::dig` (ADR 026), on the one TLS stack of the
+  probe crate (rustls, the system's certificate verifier), encrypted queries off the engine's
+  thread. EDNS in queries, `DNSKEY` records, error codes `certificate`, `tls` and `http_status`.
+  New dependency `quinn` (DoQ; MIT OR Apache-2.0, five crates, about 0.6 MB).
+- `mynetdiag_probe::dns_checks`: the tests E2–E8 per resolver (protocols, cached and uncached
+  lookups, late answers, interception proven by comparing a plain and an encrypted answer,
+  NXDOMAIN rewriting, DNSSEC validation, large answers and the TCP fallback).
+- A "Full diagnostics" suite (DESIGN §5.2): the Quick scan, unchanged, then the DNS tests against
+  the system's resolvers, 1.1.1.1 and 8.8.8.8. Started from the Diagnostics tab ("Run full
+  diagnostics") or `mynetdiag scan --full`. E5's `whoami.cloudflare` question follows the public
+  lookup opt-out.
+- Diagnosis: 15 facts and 9 findings (`dns_plain_blocked`, `dns_redirected`, `nxdomain_rewritten`,
+  `dns_answers_late`, `dns_uncached_slow`, `dns_large_answers_lost`, `dns_tcp_fallback_broken`,
+  and the notes `dns_encrypted_blocked` and `dnssec_not_validated`), a next step "use encrypted
+  DNS", EN and PL texts.
+- Diagnostics tab: a "DNS tests" card per server. Tools tab: DoT, DoH and DoQ with a TLS name and a
+  DoH path in the DNS tool. Monitors: a DNS monitor's protocol (TCP, DoT, DoH, DoQ; no migration,
+  old rows stay UDP), the editor's fields and a "DNS protocols" template.
+- Fault lab: a throwaway CA per lab, DNS over TCP, TLS and HTTPS in `labsrv.py`, a Rust DoQ server
+  (`lab-doq`), `lab-dig`, five scenarios (`dns-block`, `dns-slow`, `nxdomain-hijack`,
+  `dnssec-off`, `dns-fragments`) with tests of their own (`tests/dns.rs`) and of the diagnosis.
+- Part 2 (C5–C7, D7, D9, F5–F7, G4) follows in a second pull request.
+
 ### Test coverage report (2026-12-15)
 
 - New CI job `Coverage (macos-latest, report only)` (ADR 024): `npm run test:coverage` (Vitest with

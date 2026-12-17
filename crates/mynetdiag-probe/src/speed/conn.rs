@@ -7,7 +7,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 
 use super::{HttpError, HttpErrorKind, HttpPhase};
-use crate::http_timing::{self, Target, io_kind, tls_config, tls_error};
+use crate::http_timing::{self, Target, io_kind, tls_error};
 use crate::limiter::PacketLimiter;
 
 pub(crate) trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
@@ -67,7 +67,8 @@ pub(crate) async fn open(
     if !target.https {
         return Ok((Box::new(stream), address));
     }
-    let config = tls_config().map_err(|e| fail(HttpPhase::Tls, HttpErrorKind::Tls, Some(e)))?;
+    let config = crate::tls::client_config(&[crate::tls::ALPN_HTTP1])
+        .map_err(|e| fail(HttpPhase::Tls, HttpErrorKind::Tls, Some(e)))?;
     let name = rustls::pki_types::ServerName::try_from(target.host.clone()).map_err(|e| {
         fail(
             HttpPhase::Tls,

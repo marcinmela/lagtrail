@@ -34,7 +34,11 @@
         "full_tunnel": false
       },
       "proxy": false,
-      "local_network": "denied"
+      "local_network": "denied",
+      "ssids": [
+        "ExampleNet-5G"
+      ],
+      "bssid": "00:00:5e:00:53:10"
     },
     "public": {
       "address": {
@@ -4997,5 +5001,26 @@
       "ttls": []
     }
   ],
-  "watchdog_overruns": 0
+  "watchdog_overruns": 0,
+  "wifi": {
+    "start": {
+      "rssi_dbm": -58,
+      "noise_dbm": -92,
+      "tx_rate_mbps": 866.7,
+      "channel": 36,
+      "band": "5 GHz",
+      "channel_width_mhz": 80,
+      "standard": "wifi6"
+    },
+    "end": {
+      "rssi_dbm": -60,
+      "noise_dbm": -92,
+      "tx_rate_mbps": 866.7,
+      "channel": 36,
+      "band": "5 GHz",
+      "channel_width_mhz": 80,
+      "standard": "wifi6"
+    },
+    "roamed": false
+  }
 }

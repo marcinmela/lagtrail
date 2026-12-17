@@ -37,16 +37,25 @@ export function autoName(t: T, config: MonitorConfig): string {
       return target(config.target);
     case 'tcp':
       return `${target(config.target)}:${config.port}`;
-    case 'dns':
-      if (config.server === 'system') return t('monitors-name-dns-system');
-      if (config.server === 'gateway') return t('monitors-name-dns-gateway');
-      return t('monitors-name-dns', { server: config.server });
+    case 'dns': {
+      const name =
+        config.server === 'system'
+          ? t('monitors-name-dns-system')
+          : config.server === 'gateway'
+            ? t('monitors-name-dns-gateway')
+            : t('monitors-name-dns', { server: config.server });
+      return config.protocol && config.protocol !== 'udp'
+        ? t('monitors-name-dns-protocol', { name, protocol: config.protocol.toUpperCase() })
+        : name;
+    }
     case 'http':
       return hostOfUrl(config.url);
     case 'publicIp':
       return t('monitors-name-public-ip');
     case 'ntp':
       return config.server;
+    case 'wifi':
+      return t('monitors-name-wifi');
     case 'speed':
       return t('monitors-name-speed');
     case 'bufferbloat':
@@ -79,6 +88,8 @@ export function kindLabel(t: T, config: MonitorConfig): string {
       return t('monitors-kind-public-ip');
     case 'ntp':
       return t('monitors-kind-ntp');
+    case 'wifi':
+      return t('monitors-kind-wifi');
     case 'speed':
       return t('monitors-kind-speed');
     case 'bufferbloat':
@@ -105,6 +116,8 @@ export function kindOption(t: T, kind: MonitorKind): string {
       return t('monitors-type-public-ip');
     case 'ntp':
       return t('monitors-type-ntp');
+    case 'wifi':
+      return t('monitors-type-wifi');
     case 'speed':
       return t('monitors-type-speed');
     case 'bufferbloat':
@@ -144,6 +157,8 @@ export function chartTitle(t: T, kind: MonitorKind): string {
       return t('monitors-chart-mtr');
     case 'ntp':
       return t('monitors-chart-ntp');
+    case 'wifi':
+      return t('monitors-chart-wifi');
     case 'speed':
     case 'bufferbloat':
       return t('monitors-chart-load');
@@ -189,6 +204,8 @@ export function templateName(t: T, id: TemplateId): string {
       return t('monitors-template-remote-work');
     case 'ispComplaint':
       return t('monitors-template-isp-complaint');
+    case 'dnsProtocols':
+      return t('monitors-template-dns-protocols');
   }
 }
 
@@ -202,6 +219,8 @@ export function templateDescription(t: T, id: TemplateId): string {
       return t('monitors-template-remote-work-description');
     case 'ispComplaint':
       return t('monitors-template-isp-complaint-description');
+    case 'dnsProtocols':
+      return t('monitors-template-dns-protocols-description');
   }
 }
 
@@ -284,12 +303,20 @@ export function metricText(t: T, metric: AlertMetric): string {
       return t('monitors-alert-metric-latency-p50');
     case 'latency-p95':
       return t('monitors-alert-metric-latency-p95');
+    case 'signal-p50':
+      return t('monitors-alert-metric-signal-p50');
   }
 }
 
 /** The unit of a metric's threshold. */
 export function metricUnit(t: T, metric: AlertMetric): string {
+  if (metric === 'signal-p50') return t('monitors-chart-dbm');
   return metric === 'failures' ? '%' : t('monitors-chart-ms');
+}
+
+/** The unit of a kind's chart value: dBm for the Wi-Fi signal, else milliseconds. */
+export function valueUnit(t: T, kind: MonitorKind): string {
+  return kind === 'wifi' ? t('monitors-chart-dbm') : t('monitors-chart-ms');
 }
 
 /** Mockup 03: "timeouts > 5 % for 3 min → system notification". */

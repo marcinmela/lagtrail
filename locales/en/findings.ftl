@@ -144,6 +144,41 @@ diag-dns-blocked = DNS does not work at all
 diag-dns-blocked-detail = Neither the network's nor public DNS servers answered, although the internet is reachable. DNS is blocked or filtered on the way.
 diag-dns-intercepted = DNS queries are answered on the way
 diag-dns-intercepted-detail = DNS queries to a public server were answered at hop { $dns_answered_at_hop }, sooner than that server is reached by ping. Something on the way answers DNS in its place.
+diag-dns-plain-blocked = Plain DNS is blocked, encrypted DNS works
+diag-dns-plain-blocked-detail =
+    { $dns_plain_blocked ->
+        [one] A public DNS server did not answer ordinary DNS queries (port 53), but answered the same queries over an encrypted connection (DNS over TLS, HTTPS or QUIC). Something on the way filters port 53.
+       *[other] { $dns_plain_blocked } public DNS servers did not answer ordinary DNS queries (port 53), but answered the same queries over an encrypted connection (DNS over TLS, HTTPS or QUIC). Something on the way filters port 53.
+    }
+diag-dns-encrypted-blocked = Encrypted DNS is blocked on this network
+diag-dns-encrypted-blocked-detail = A public DNS server answered ordinary DNS queries, but not the same queries over DNS over TLS, HTTPS or QUIC. Many company and hotel networks filter encrypted DNS. This is not a fault of the connection, but a browser or system set to use only encrypted DNS will not resolve names here.
+diag-dns-redirected = DNS queries are answered by another server
+diag-dns-redirected-detail = An ordinary DNS query to a public server and the same query sent to it over an encrypted connection were not answered alike: the plain answer named someone else, or only the encrypted query was answered. Something on the way (the router or the provider) answers port 53 in the server's name; only the encrypted query reached the server.
+diag-nxdomain-rewritten = The DNS server answers names that do not exist
+diag-nxdomain-rewritten-detail = This computer's DNS server gave an address for names that do not exist, instead of saying they do not exist (NXDOMAIN). Typing errors then lead to a search or advertising page, and some programs mistake a missing server for a working one.
+diag-dns-answers-late = The DNS server answers too late
+diag-dns-answers-late-detail = This computer's DNS server answered { $system_dns_late } queries only after the time limit of one second. Programs that do not wait that long treat these names as unreachable; pages then load slowly or fail now and then.
+diag-dns-uncached-slow = New names resolve slowly
+diag-dns-uncached-slow-detail = This computer's DNS server answers names it has just looked up quickly ({ $system_dns_cached_ms }), but names it has not seen yet slowly ({ $system_dns_uncached_ms }). The server's own lookups on the internet are slow; the first visit to a site waits for them.
+diag-dns-large-answers-lost = Large DNS answers are lost
+diag-dns-large-answers-lost-detail = Small DNS answers arrive over UDP, and a large one arrives over TCP, but the same large answer over UDP never does. Something on the way drops fragmented or large packets. Signed (DNSSEC) and long answers may then fail.
+diag-dns-tcp-fallback-broken = Truncated DNS answers cannot be fetched
+diag-dns-tcp-fallback-broken-detail = A DNS server shortened a large answer and asked for it to be fetched over TCP, but DNS over TCP did not work. Names with long answers may then fail to resolve.
+diag-dnssec-not-validated = The DNS server does not check DNSSEC
+diag-dnssec-not-validated-detail = This computer's DNS server gave an address for a test name whose DNSSEC signature is deliberately broken. It does not validate signatures, so a forged answer would not be noticed. Many providers' servers work this way; it is not a fault of the connection.
+
+## Findings: the radio (Wi-Fi, S20)
+
+diag-weak-wifi-signal = The Wi-Fi signal is weak
+diag-weak-wifi-signal-detail = The signal is below −75 dBm, or less than 15 dB above the noise. Expect lost and repeated packets and a lower speed. Moving closer to the router, another channel or band, or a cable helps.
+diag-loss-on-wifi-link = The loss is likely on the Wi-Fi
+diag-loss-on-wifi-link-detail = { $gateway_loss } of the pings to the router were lost while the Wi-Fi signal was weak. The radio between this computer and the router is the likely place; a cable to the same router decides it.
+diag-slow-wifi-link = The Wi-Fi link to the router is slow
+diag-slow-wifi-link-detail = Even the fastest ping to the router took { $gateway_rtt_min } ms (median { $gateway_rtt_median } ms); over a cable a router answers in about a millisecond. A busy or noisy channel is likely, or a router slow to answer pings. A cable to the same router tells them apart.
+diag-wifi-power-save = The Wi-Fi saves power between packets
+diag-wifi-power-save-detail = The router answered within { $gateway_rtt_min } ms, yet { $gateway_slow_share } of the pings waited 20 ms or more. This is the usual pattern of Wi-Fi power saving: the radio sleeps between the router's beacons. It delays the first packets after a pause, which calls and games may notice; it is not loss and not a fault of the network.
+diag-wifi-roamed-during-run = The computer switched access points during the scan
+diag-wifi-roamed-during-run-detail = The computer moved to another access point of the same Wi-Fi network during the scan (a mesh node, a repeater or the other band). Losses around that moment may come from the switch itself.
 
 ## Findings: the verdict
 
@@ -164,10 +199,13 @@ diag-next-check-this-computer = Check the firewall, VPN and security software on
 diag-next-contact-isp = Report the problem to the internet provider, with this evidence.
 diag-next-log-in-to-network = Open a web page in the browser and log in to the network if asked.
 diag-next-change-dns-server = Use a different DNS server.
+diag-next-use-encrypted-dns = Use encrypted DNS (DNS over HTTPS or TLS) in the system or the browser.
 diag-next-check-bufferbloat = Run the speed test (Tools) to see whether latency grows under load (bufferbloat).
 diag-next-enable-sqm = Turn on smart queue management (SQM, for example fq_codel or CAKE) on the router, set a little below the line's speed.
 diag-next-repeat-speed-test = Repeat the speed test while nothing else uses the connection.
 diag-next-enable-monitoring = Keep watching the connection with monitors.
+diag-next-move-closer = Move closer to the router or the access point, or move it somewhere more open.
+diag-next-check-wifi-channel = Look at the radio environment in the Wi-Fi tab: another channel or band may be less busy.
 
 ## Evidence ("Why do we think so?")
 # $value is the fact's value: a number, a formatted share or p-value, or "true"/"false".
@@ -259,6 +297,38 @@ diag-fact-direction-replies-lost = No replies reach the interface; requests reac
 diag-fact-direction-path-ends-after = No replies reach the interface; the dead flow stops after hop { $value }
 diag-fact-direction-before-this-computer = No replies reach the network interface
 diag-fact-direction-undetermined = The loss direction could not be measured
+diag-fact-on-wifi =
+    { $value ->
+        [true] Connected over Wi-Fi
+       *[false] Not connected over Wi-Fi
+    }
+diag-fact-wifi-rssi = Wi-Fi signal (RSSI): { $value } dBm
+diag-fact-wifi-snr = Signal above the noise (SNR): { $value } dB
+diag-fact-wifi-roamed =
+    { $value ->
+        [true] Another access point during the scan
+       *[false] The same access point for the whole scan
+    }
+diag-fact-gateway-rtt-min = Fastest ping to the router: { $value } ms
+diag-fact-gateway-rtt-median = Median ping to the router: { $value } ms
+diag-fact-gateway-rtt-max = Slowest ping to the router: { $value } ms
+diag-fact-gateway-slow-share = Pings to the router taking 20 ms or more: { $value }
+diag-fact-dns-plain-blocked = Public DNS servers reachable only over encrypted DNS: { $value }
+diag-fact-dns-encrypted-blocked = Public DNS servers reachable only over plain DNS: { $value }
+diag-fact-dns-tcp-failing = DNS servers that answer over UDP but not over TCP: { $value }
+diag-fact-system-dns-cached-ms = Lookup of a name in the cache: { $value }
+diag-fact-system-dns-uncached-ms = Lookup of a name not in the cache: { $value }
+diag-fact-system-dns-uncached-extra-ms = Extra time for a name not in the cache: { $value }
+diag-fact-system-dns-late = DNS answers after the time limit: { $value }
+diag-fact-system-dns-late-share = Share of DNS answers after the time limit: { $value }
+diag-fact-dns-redirected = DNS servers whose plain answers came from someone else: { $value }
+diag-fact-dns-identity-plain-failed = DNS servers that answered "who are you?" only over an encrypted connection: { $value }
+diag-fact-system-dns-nxdomain-rewritten = Nonexistent names given an address: { $value }
+diag-fact-public-dns-nxdomain-kept = Nonexistent names public servers answered correctly: { $value }
+diag-fact-system-dns-not-validating = DNS servers of this computer not checking DNSSEC: { $value }
+diag-fact-public-dns-validating = Public DNS servers checking DNSSEC: { $value }
+diag-fact-dns-large-udp-lost = DNS servers whose large answers are lost over UDP: { $value }
+diag-fact-dns-tcp-fallback-broken = DNS servers whose shortened answers cannot be fetched over TCP: { $value }
 diag-fact-load-idle-rtt = Round trip while idle: { $value }
 diag-fact-load-increase = Latency added under load: { $value }
 diag-fact-load-down-increase = Latency added during the download: { $value }

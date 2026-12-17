@@ -264,9 +264,12 @@ or bundle reads it.
 ### 13. Diagnosis (ADR 014)
 
 - **A new stage, `Load`**, after `Loss`, so DESIGN §8.2's question "Loss grows under load? F3"
-  has an answer.
+  has an answer. It comes before `Dns` and S20's `Radio`: bufferbloat is a path problem, and
+  `Radio` stays last so a weak signal is the main finding only when nothing else is wrong.
 - **Facts** `Load*`: idle RTT, the increase overall and per direction, answered probes, loss
-  under load and idle, and the rates. They use the new values `Millis` ("380 ms") and `Mbps`.
+  under load and idle, and the rates. Times use S21's `Millis` (whole milliseconds, "380 ms"),
+  rounded down: the thresholds are whole milliseconds, so `x < 30` holds exactly when the
+  rounded value is below 30 and the findings agree with the grade. Rates use the new `Mbps`.
 
 | Finding               | Kind    | Level and conditions                                                                      |
 | --------------------- | ------- | ----------------------------------------------------------------------------------------- |
@@ -279,8 +282,10 @@ or bundle reads it.
   - `EnableSqm`: smart queue management (fq_codel or CAKE) set a little below the line's speed;
   - `RepeatSpeedTest`;
   - `ContactIsp`.
-- **The Quick scan never runs a speed test**, and `ScanReport` is unchanged, so stored runs and
-  S19's bundles parse as before.
+- **The Quick scan never runs a speed test, and neither does S21's Full diagnostics**
+  (ADR 026 §4). A speed test needs its server's consent, is refused on a metered connection and
+  moves up to the per-test data limit, while a scan has to run without asking. `ScanReport` is
+  unchanged, so stored runs and S19's bundles parse as before.
   - `diagnose_load(report)` diagnoses a speed test on its own (the Tools tab shows it).
   - `diagnose_with_load(scan, report)` adds one to a scan's facts.
 - **Fixtures** in `fixtures/speed-tests.json` are generated from `fixture::speed_report`, with

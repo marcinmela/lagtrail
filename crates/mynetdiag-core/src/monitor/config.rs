@@ -7,6 +7,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use mynetdiag_probe::DnsRecordType;
+use mynetdiag_probe::dig::Transport;
 
 use crate::speed::ServerChoice;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -102,7 +103,7 @@ pub fn is_host_name(text: &str) -> bool {
         })
 }
 
-/// The monitor types of DESIGN §10.1 (Wi-Fi arrives with S20).
+/// The monitor types of DESIGN §10.1 (Wi-Fi from S20; speed and bufferbloat from S22).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -128,7 +129,9 @@ pub enum MonitorConfig {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         timeout_ms: Option<u32>,
     },
-    /// One DNS query over UDP. `random_subdomain` asks `<random>.<name>`, which no cache holds.
+    /// One DNS query, over UDP unless `protocol` says otherwise (S21: TCP, DoT, DoH, DoQ).
+    /// `random_subdomain` asks `<random>.<name>`, which no cache holds. Encrypted transports
+    /// check the server's certificate against `tls_name` (or the address without one).
     Dns {
         server: Target,
         name: String,
@@ -138,6 +141,12 @@ pub enum MonitorConfig {
         random_subdomain: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         timeout_ms: Option<u32>,
+        #[serde(default = "udp", skip_serializing_if = "is_udp")]
+        protocol: Transport,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tls_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doh_path: Option<String>,
     },
     /// HTTP(S) GET with a timing breakdown. `expect_status`: the status that counts as ok
     /// (any 2xx or 3xx when unset).
@@ -170,6 +179,9 @@ pub enum MonitorConfig {
     PublicIp {},
     /// The clock's offset against an NTP server (SNTP, RFC 4330).
     Ntp { server: Target },
+    /// The Wi-Fi connection (DESIGN §7 B2, B3; S20, ADR 025): RSSI, noise, TX rate, channel and
+    /// access point, read from the OS. Sends nothing.
+    Wifi {},
     /// The speed test (DESIGN §7 F2–F4; S22, ADR 027): download, upload and latency under load,
     /// on the Settings' server unless `server` names one. Created disabled; needs the consent of
     /// its server and never runs on a metered connection.
@@ -212,6 +224,12 @@ fn thirty() -> u8 {
 }
 fn record_a() -> DnsRecordType {
     DnsRecordType::A
+}
+fn udp() -> Transport {
+    Transport::Udp
+}
+fn is_udp(t: &Transport) -> bool {
+    *t == Transport::Udp
 }
 
 /// Why a monitor is refused. Codes are for the UI (`monitors-invalid-<code>`).
@@ -259,6 +277,7 @@ impl MonitorConfig {
             MonitorConfig::FlowTest { .. } => "flowTest",
             MonitorConfig::PublicIp {} => "publicIp",
             MonitorConfig::Ntp { .. } => "ntp",
+            MonitorConfig::Wifi {} => "wifi",
             MonitorConfig::Speed { .. } => "speed",
             MonitorConfig::Bufferbloat { .. } => "bufferbloat",
         }
@@ -309,14 +328,22 @@ impl MonitorConfig {
                 server,
                 name,
                 timeout_ms,
+                tls_name,
+                doh_path,
                 ..
             } => {
                 // A resolver is an address, the gateway (a router's forwarder) or the system's.
                 if matches!(server, Target::Host(_)) {
                     return Err(ConfigError::Target);
                 }
-                if !is_host_name(name) {
+                if !is_host_name(name) || tls_name.as_deref().is_some_and(|n| !is_host_name(n)) {
                     return Err(ConfigError::Name);
+                }
+                if doh_path
+                    .as_deref()
+                    .is_some_and(|p| !p.starts_with('/') || p.contains(char::is_whitespace))
+                {
+                    return Err(ConfigError::Url);
                 }
                 if !timeout_ok(timeout_ms) {
                     return Err(ConfigError::Timeout);
@@ -358,7 +385,7 @@ impl MonitorConfig {
                     return Err(ConfigError::Flows);
                 }
             }
-            MonitorConfig::PublicIp {} => {}
+            MonitorConfig::PublicIp {} | MonitorConfig::Wifi {} => {}
             MonitorConfig::Ntp { server } => {
                 if !matches!(server, Target::Address(_) | Target::Host(_)) {
                     return Err(ConfigError::Target);
@@ -381,7 +408,9 @@ impl MonitorConfig {
     pub fn default_interval(&self) -> Duration {
         Duration::from_millis(match self {
             MonitorConfig::Icmp { .. } => 5 * SECOND,
-            MonitorConfig::Tcp { .. } | MonitorConfig::Dns { .. } => 10 * SECOND,
+            MonitorConfig::Tcp { .. } | MonitorConfig::Dns { .. } | MonitorConfig::Wifi {} => {
+                10 * SECOND
+            }
             MonitorConfig::Http { .. } => MINUTE,
             MonitorConfig::Mtr { .. } => 30 * SECOND,
             MonitorConfig::FlowTest { .. } => 15 * MINUTE,
@@ -398,7 +427,11 @@ impl MonitorConfig {
             // Several requests 200 ms apart, plus the last one's timeout.
             MonitorConfig::Icmp { count: 1, .. } => SECOND,
             MonitorConfig::Icmp { count, .. } => 200 * u64::from(*count) + 2 * SECOND,
+            // A connection (and for DoT, DoH and DoQ a handshake) per query: as HTTP (S21).
+            MonitorConfig::Dns { protocol, .. } if *protocol != Transport::Udp => 10 * SECOND,
             MonitorConfig::Tcp { .. } | MonitorConfig::Dns { .. } => SECOND,
+            // CoreWLAN answers from the driver's state, which it refreshes about once a second.
+            MonitorConfig::Wifi {} => 2 * SECOND,
             MonitorConfig::Http { .. } | MonitorConfig::Mtr { .. } => 10 * SECOND,
             MonitorConfig::FlowTest { .. } => 5 * MINUTE,
             MonitorConfig::PublicIp {} | MonitorConfig::Ntp { .. } => 10 * MINUTE,
@@ -436,6 +469,8 @@ impl MonitorConfig {
             } => u32::from(*flows) * u32::from(*repetitions),
             // whoami twice, Cymru origin and AS name twice each.
             MonitorConfig::PublicIp {} => 6,
+            // Read from the OS; nothing is sent.
+            MonitorConfig::Wifi {} => 0,
             // Latency probes (idle, and ten a second under load each way) and the handshakes;
             // the bulk data counts against the daily data limit instead (ADR 027).
             MonitorConfig::Speed { duration_s, .. }
@@ -522,17 +557,43 @@ mod tests {
             r#"{"kind":"tcp","target":"example.com","port":443}"#,
             r#"{"kind":"dns","server":"system","name":"example.com","recordType":"AAAA","randomSubdomain":true}"#,
             r#"{"kind":"dns","server":"192.0.2.53","name":"example.com"}"#,
+            r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"tcp"}"#,
+            r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"dot","tlsName":"dns.example.com"}"#,
+            r#"{"kind":"dns","server":"system","name":"example.com","protocol":"doh","dohPath":"/dns-query"}"#,
             r#"{"kind":"http","url":"https://example.com/","expectStatus":200}"#,
             r#"{"kind":"mtr","target":"198.51.100.1"}"#,
             r#"{"kind":"flowTest","target":"203.0.113.7","flows":8,"repetitions":5}"#,
             r#"{"kind":"publicIp"}"#,
             r#"{"kind":"ntp","server":"time.example.com"}"#,
+            r#"{"kind":"wifi"}"#,
             r#"{"kind":"speed","durationS":10}"#,
             r#"{"kind":"bufferbloat","server":{"kind":"http","downloadUrl":"https://speed.example.com/big","streams":4},"durationS":5}"#,
         ] {
             let c = MonitorConfig::from_json(json).unwrap();
             assert_eq!(MonitorConfig::from_json(&c.to_json()).unwrap(), c, "{json}");
         }
+    }
+
+    #[test]
+    fn a_dns_monitor_without_a_protocol_is_udp_and_stays_so() {
+        // Rows written before S21 have no protocol.
+        let old = r#"{"kind":"dns","server":"192.0.2.53","name":"example.com"}"#;
+        let c = MonitorConfig::from_json(old).unwrap();
+        assert!(matches!(
+            c,
+            MonitorConfig::Dns {
+                protocol: Transport::Udp,
+                ..
+            }
+        ));
+        assert!(!c.to_json().contains("protocol"), "{}", c.to_json());
+        assert_eq!(c.min_interval(), Duration::from_secs(1));
+        // A handshake per query: no faster than HTTP.
+        let dot = MonitorConfig::from_json(
+            r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"dot"}"#,
+        )
+        .unwrap();
+        assert_eq!(dot.min_interval(), Duration::from_secs(10));
     }
 
     #[test]
@@ -568,6 +629,18 @@ mod tests {
             ConfigError::Name
         );
         assert_eq!(
+            e(
+                r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"dot","tlsName":"bad name"}"#
+            ),
+            ConfigError::Name
+        );
+        assert_eq!(
+            e(
+                r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"doh","dohPath":"dns-query"}"#
+            ),
+            ConfigError::Url
+        );
+        assert_eq!(
             e(r#"{"kind":"http","url":"ftp://example.com/"}"#),
             ConfigError::Url
         );
@@ -583,6 +656,23 @@ mod tests {
             e(r#"{"kind":"ntp","server":"gateway"}"#),
             ConfigError::Target
         );
+        assert_eq!(
+            e(r#"{"kind":"wifi","target":"gateway"}"#),
+            ConfigError::Format
+        );
+    }
+
+    #[test]
+    fn the_wifi_monitor_sends_nothing() {
+        let wifi = MonitorConfig::from_json(r#"{"kind":"wifi"}"#).unwrap();
+        assert_eq!(wifi.kind(), "wifi");
+        assert_eq!(wifi.packets_per_run(), 0);
+        assert_eq!(wifi.default_interval(), Duration::from_secs(10));
+        assert_eq!(
+            wifi.check_interval(Duration::from_secs(1)),
+            Err(ConfigError::Interval)
+        );
+        assert_eq!(packets_per_second(&wifi, Duration::from_secs(2)), 0.0);
     }
 
     #[test]

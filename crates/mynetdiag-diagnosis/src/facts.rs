@@ -14,7 +14,11 @@ use mynetdiag_core::scan::{
 };
 use mynetdiag_core::suite::{Probe, StepKind, Target};
 use mynetdiag_platform::permissions::PermissionState;
+use mynetdiag_probe::dig::Transport;
 use mynetdiag_probe::direction::LossDirection;
+use mynetdiag_probe::dns_checks::{
+    DnssecVerdict, IdentityVerdict, LargeVerdict, ServerReport, ServerRole, TransportResult,
+};
 use mynetdiag_probe::flow::{FlowTestReport, FlowVerdict, GroupVerdict};
 use mynetdiag_probe::trace::{HopVerdict, PathAnalysis, PathTrace};
 use mynetdiag_probe::{ErrorCode, ProbeStatus};
@@ -34,8 +38,10 @@ pub enum Value {
     Hop(u8),
     /// A plain ratio.
     Ratio(f64),
-    /// Milliseconds (latency under load, S22).
-    Millis(f64),
+    /// A measurement in the unit its message names (dBm, dB, ms; S20).
+    Measure(f64),
+    /// A duration in milliseconds.
+    Millis(u64),
     /// Megabits per second (S22).
     Mbps(f64),
 }
@@ -45,11 +51,11 @@ impl Value {
     pub fn number(self) -> f64 {
         match self {
             Value::Flag(b) => f64::from(u8::from(b)),
-            Value::Count(n) => n as f64,
+            Value::Count(n) | Value::Millis(n) => n as f64,
             Value::Share(x)
             | Value::PValue(x)
             | Value::Ratio(x)
-            | Value::Millis(x)
+            | Value::Measure(x)
             | Value::Mbps(x) => x,
             Value::Hop(h) => f64::from(h),
         }
@@ -64,8 +70,11 @@ impl Value {
             Value::Hop(h) => h.to_string(),
             Value::Share(x) => format!("{:.0}%", x * 100.0),
             Value::Ratio(x) => format!("{x:.2}"),
+            // Whole units from 10 up (−72 dBm, 35 ms), one decimal below (2.4 ms).
+            Value::Measure(x) if x.abs() >= 10.0 => format!("{x:.0}"),
+            Value::Measure(x) => format!("{x:.1}"),
             Value::PValue(p) => scientific(p),
-            Value::Millis(x) => format!("{x:.0} ms"),
+            Value::Millis(n) => format!("{n} ms"),
             Value::Mbps(x) if x < 10.0 => format!("{x:.1} Mbit/s"),
             Value::Mbps(x) => format!("{x:.0} Mbit/s"),
         }
@@ -207,6 +216,53 @@ pub enum Fact {
     DirectionPathEndsAfter,
     DirectionBeforeThisComputer,
     DirectionUndetermined,
+    // The radio segment (B2, B3, B5, B6; S20).
+    /// The run went over Wi-Fi.
+    OnWifi,
+    /// The weaker RSSI of the run's two readings, dBm.
+    WifiRssi,
+    /// The lower signal-to-noise ratio of the two readings, dB.
+    WifiSnr,
+    /// The computer moved to another access point during the run.
+    WifiRoamed,
+    /// Round trips of the answered pings to the gateway, ms: the fastest, the median, the slowest.
+    GatewayRttMin,
+    GatewayRttMedian,
+    GatewayRttMax,
+    /// Share of the answered pings to the gateway that took 20 ms or more.
+    GatewaySlowShare,
+    // The extended DNS tests (E2–E8, S21): only in the Full diagnostics.
+    /// Public resolvers whose plain DNS (UDP) fails while an encrypted transport works (E2).
+    DnsPlainBlocked,
+    /// Public resolvers whose plain DNS works while every encrypted transport fails (E2).
+    DnsEncryptedBlocked,
+    /// Resolvers whose UDP works while TCP fails (E2).
+    DnsTcpFailing,
+    /// Median time of the system resolver's cached and uncached lookups, and the difference (E3).
+    SystemDnsCachedMs,
+    SystemDnsUncachedMs,
+    SystemDnsUncachedExtraMs,
+    /// The system resolvers' answers that came after the timeout, and their share (E4).
+    SystemDnsLate,
+    SystemDnsLateShare,
+    /// Resolvers whose plain DNS is answered by someone else (E5: the identity differs from
+    /// the encrypted one's).
+    DnsRedirected,
+    /// Resolvers that answer ordinary queries over UDP but not the identity question, which
+    /// they answer inside TLS (E5: an interceptor that cannot answer it).
+    DnsIdentityPlainFailed,
+    /// Nonexistent names the system resolvers answered with an address (E6).
+    SystemDnsNxdomainRewritten,
+    /// Nonexistent names public resolvers answered with NXDOMAIN (E6's control).
+    PublicDnsNxdomainKept,
+    /// System resolvers that resolve a name with a broken signature (E7).
+    SystemDnsNotValidating,
+    /// Public resolvers that validate (E7's control).
+    PublicDnsValidating,
+    /// Resolvers whose large UDP answers are lost while TCP brings them (E8).
+    DnsLargeUdpLost,
+    /// Resolvers that truncate and cannot be asked over TCP (E8).
+    DnsTcpFallbackBroken,
     // Latency under load (F3, S22): from a speed test, not from a scan.
     /// The median round trip while idle.
     LoadIdleRtt,
@@ -224,7 +280,7 @@ pub enum Fact {
 }
 
 impl Fact {
-    pub const ALL: [Fact; 60] = [
+    pub const ALL: [Fact; 84] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -276,6 +332,30 @@ impl Fact {
         Fact::DirectionPathEndsAfter,
         Fact::DirectionBeforeThisComputer,
         Fact::DirectionUndetermined,
+        Fact::OnWifi,
+        Fact::WifiRssi,
+        Fact::WifiSnr,
+        Fact::WifiRoamed,
+        Fact::GatewayRttMin,
+        Fact::GatewayRttMedian,
+        Fact::GatewayRttMax,
+        Fact::GatewaySlowShare,
+        Fact::DnsPlainBlocked,
+        Fact::DnsEncryptedBlocked,
+        Fact::DnsTcpFailing,
+        Fact::SystemDnsCachedMs,
+        Fact::SystemDnsUncachedMs,
+        Fact::SystemDnsUncachedExtraMs,
+        Fact::SystemDnsLate,
+        Fact::SystemDnsLateShare,
+        Fact::DnsRedirected,
+        Fact::DnsIdentityPlainFailed,
+        Fact::SystemDnsNxdomainRewritten,
+        Fact::PublicDnsNxdomainKept,
+        Fact::SystemDnsNotValidating,
+        Fact::PublicDnsValidating,
+        Fact::DnsLargeUdpLost,
+        Fact::DnsTcpFallbackBroken,
         Fact::LoadIdleRtt,
         Fact::LoadIncrease,
         Fact::LoadDownIncrease,
@@ -399,7 +479,84 @@ pub fn extract(report: &ScanReport) -> Facts {
     flow_test(report, &mut facts);
     paths(report, &mut facts);
     direction(report, &mut facts);
+    radio(report, local, &mut facts);
+    dns_checks(report, &mut facts);
     facts
+}
+
+/// A ping to the gateway this slow or slower counts as slow (power save holds frames for up to
+/// a beacon interval, about 100 ms; a wired router answers in about a millisecond).
+pub const SLOW_GATEWAY_PING_MS: f64 = 20.0;
+
+/// The radio segment: the Wi-Fi readings, and the round trips to the gateway (B5, B6).
+fn radio(
+    report: &ScanReport,
+    local: &mynetdiag_core::fingerprint::LocalFingerprint,
+    facts: &mut Facts,
+) {
+    use mynetdiag_platform::local::interfaces::InterfaceKind;
+    if let Some(interface) = &local.interface {
+        facts.set(
+            Fact::OnWifi,
+            Value::Flag(interface.kind == InterfaceKind::WiFi),
+            None,
+        );
+    }
+    if let Some(w) = &report.wifi {
+        if let Some(rssi) = w.worst_rssi() {
+            facts.set(Fact::WifiRssi, Value::Measure(f64::from(rssi)), None);
+        }
+        if let Some(snr) = w.worst_snr() {
+            facts.set(Fact::WifiSnr, Value::Measure(f64::from(snr)), None);
+        }
+        if let Some(roamed) = w.roamed {
+            facts.set(Fact::WifiRoamed, Value::Flag(roamed), None);
+        }
+    }
+    for (i, step) in steps(report) {
+        let StepKind::Series {
+            target: Target::Gateway,
+            ..
+        } = &step.step.kind
+        else {
+            continue;
+        };
+        let mut rtts: Vec<f64> = series_of(step)
+            .iter()
+            .flat_map(|s| &s.results)
+            .filter(|r| r.status == ProbeStatus::Ok)
+            .filter_map(|r| r.rtt)
+            .map(|d| d.as_secs_f64() * 1000.0)
+            .collect();
+        if rtts.len() < 5 {
+            continue;
+        }
+        rtts.sort_by(f64::total_cmp);
+        let n = rtts.len();
+        let median = if n % 2 == 1 {
+            rtts[n / 2]
+        } else {
+            (rtts[n / 2 - 1] + rtts[n / 2]) / 2.0
+        };
+        let round = |x: f64| (x * 10.0).round() / 10.0;
+        let slow = rtts.iter().filter(|&&r| r >= SLOW_GATEWAY_PING_MS).count();
+        facts.set(Fact::GatewayRttMin, Value::Measure(round(rtts[0])), Some(i));
+        facts.set(
+            Fact::GatewayRttMedian,
+            Value::Measure(round(median)),
+            Some(i),
+        );
+        facts.set(
+            Fact::GatewayRttMax,
+            Value::Measure(round(rtts[n - 1])),
+            Some(i),
+        );
+        facts.set(
+            Fact::GatewaySlowShare,
+            Value::Share(slow as f64 / n as f64),
+            Some(i),
+        );
+    }
 }
 
 /// The steps of the report with their index.
@@ -595,6 +752,169 @@ fn dns(report: &ScanReport, facts: &mut Facts) {
     }
 }
 
+/// The extended DNS tests (E2–E8). Each count covers the servers on which the test could be
+/// judged; a test that measured nothing leaves its facts out.
+fn dns_checks(report: &ScanReport, facts: &mut Facts) {
+    let Some((i, checks)) = steps(report).find_map(|(i, step)| match &step.result {
+        Some(StepResult::DnsChecks { report }) => Some((i, report)),
+        _ => None,
+    }) else {
+        return;
+    };
+    let step = Some(i);
+    let system = || {
+        checks
+            .servers
+            .iter()
+            .filter(|s| s.role == ServerRole::System)
+    };
+    let public = || {
+        checks
+            .servers
+            .iter()
+            .filter(|s| s.role == ServerRole::Public)
+    };
+    let count = |n: usize| Value::Count(n as u64);
+
+    // E2.
+    let encrypted = |s: &ServerReport, works: bool| {
+        let tried: Vec<_> = s
+            .transports
+            .iter()
+            .filter(|t| t.transport.encrypted())
+            .filter_map(TransportResult::works)
+            .collect();
+        if works {
+            tried.contains(&true)
+        } else {
+            !tried.is_empty() && tried.iter().all(|w| !w)
+        }
+    };
+    let judged: Vec<_> = public().filter(|s| s.udp_works().is_some()).collect();
+    if !judged.is_empty() {
+        let plain_blocked = judged
+            .iter()
+            .filter(|s| s.udp_works() == Some(false) && encrypted(s, true))
+            .count();
+        let encrypted_blocked = judged
+            .iter()
+            .filter(|s| s.udp_works() == Some(true) && encrypted(s, false))
+            .count();
+        facts.set(Fact::DnsPlainBlocked, count(plain_blocked), step);
+        facts.set(Fact::DnsEncryptedBlocked, count(encrypted_blocked), step);
+    }
+    let tcp: Vec<_> = checks
+        .servers
+        .iter()
+        .filter(|s| s.udp_works() == Some(true))
+        .filter_map(|s| s.transport(Transport::Tcp).and_then(TransportResult::works))
+        .collect();
+    if !tcp.is_empty() {
+        let failing = tcp.iter().filter(|w| !**w).count();
+        facts.set(Fact::DnsTcpFailing, count(failing), step);
+    }
+
+    // E3: the slowest system resolver decides.
+    let caches: Vec<(u64, u64)> = system()
+        .filter_map(|s| s.cache.as_ref())
+        .filter(|c| c.cached_answered >= 2 && c.uncached_answered >= 2)
+        .filter_map(|c| Some((c.cached?.as_millis() as u64, c.uncached?.as_millis() as u64)))
+        .collect();
+    if let Some(&(cached, uncached)) = caches.iter().max_by_key(|(c, u)| u.saturating_sub(*c)) {
+        facts.set(Fact::SystemDnsCachedMs, Value::Millis(cached), step);
+        facts.set(Fact::SystemDnsUncachedMs, Value::Millis(uncached), step);
+        facts.set(
+            Fact::SystemDnsUncachedExtraMs,
+            Value::Millis(uncached.saturating_sub(cached)),
+            step,
+        );
+    }
+
+    // E4.
+    let (late, sent) = system()
+        .filter_map(|s| s.late.as_ref())
+        .fold((0u64, 0u64), |(l, n), r| {
+            (l + u64::from(r.late), n + u64::from(r.sent))
+        });
+    if sent > 0 {
+        facts.set(Fact::SystemDnsLate, Value::Count(late), step);
+        if let Some(v) = share(late, sent) {
+            facts.set(Fact::SystemDnsLateShare, v, step);
+        }
+    }
+
+    // E5. `plain_failed` counts only where ordinary UDP queries work: with port 53 dropped it
+    // is E2's finding, not interception.
+    let identities: Vec<_> = checks
+        .servers
+        .iter()
+        .filter_map(|s| s.identity.as_ref().map(|i| (s, i)))
+        .filter(|(_, i)| i.verdict != IdentityVerdict::Undetermined)
+        .collect();
+    if !identities.is_empty() {
+        let redirected = identities
+            .iter()
+            .filter(|(_, i)| i.verdict == IdentityVerdict::Different)
+            .count();
+        let plain_failed = identities
+            .iter()
+            .filter(|(s, i)| {
+                i.verdict == IdentityVerdict::PlainFailed && s.udp_works() == Some(true)
+            })
+            .count();
+        facts.set(Fact::DnsRedirected, count(redirected), step);
+        facts.set(Fact::DnsIdentityPlainFailed, count(plain_failed), step);
+    }
+
+    // E6.
+    let rewritten: Vec<_> = system().filter_map(|s| s.nxdomain.as_ref()).collect();
+    if !rewritten.is_empty() {
+        let n: u64 = rewritten.iter().map(|r| u64::from(r.rewritten)).sum();
+        facts.set(Fact::SystemDnsNxdomainRewritten, Value::Count(n), step);
+    }
+    let kept: Vec<_> = public().filter_map(|s| s.nxdomain.as_ref()).collect();
+    if !kept.is_empty() {
+        let n: u64 = kept.iter().map(|r| u64::from(r.nxdomain)).sum();
+        facts.set(Fact::PublicDnsNxdomainKept, Value::Count(n), step);
+    }
+
+    // E7.
+    let verdicts = |servers: Vec<&ServerReport>, verdict: DnssecVerdict| {
+        let judged: Vec<_> = servers
+            .iter()
+            .filter_map(|s| s.dnssec.as_ref())
+            .filter(|d| d.verdict != DnssecVerdict::Undetermined)
+            .collect();
+        (!judged.is_empty()).then(|| judged.iter().filter(|d| d.verdict == verdict).count())
+    };
+    if let Some(n) = verdicts(system().collect(), DnssecVerdict::NotValidating) {
+        facts.set(Fact::SystemDnsNotValidating, count(n), step);
+    }
+    if let Some(n) = verdicts(public().collect(), DnssecVerdict::Validating) {
+        facts.set(Fact::PublicDnsValidating, count(n), step);
+    }
+
+    // E8.
+    let large: Vec<_> = checks
+        .servers
+        .iter()
+        .filter_map(|s| s.large.as_ref())
+        .filter(|l| l.verdict != LargeVerdict::Undetermined)
+        .collect();
+    if !large.is_empty() {
+        let lost = large
+            .iter()
+            .filter(|l| l.verdict == LargeVerdict::UdpLost)
+            .count();
+        let broken = large
+            .iter()
+            .filter(|l| l.verdict == LargeVerdict::TcpFallbackBroken)
+            .count();
+        facts.set(Fact::DnsLargeUdpLost, count(lost), step);
+        facts.set(Fact::DnsTcpFallbackBroken, count(broken), step);
+    }
+}
+
 fn flow_report(report: &ScanReport) -> Option<(usize, &FlowTestReport)> {
     steps(report).find_map(|(i, step)| match &step.result {
         Some(StepResult::FlowTest { report }) => Some((i, report)),
@@ -778,6 +1098,12 @@ fn direction(report: &ScanReport, facts: &mut Facts) {
     }
 }
 
+/// Whole milliseconds, rounded down: the rules' thresholds are whole milliseconds, so `x < 30`
+/// holds exactly when `whole_ms(x) < 30` and the findings agree with the speed test's grade.
+pub(crate) fn whole_ms(ms: f64) -> u64 {
+    ms.max(0.0).floor() as u64
+}
+
 /// Reads the facts of a speed test (latency under load, F3; S22, ADR 027). A direction that did
 /// not run, or too few answered probes for a comparison, leaves its facts out.
 pub fn extract_load(report: &mynetdiag_core::speed::SpeedReport) -> Facts {
@@ -787,7 +1113,7 @@ pub fn extract_load(report: &mynetdiag_core::speed::SpeedReport) -> Facts {
     let answered = |s: &LatencyStats| s.sent - s.lost;
     if answered(&idle) >= MIN_ANSWERED {
         if let Some(v) = idle.p50_ms {
-            facts.set(Fact::LoadIdleRtt, Value::Millis(v), None);
+            facts.set(Fact::LoadIdleRtt, Value::Millis(whole_ms(v)), None);
         }
         facts.set(Fact::LoadIdleLoss, Value::Share(idle.loss()), None);
     }
@@ -809,14 +1135,14 @@ pub fn extract_load(report: &mynetdiag_core::speed::SpeedReport) -> Facts {
         loaded_sent += phase.latency.sent;
         loaded_lost += phase.latency.lost;
         if let Some(v) = phase.increase_ms {
-            facts.set(increase, Value::Millis(v), None);
+            facts.set(increase, Value::Millis(whole_ms(v)), None);
         }
         if let Some(bps) = phase.bps {
             facts.set(rate, Value::Mbps(bps / 1e6), None);
         }
     }
     if let Some(v) = report.increase_ms {
-        facts.set(Fact::LoadIncrease, Value::Millis(v), None);
+        facts.set(Fact::LoadIncrease, Value::Millis(whole_ms(v)), None);
     }
     if loaded_sent > 0 {
         facts.set(

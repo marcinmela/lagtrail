@@ -276,6 +276,73 @@ async fn a_change_while_the_fingerprint_is_read_is_caught() {
     assert!(report.duration < Duration::from_secs(1));
 }
 
+/// `local` on Wi-Fi (`en0`), network `ssid`, access point `00:00:5e:00:53:<ap>`; and the radio.
+fn on_wifi(ssid: &str, ap: u8, rssi: i32) -> (LocalFingerprint, crate::wifi::WifiRead) {
+    use mynetdiag_platform::wifi::{Band, WifiConnection};
+    let mut local = testnet::local(PermissionState::Granted);
+    local.interface = Some(InterfaceRef {
+        name: "en0".into(),
+        kind: InterfaceKind::WiFi,
+    });
+    let radio = WifiConnection {
+        interface: Some("en0".into()),
+        powered_on: Some(true),
+        ssid: Some(ssid.as_bytes().to_vec()),
+        bssid: Some([0x00, 0x00, 0x5e, 0x00, 0x53, ap]),
+        rssi_dbm: Some(rssi),
+        noise_dbm: Some(-90),
+        channel: Some(36),
+        band: Some(Band::Ghz5),
+        ..WifiConnection::default()
+    };
+    local.add_wifi(Some(&radio));
+    (local, crate::wifi::WifiRead::Associated(radio))
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_run_over_wifi_keeps_the_radio_and_notices_roaming() {
+    let net = FakeNet::new(Model::default());
+    let (before, start) = on_wifi("ExampleNet", 0x10, -62);
+    let (after, end) = on_wifi("ExampleNet", 0x11, -71);
+    assert_eq!(before.ssids, ["ExampleNet"]);
+    assert_eq!(before.bssid.as_deref(), Some("00:00:5e:00:53:10"));
+    let env = FakeEnv::new(&net, vec![before.clone(), after]);
+    *env.wifi.lock().unwrap() = vec![start, end];
+    let report = scan(&net, &env, &quick_scan()).await;
+    // Roaming within one network does not invalidate the run.
+    assert_eq!(report.outcome, ScanOutcome::Completed);
+    let wifi = report.wifi.unwrap();
+    assert_eq!(wifi.start.rssi_dbm, Some(-62));
+    assert_eq!(wifi.end.unwrap().rssi_dbm, Some(-71));
+    assert_eq!(wifi.roamed, Some(true));
+    // The report's radio part holds no identifiers.
+    let json = serde_json::to_string(&wifi).unwrap();
+    assert!(
+        !json.contains("ExampleNet") && !json.contains("00:00:5e"),
+        "{json}"
+    );
+
+    // Another Wi-Fi network at the end does.
+    let (other, radio) = on_wifi("Neighbour-1", 0x20, -60);
+    let env = FakeEnv::new(&net, vec![before, other]);
+    *env.wifi.lock().unwrap() = vec![radio];
+    let report = scan(&net, &env, &quick_scan()).await;
+    assert_eq!(
+        report.outcome,
+        ScanOutcome::Invalidated {
+            reason: Invalidation::FingerprintChanged {
+                fields: vec![FingerprintField::WifiNetwork]
+            }
+        }
+    );
+
+    // On a cable, an associated radio is not recorded.
+    let (net, env) = healthy();
+    *env.wifi.lock().unwrap() = vec![on_wifi("ExampleNet", 0x10, -62).1];
+    let report = scan(&net, &env, &quick_scan()).await;
+    assert_eq!(report.wifi, None);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_different_fingerprint_at_the_end_invalidates_the_run() {
     let net = FakeNet::new(Model::default());

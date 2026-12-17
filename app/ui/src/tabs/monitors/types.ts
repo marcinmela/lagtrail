@@ -11,6 +11,7 @@ export type MonitorKind =
   | 'flowTest'
   | 'publicIp'
   | 'ntp'
+  | 'wifi'
   | 'speed'
   | 'bufferbloat';
 
@@ -23,9 +24,13 @@ export const MONITOR_KINDS: readonly MonitorKind[] = [
   'flowTest',
   'publicIp',
   'ntp',
+  'wifi',
   'bufferbloat',
   'speed',
 ];
+
+/** `mynetdiag_probe::dig::Transport`: how a DNS monitor asks (S21). */
+export type DnsProtocol = 'udp' | 'tcp' | 'dot' | 'doh' | 'doq';
 
 /** `mynetdiag_core::monitor::MonitorConfig`: tagged by `kind`, unknown fields refused. */
 export type MonitorConfig =
@@ -38,12 +43,18 @@ export type MonitorConfig =
       recordType?: string;
       randomSubdomain?: boolean;
       timeoutMs?: number;
+      /** S21: UDP when absent. */
+      protocol?: DnsProtocol;
+      tlsName?: string;
+      dohPath?: string;
     }
   | { kind: 'http'; url: string; expectStatus?: number; timeoutMs?: number }
   | { kind: 'mtr'; target: string; maxHops?: number }
   | { kind: 'flowTest'; target: string; flows?: number; repetitions?: number; port?: number }
   | { kind: 'publicIp' }
   | { kind: 'ntp'; server: string }
+  /** S20: the Wi-Fi connection, read from the OS (macOS only until stage 7). */
+  | { kind: 'wifi' }
   | { kind: 'speed'; server?: ServerChoice; durationS?: number }
   | { kind: 'bufferbloat'; server?: ServerChoice; durationS?: number };
 
@@ -129,7 +140,7 @@ export interface TemplateResult {
   updated: MonitorView[];
 }
 
-export type TemplateId = 'basic' | 'gaming' | 'remoteWork' | 'ispComplaint';
+export type TemplateId = 'basic' | 'gaming' | 'remoteWork' | 'ispComplaint' | 'dnsProtocols';
 
 export interface Template {
   id: TemplateId;
@@ -142,10 +153,18 @@ export interface Template {
 
 // Alerts (S17, ADR 022): `app/src-tauri/src/monitors/alert_rules.rs`.
 
-/** What a rule watches: timeouts and errors (%), or median / 95th percentile latency (ms). */
-export type AlertMetric = 'failures' | 'latency-p50' | 'latency-p95';
+/**
+ * What a rule watches: timeouts and errors (%), median / 95th percentile latency (ms), or the
+ * median Wi-Fi signal (dBm, bad when below the threshold; Wi-Fi monitors only, S20).
+ */
+export type AlertMetric = 'failures' | 'latency-p50' | 'latency-p95' | 'signal-p50';
 
 export const ALERT_METRICS: readonly AlertMetric[] = ['failures', 'latency-p50', 'latency-p95'];
+
+/** The metrics a monitor of `kind` can have rules on. */
+export function alertMetrics(kind: MonitorKind): readonly AlertMetric[] {
+  return kind === 'wifi' ? ['signal-p50'] : ALERT_METRICS;
+}
 
 /** `mynetdiag_core::monitor::alerts::Phase`. */
 export type AlertPhase = 'ok' | 'pending' | 'raised' | 'clearing';

@@ -14,7 +14,7 @@ use std::time::SystemTime;
 use mynetdiag_core::changes;
 use mynetdiag_core::fingerprint::Fingerprint;
 use mynetdiag_core::scan::{self, Progress, ScanOptions, ScanOutcome, ScanReport, SystemEnv};
-use mynetdiag_core::suite::{self, Suite};
+use mynetdiag_core::suite::{self, DnsCheckTargets, QuickScanTargets, Suite, SuiteId};
 use mynetdiag_diagnosis::{Finding, FindingId, Level, messages};
 use mynetdiag_probe::CancellationToken;
 use mynetdiag_store::{NewRun, RunId, RunState, RunSummary};
@@ -183,6 +183,22 @@ struct Inner {
     current: Mutex<Option<Current>>,
 }
 
+/// The suite `id` with the public targets.
+pub fn suite_for(id: SuiteId, options: ScanOptions) -> Suite {
+    match id {
+        SuiteId::QuickScan => suite::quick_scan(),
+        SuiteId::FullDiagnostics => {
+            let dns = DnsCheckTargets::public();
+            let dns = if options.public_lookup {
+                dns
+            } else {
+                dns.without_identity()
+            };
+            suite::full_diagnostics_with(&QuickScanTargets::public(), &dns)
+        }
+    }
+}
+
 /// A run recorded and marked current, not yet running.
 pub struct Begun {
     pub run_id: RunId,
@@ -207,7 +223,18 @@ impl Scans {
 
     /// Starts the Quick scan on the engine. Returns its run id.
     pub fn start(&self, engine: &Engine, options: ScanOptions) -> Result<RunId, StartError> {
-        let suite = suite::quick_scan();
+        self.start_suite(engine, options, SuiteId::QuickScan)
+    }
+
+    /// Starts the suite `id` on the engine. Returns its run id. Without the public lookups
+    /// (ADR 013), the Full diagnostics leave out the DNS identity question (S21).
+    pub fn start_suite(
+        &self,
+        engine: &Engine,
+        options: ScanOptions,
+        id: SuiteId,
+    ) -> Result<RunId, StartError> {
+        let suite = suite_for(id, options);
         let Begun { run_id, cancel } = self.begin(&suite)?;
         let scans = self.clone();
         let spawned = engine.spawn(move |prober| async move {

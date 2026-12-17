@@ -159,6 +159,75 @@ fn rules_are_checked() {
     assert_eq!(Rule::new("failures", 5.0, 3, 121), Err(RuleError::Minutes));
 }
 
+#[test]
+fn the_wifi_signal_is_bad_below_its_threshold() {
+    let rule = Rule::new("signal-p50", -75.0, 3, 2).unwrap();
+    let t = run(
+        &rule,
+        &[
+            Some(-60.0),
+            Some(-78.0),
+            Some(-80.0),
+            Some(-83.0),
+            Some(-79.0),
+            // The threshold itself is not bad.
+            Some(-75.0),
+            Some(-70.0),
+        ],
+    );
+    assert_eq!(
+        t,
+        vec![
+            Transition::Raised {
+                start: T0 + MIN,
+                at: T0 + 4 * MIN,
+                peak: -83.0
+            },
+            Transition::Cleared {
+                start: T0 + MIN,
+                end: T0 + 5 * MIN,
+                at: T0 + 7 * MIN,
+                peak: -83.0
+            },
+        ]
+    );
+    // The median RSSI of a minute; skipped samples (Wi-Fi off) measure nothing.
+    let sample = |status: SampleStatus, value: Option<f64>| SampleRow {
+        monitor_id: 1,
+        t: T0,
+        seq: 0,
+        value_ms: value,
+        status,
+        late_ms: 0,
+        meta: None,
+        network_id: None,
+    };
+    let rows = [
+        sample(SampleStatus::Ok, Some(-70.0)),
+        sample(SampleStatus::Ok, Some(-76.0)),
+        sample(SampleStatus::Ok, Some(-80.0)),
+        sample(SampleStatus::Skipped, None),
+    ];
+    let refs: Vec<&SampleRow> = rows.iter().collect();
+    assert_eq!(Metric::SignalP50.value(&refs), Some(-76.0));
+    assert_eq!(Metric::SignalP50.value(&refs[3..]), None);
+
+    // Thresholds are dBm, and the signal fits Wi-Fi monitors only.
+    assert_eq!(
+        Rule::new("signal-p50", 5.0, 3, 5),
+        Err(RuleError::Threshold)
+    );
+    assert_eq!(
+        Rule::new("signal-p50", -121.0, 3, 5),
+        Err(RuleError::Threshold)
+    );
+    assert!(Metric::SignalP50.fits("wifi"));
+    assert!(!Metric::SignalP50.fits("icmp"));
+    assert!(!Metric::LatencyP50.fits("wifi"));
+    assert!(!Metric::Failures.fits("wifi"));
+    assert!(Metric::Failures.fits("icmp"));
+}
+
 // ---- evaluate() on a store -------------------------------------------------------------
 
 fn store_with_rule(trigger: u32, clear: u32) -> (Store, MonitorId, AlertRuleId) {

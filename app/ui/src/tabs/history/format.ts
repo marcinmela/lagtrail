@@ -69,6 +69,8 @@ export function alertText(t: T, entry: TimelineEntry): string {
       return t('history-alert-latency-p50', { threshold, peak: peak ?? '–' });
     case 'latency-p95':
       return t('history-alert-latency-p95', { threshold, peak: peak ?? '–' });
+    case 'signal-p50':
+      return t('history-alert-signal-p50', { threshold, peak: peak ?? '–' });
     default:
       return t('history-alert-failures', { threshold, peak: peak ?? '–' });
   }

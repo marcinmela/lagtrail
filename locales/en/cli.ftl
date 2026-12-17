@@ -16,8 +16,10 @@ cli-usage =
       --json           Print JSON instead of text.
       --no-lan-check   Skip the macOS Local Network permission check.
       --no-public-lookup   Do not ask Cloudflare and Team Cymru for the public address and its network operator.
+      --full           Run the full diagnostics: the Quick scan, then the DNS tests (protocols including DNS over TLS, HTTPS and QUIC, caching, late answers, interception, rewritten errors, DNSSEC, large answers), about one minute more.
 
     The scan asks Cloudflare (1.1.1.1) for the public address and Team Cymru (via DNS) for its network operator, unless --no-public-lookup is given.
+    With --full, the DNS tests also ask the system's resolvers, 1.1.1.1 and 8.8.8.8 over TLS and HTTPS, about example.com, random names under .invalid and .com, the root's keys and dnssec-failed.org (a test domain with a broken signature), and 1.1.1.1 for whoami.cloudflare unless --no-public-lookup is given.
     If the network changes during the scan, the results are discarded (exit status 3).
     Exit status: 0 done, 1 time limit reached, 3 network changed, 4 network state unreadable, 130 interrupted.
 cli-error-unknown-command = Unknown command: { $command }
@@ -170,6 +172,7 @@ cli-status-unsupported = not supported on this system ({ $feature })
 cli-feature-icmp-v6-echo = ping over IPv6
 cli-feature-icmp-echo = ping
 cli-feature-icmp-ttl = ping with a hop limit
+cli-feature-dns-message = whole DNS messages
 cli-status-blocked-icmp-socket = blocked: this user may not send pings (Linux ping_group_range)
 cli-status-blocked-os = blocked by the system (error { $code })
 cli-error-connection-refused = connection refused
@@ -183,6 +186,9 @@ cli-error-addr-in-use = source port already in use
 cli-error-addr-not-available = source address not available
 cli-error-network-down = network down
 cli-error-malformed-reply = malformed answer
+cli-error-certificate = certificate not accepted
+cli-error-tls = TLS or QUIC handshake failed
+cli-error-http-status = HTTP status { $code }
 cli-error-invalid-spec = invalid probe settings
 cli-error-os = system error { $code }
 
@@ -292,6 +298,7 @@ cli-scan-field-gateway = gateway
 cli-scan-field-gateway-mac = gateway MAC address
 cli-scan-field-dhcp-server = DHCP server
 cli-scan-field-vpn = VPN
+cli-scan-field-wifi-network = Wi-Fi network
 cli-scan-finished = Scan finished in { $seconds } s.
 cli-scan-time-limit = The scan reached its time limit after { $seconds } s; the results above are incomplete.
 cli-scan-cancelled = Scan interrupted after { $seconds } s; the results above are incomplete.

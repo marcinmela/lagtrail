@@ -9,6 +9,7 @@ use Fact::*;
 use Value::*;
 
 const FIXTURE: &str = include_str!("../../../fixtures/original-session.json");
+const WEAK_WIFI: &str = include_str!("../../../fixtures/weak-wifi-session.json");
 
 fn ids(d: &Diagnosis) -> Vec<FindingId> {
     d.findings.iter().map(|f| f.id).collect()
@@ -262,6 +263,186 @@ fn a_gateway_that_ignores_pings_is_not_a_fault() {
     );
 }
 
+// --- The radio segment (S20, ADR 025) --------------------------------------------------------
+
+/// A healthy run over Wi-Fi with a good signal and a fast router.
+fn on_wifi() -> Facts {
+    healthy()
+        .with(OnWifi, Flag(true))
+        .with(WifiRssi, Measure(-58.0))
+        .with(WifiSnr, Measure(34.0))
+        .with(WifiRoamed, Flag(false))
+        .with(GatewayRttMin, Measure(1.8))
+        .with(GatewayRttMedian, Measure(3.1))
+        .with(GatewayRttMax, Measure(6.0))
+        .with(GatewaySlowShare, Share(0.0))
+}
+
+#[test]
+fn the_original_session_over_wifi_has_a_good_signal() {
+    let d = diagnose(&fixture::original_session());
+    assert_eq!(d.facts.value(OnWifi), Some(Flag(true)));
+    assert_eq!(d.facts.value(WifiRssi), Some(Measure(-60.0)));
+    for id in [
+        FindingId::WeakWifiSignal,
+        FindingId::LossOnWifiLink,
+        FindingId::SlowWifiLink,
+        FindingId::WifiPowerSave,
+        FindingId::WifiRoamedDuringRun,
+    ] {
+        assert!(!has(&d, id), "{id:?}");
+    }
+}
+
+#[test]
+fn the_weak_wifi_fixture_is_loss_on_the_radio() {
+    let built = serde_json::to_string_pretty(&fixture::weak_wifi_session()).unwrap() + "\n";
+    assert!(
+        built == WEAK_WIFI,
+        "regenerate: cargo run -p mynetdiag-diagnosis --example weak_wifi_session > \
+         fixtures/weak-wifi-session.json"
+    );
+    let committed: ScanReport = serde_json::from_str(WEAK_WIFI).expect("fixture parses");
+    let d = diagnose(&committed);
+    let main = d.main_finding().unwrap();
+    assert_eq!(
+        (main.id, main.level),
+        (FindingId::GatewayLoss, Level::Circumstantial),
+        "{:?}",
+        ids(&d)
+    );
+    assert_eq!(
+        d.finding(FindingId::WeakWifiSignal).map(|f| f.level),
+        Some(Level::Strong)
+    );
+    let radio = d.finding(FindingId::LossOnWifiLink).expect("on the radio");
+    assert_eq!(radio.level, Level::Strong);
+    assert_eq!(d.facts.value(WifiRssi), Some(Measure(-80.0)));
+    assert_eq!(d.facts.value(WifiSnr), Some(Measure(10.0)));
+    assert_eq!(d.facts.value(GatewayRttMin), Some(Measure(6.0)));
+    assert!(!has(&d, FindingId::NoProblemFound));
+    assert!(!has(&d, FindingId::SlowWifiLink));
+}
+
+#[test]
+fn a_good_wifi_run_is_healthy() {
+    let d = evaluate_builtin(&on_wifi());
+    assert_eq!(ids(&d), [FindingId::NoProblemFound]);
+}
+
+#[test]
+fn a_weak_signal_alone_is_the_main_finding_and_its_level_follows_the_evidence() {
+    let weak = on_wifi()
+        .with(WifiRssi, Measure(-80.0))
+        .with(WifiSnr, Measure(11.0));
+    let d = evaluate_builtin(&weak);
+    let main = d.main_finding().unwrap();
+    assert_eq!(
+        (main.id, main.level),
+        (FindingId::WeakWifiSignal, Level::Strong)
+    );
+    assert_eq!(main.suspects, [Segment::LocalLink]);
+    assert!(main.next.contains(&Next::MoveCloser));
+    assert!(!has(&d, FindingId::NoProblemFound));
+
+    // One of the two: circumstantial. Neither: nothing.
+    let d = evaluate_builtin(&on_wifi().with(WifiRssi, Measure(-78.0)));
+    assert_eq!(
+        d.finding(FindingId::WeakWifiSignal).map(|f| f.level),
+        Some(Level::Circumstantial)
+    );
+    let d = evaluate_builtin(&on_wifi().with(WifiSnr, Measure(12.0)).without(WifiRssi));
+    assert_eq!(
+        d.finding(FindingId::WeakWifiSignal).map(|f| f.level),
+        Some(Level::Circumstantial)
+    );
+    let d = evaluate_builtin(&on_wifi().with(WifiRssi, Measure(-75.0)));
+    assert!(!has(&d, FindingId::WeakWifiSignal));
+    // Not over Wi-Fi (the radio was not read), or not measured: nothing.
+    let d = evaluate_builtin(&weak.clone().with(OnWifi, Flag(false)));
+    assert!(!has(&d, FindingId::WeakWifiSignal));
+}
+
+#[test]
+fn a_weak_signal_never_hides_a_problem_further_on_the_path() {
+    let facts = flow_dependent()
+        .with(OnWifi, Flag(true))
+        .with(WifiRssi, Measure(-80.0))
+        .with(WifiSnr, Measure(11.0));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(d.main_finding().unwrap().id, FindingId::FlowDependentLoss);
+    assert!(has(&d, FindingId::WeakWifiSignal));
+}
+
+#[test]
+fn loss_to_the_router_over_a_weak_signal_points_at_the_radio() {
+    let facts = on_wifi()
+        .with(WifiRssi, Measure(-81.0))
+        .with(WifiSnr, Measure(9.0))
+        .with(GatewayAnswered, Count(4))
+        .with(GatewayLoss, Share(0.6));
+    let d = evaluate_builtin(&facts);
+    assert_eq!(d.main_finding().unwrap().id, FindingId::GatewayLoss);
+    let radio = d.finding(FindingId::LossOnWifiLink).expect("located");
+    assert_eq!((radio.kind, radio.level), (Kind::Location, Level::Strong));
+    assert_eq!(radio.suspects, [Segment::LocalLink]);
+    assert!(radio.next.contains(&Next::TryCable));
+    // With a good signal the loss stays the router's or the link's, unlocated.
+    let d = evaluate_builtin(
+        &on_wifi()
+            .with(GatewayAnswered, Count(4))
+            .with(GatewayLoss, Share(0.6)),
+    );
+    assert!(!has(&d, FindingId::LossOnWifiLink));
+}
+
+#[test]
+fn power_save_and_a_slow_link_are_notes() {
+    // B6: fast minimum, many pings around a beacon interval, nothing lost.
+    let power_save = on_wifi()
+        .with(GatewayRttMin, Measure(2.1))
+        .with(GatewayRttMedian, Measure(41.0))
+        .with(GatewayRttMax, Measure(98.0))
+        .with(GatewaySlowShare, Share(0.6));
+    let d = evaluate_builtin(&power_save);
+    let note = d.finding(FindingId::WifiPowerSave).expect("power save");
+    assert_eq!((note.kind, note.level), (Kind::Note, Level::Circumstantial));
+    assert_eq!(d.main_finding().unwrap().id, FindingId::NoProblemFound);
+    assert!(!has(&d, FindingId::SlowWifiLink));
+    // Over a cable the same pattern is not power save.
+    let d = evaluate_builtin(&power_save.with(OnWifi, Flag(false)));
+    assert!(!has(&d, FindingId::WifiPowerSave));
+
+    // B5: even the fastest ping is slow.
+    let slow = on_wifi()
+        .with(GatewayRttMin, Measure(14.0))
+        .with(GatewayRttMedian, Measure(38.0))
+        .with(GatewayRttMax, Measure(120.0))
+        .with(GatewaySlowShare, Share(0.9));
+    let d = evaluate_builtin(&slow);
+    let note = d.finding(FindingId::SlowWifiLink).expect("a slow link");
+    assert_eq!((note.kind, note.level), (Kind::Note, Level::Circumstantial));
+    assert!(note.next.contains(&Next::TryCable));
+    // A router slow to answer pings is not a fault on its own (§8.4).
+    assert_eq!(d.main_finding().unwrap().id, FindingId::NoProblemFound);
+    assert!(!has(&d, FindingId::WifiPowerSave));
+}
+
+#[test]
+fn roaming_during_a_run_is_noted() {
+    let d = evaluate_builtin(&on_wifi().with(WifiRoamed, Flag(true)));
+    let note = d.finding(FindingId::WifiRoamedDuringRun).unwrap();
+    assert_eq!((note.kind, note.level), (Kind::Note, Level::Certain));
+    assert_eq!(d.main_finding().unwrap().id, FindingId::NoProblemFound);
+}
+
+#[test]
+fn measures_display_in_whole_units_or_one_decimal() {
+    assert_eq!(Measure(-72.0).display(), "-72");
+    assert_eq!(Measure(35.46).display(), "35");
+    assert_eq!(Measure(2.44).display(), "2.4");
+}
+
 #[test]
 fn gateway_loss_needs_more_than_one_lost_ping() {
     let d = evaluate_builtin(
@@ -419,6 +600,155 @@ fn dns_answered_by_the_first_hop_is_intercepted_by_the_router() {
             .with(DnsAnsweredAtHop, Hop(7)),
     );
     assert!(!has(&d, FindingId::DnsIntercepted));
+}
+
+// --- The Full diagnostics' DNS tests (E2–E8, S21) ---------------------------------------------
+
+/// A healthy Full diagnostics: the Quick scan's facts and DNS tests that found nothing.
+fn healthy_full() -> Facts {
+    healthy()
+        .with(DnsPlainBlocked, Count(0))
+        .with(DnsEncryptedBlocked, Count(0))
+        .with(DnsTcpFailing, Count(0))
+        .with(SystemDnsCachedMs, Millis(4))
+        .with(SystemDnsUncachedMs, Millis(40))
+        .with(SystemDnsUncachedExtraMs, Millis(36))
+        .with(SystemDnsLate, Count(0))
+        .with(SystemDnsLateShare, Share(0.0))
+        .with(DnsRedirected, Count(0))
+        .with(DnsIdentityPlainFailed, Count(0))
+        .with(SystemDnsNxdomainRewritten, Count(0))
+        .with(PublicDnsNxdomainKept, Count(4))
+        .with(SystemDnsNotValidating, Count(0))
+        .with(PublicDnsValidating, Count(2))
+        .with(DnsLargeUdpLost, Count(0))
+        .with(DnsTcpFallbackBroken, Count(0))
+}
+
+#[test]
+fn a_healthy_full_diagnostics_has_no_problem() {
+    let d = evaluate_builtin(&healthy_full());
+    assert_eq!(ids(&d), [FindingId::NoProblemFound]);
+}
+
+#[test]
+fn plain_dns_blocked_with_encrypted_dns_working() {
+    let d = evaluate_builtin(&healthy_full().with(DnsPlainBlocked, Count(2)));
+    let f = d.finding(FindingId::DnsPlainBlocked).unwrap();
+    assert_eq!(f.level, Level::Certain);
+    assert_eq!(f.suspects, [Segment::RouterWanNat, Segment::Isp]);
+    assert!(f.next.contains(&Next::UseEncryptedDns));
+    let d = evaluate_builtin(&healthy_full().with(DnsPlainBlocked, Count(1)));
+    assert_eq!(
+        d.finding(FindingId::DnsPlainBlocked).unwrap().level,
+        Level::Strong
+    );
+}
+
+#[test]
+fn blocked_encrypted_dns_and_no_dnssec_are_notes() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(DnsEncryptedBlocked, Count(1))
+            .with(SystemDnsNotValidating, Count(1)),
+    );
+    assert_eq!(
+        ids(&d),
+        [
+            FindingId::DnsEncryptedBlocked,
+            FindingId::DnssecNotValidated,
+            FindingId::NoProblemFound
+        ]
+    );
+    assert_eq!(FindingId::DnssecNotValidated.kind(), Kind::Note);
+}
+
+#[test]
+fn an_identity_that_differs_or_fails_only_over_port_53_is_redirection() {
+    let d = evaluate_builtin(&healthy_full().with(DnsRedirected, Count(1)));
+    let f = d.finding(FindingId::DnsRedirected).unwrap();
+    // Strong, not certain: an answer naming the asker can differ between flows (pooled NAT).
+    assert_eq!(f.level, Level::Strong);
+    assert_eq!(d.main_finding().unwrap().id, FindingId::DnsRedirected);
+    let d = evaluate_builtin(&healthy_full().with(DnsIdentityPlainFailed, Count(1)));
+    assert_eq!(
+        d.finding(FindingId::DnsRedirected).map(|f| f.level),
+        Some(Level::Strong)
+    );
+}
+
+#[test]
+fn nxdomain_rewriting_is_certain_only_against_an_honest_public_resolver() {
+    let d = evaluate_builtin(&healthy_full().with(SystemDnsNxdomainRewritten, Count(4)));
+    assert_eq!(
+        d.finding(FindingId::NxdomainRewritten).unwrap().level,
+        Level::Certain
+    );
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsNxdomainRewritten, Count(4))
+            .without(PublicDnsNxdomainKept),
+    );
+    assert_eq!(
+        d.finding(FindingId::NxdomainRewritten).unwrap().level,
+        Level::Strong
+    );
+}
+
+#[test]
+fn late_and_slow_uncached_answers() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsLate, Count(5))
+            .with(SystemDnsLateShare, Share(0.5)),
+    );
+    assert_eq!(
+        d.finding(FindingId::DnsAnswersLate).unwrap().level,
+        Level::Strong
+    );
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsLate, Count(2))
+            .with(SystemDnsLateShare, Share(0.2)),
+    );
+    assert_eq!(
+        d.finding(FindingId::DnsAnswersLate).unwrap().level,
+        Level::Circumstantial
+    );
+    // One late answer in ten is not a finding (§8.4).
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsLate, Count(1))
+            .with(SystemDnsLateShare, Share(0.1)),
+    );
+    assert!(!has(&d, FindingId::DnsAnswersLate));
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsUncachedMs, Millis(450))
+            .with(SystemDnsUncachedExtraMs, Millis(446)),
+    );
+    assert!(has(&d, FindingId::DnsUncachedSlow));
+    // 250 ms more for a new name is ordinary recursion.
+    let d = evaluate_builtin(&healthy_full().with(SystemDnsUncachedExtraMs, Millis(250)));
+    assert!(!has(&d, FindingId::DnsUncachedSlow));
+}
+
+#[test]
+fn large_answers_lost_and_a_broken_tcp_fallback() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(DnsLargeUdpLost, Count(2))
+            .with(DnsTcpFallbackBroken, Count(1)),
+    );
+    assert!(has(&d, FindingId::DnsLargeAnswersLost));
+    assert!(has(&d, FindingId::DnsTcpFallbackBroken));
+    assert!(!has(&d, FindingId::NoProblemFound));
+}
+
+#[test]
+fn a_quick_scan_makes_no_extended_dns_finding() {
+    let d = evaluate_builtin(&healthy());
+    assert_eq!(ids(&d), [FindingId::NoProblemFound]);
 }
 
 // --- Safeguards against false alarms (§8.4) ---------------------------------------------------
@@ -606,11 +936,11 @@ fn a_bloated_uplink_is_strong_bufferbloat_in_the_router_or_the_isp() {
     assert_eq!(f.next[0], Next::EnableSqm);
     assert_eq!(
         f.evidence_value(Fact::LoadIncrease),
-        Some(Value::Millis(380.0))
+        Some(Value::Millis(380))
     );
     assert_eq!(
         f.evidence_value(Fact::LoadUpIncrease),
-        Some(Value::Millis(380.0))
+        Some(Value::Millis(380))
     );
     assert_eq!(
         f.evidence_value(Fact::LoadDownRate),
@@ -656,21 +986,21 @@ fn the_increase_thresholds_follow_the_grades() {
             .with(Fact::LoadIdleLoss, Value::Share(0.0))
     };
     for (ms, expect) in [
-        (29.0, Some(FindingId::LowLatencyUnderLoad)),
-        (45.0, None),
-        (60.0, Some(FindingId::Bufferbloat)),
-        (250.0, Some(FindingId::Bufferbloat)),
+        (29, Some(FindingId::LowLatencyUnderLoad)),
+        (45, None),
+        (60, Some(FindingId::Bufferbloat)),
+        (250, Some(FindingId::Bufferbloat)),
     ] {
         let d = engine::evaluate_builtin(&base().with(Fact::LoadIncrease, Value::Millis(ms)));
         assert_eq!(d.findings.first().map(|f| f.id), expect, "{ms} ms");
     }
-    let strong = engine::evaluate_builtin(&base().with(Fact::LoadIncrease, Value::Millis(250.0)));
+    let strong = engine::evaluate_builtin(&base().with(Fact::LoadIncrease, Value::Millis(250)));
     assert_eq!(strong.findings[0].level, Level::Strong);
     // A thin sample never gives a strong finding (§8.4).
     let thin = engine::evaluate_builtin(
         &base()
             .with(Fact::LoadAnswered, Value::Count(12))
-            .with(Fact::LoadIncrease, Value::Millis(250.0)),
+            .with(Fact::LoadIncrease, Value::Millis(250)),
     );
     assert_eq!(thin.findings[0].level, Level::Circumstantial);
 }
@@ -691,7 +1021,13 @@ fn a_scan_with_random_loss_and_a_speed_test_answers_the_load_branch() {
 
 #[test]
 fn milliseconds_and_rates_display_without_locale() {
-    assert_eq!(Value::Millis(380.4).display(), "380 ms");
+    assert_eq!(Value::Millis(380).display(), "380 ms");
+    // Load facts are whole milliseconds rounded down, so the rules' whole-millisecond thresholds
+    // split them exactly where the speed test's grade does (A below 30, B below 60).
+    assert_eq!(crate::facts::whole_ms(29.9), 29);
+    assert_eq!(crate::facts::whole_ms(59.99), 59);
+    assert_eq!(crate::facts::whole_ms(60.0), 60);
+    assert_eq!(crate::facts::whole_ms(-3.0), 0);
     assert_eq!(Value::Mbps(95.04).display(), "95 Mbit/s");
     assert_eq!(Value::Mbps(4.25).display(), "4.2 Mbit/s");
 }

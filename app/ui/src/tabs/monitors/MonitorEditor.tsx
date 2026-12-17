@@ -18,6 +18,7 @@ import { errorText, type CommandError } from '../../api';
 import { useT } from '../../i18n';
 import { AlertRules } from './AlertRules';
 import {
+  ENCRYPTED_DNS,
   type EditorForm,
   type FieldKey,
   fieldOfError,
@@ -28,7 +29,7 @@ import {
 import { kindOption, monitorName } from './format';
 import { useDeleteMonitor, useRunNow, useSaveMonitor, useSetEnabled } from './queries';
 import { useMonitorsStore } from './store';
-import { MONITOR_KINDS, type MonitorKind, type MonitorView } from './types';
+import { MONITOR_KINDS, type DnsProtocol, type MonitorKind, type MonitorView } from './types';
 
 type T = ReturnType<typeof useT>;
 
@@ -162,6 +163,38 @@ function KindFields({
             checked={form.randomSubdomain}
             onChange={(e) => set({ randomSubdomain: e.currentTarget.checked })}
           />
+          <SimpleGrid cols={2}>
+            <Select
+              label={t('monitors-field-dns-protocol')}
+              data={[
+                { value: 'udp', label: t('monitors-dns-protocol-udp') },
+                { value: 'tcp', label: t('monitors-dns-protocol-tcp') },
+                { value: 'dot', label: t('monitors-dns-protocol-dot') },
+                { value: 'doh', label: t('monitors-dns-protocol-doh') },
+                { value: 'doq', label: t('monitors-dns-protocol-doq') },
+              ]}
+              value={form.dnsProtocol}
+              onChange={(v) => set({ dnsProtocol: (v ?? 'udp') as DnsProtocol })}
+              allowDeselect={false}
+            />
+            {ENCRYPTED_DNS.includes(form.dnsProtocol) && (
+              <TextInput
+                label={t('monitors-field-tls-name')}
+                description={t('monitors-field-tls-name-hint')}
+                placeholder="dns.example.com"
+                value={form.tlsName}
+                onChange={(e) => set({ tlsName: e.currentTarget.value })}
+              />
+            )}
+          </SimpleGrid>
+          {form.dnsProtocol === 'doh' && (
+            <TextInput
+              label={t('monitors-field-doh-path')}
+              placeholder="/dns-query"
+              value={form.dohPath}
+              onChange={(e) => set({ dohPath: e.currentTarget.value })}
+            />
+          )}
           {timeout}
         </>
       );
@@ -247,6 +280,12 @@ function KindFields({
       return (
         <Text size="sm" c="dimmed">
           {t('monitors-field-public-ip-hint')}
+        </Text>
+      );
+    case 'wifi':
+      return (
+        <Text size="sm" c="dimmed">
+          {t('monitors-field-wifi-hint')}
         </Text>
       );
     case 'speed':

@@ -6,8 +6,9 @@
 //! each monitor's automatic, translated name.
 //!
 //! Parts of DESIGN's templates the monitor types cannot measure are listed in `missing` (the
-//! weekly report, S19); the UI names them. S22 added bufferbloat to "Gaming / video": like every
-//! monitor that loads the connection, it is created turned off (ADR 027).
+//! weekly report, S19); the UI names them. "Gaming / video" and "ISP complaint" include the
+//! Wi-Fi monitor (S20) where it is supported. S22 added bufferbloat to "Gaming / video": like
+//! every monitor that loads the connection, it is created turned off (ADR 027).
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -56,6 +57,16 @@ fn m(config: Value, interval_ms: u64) -> TemplateMonitor {
     }
 }
 
+/// The Wi-Fi monitor (S20), where the OS supports it: the radio is part of jitter and of a
+/// complaint's evidence ("is it the Wi-Fi?").
+fn wifi() -> Vec<TemplateMonitor> {
+    if mynetdiag_core::wifi::SUPPORTED {
+        vec![m(json!({"kind": "wifi"}), 10 * S)]
+    } else {
+        Vec::new()
+    }
+}
+
 /// The four templates of DESIGN §10.1. Targets are the gateway, the system resolver, public
 /// resolvers and `example.com`.
 pub fn templates() -> Vec<Template> {
@@ -96,7 +107,10 @@ pub fn templates() -> Vec<Template> {
                 ),
                 m(json!({"kind": "flowTest", "target": "1.1.1.1"}), 15 * MIN),
                 m(json!({"kind": "bufferbloat"}), 6 * H),
-            ],
+            ]
+            .into_iter()
+            .chain(wifi())
+            .collect(),
             missing: vec![],
         },
         // The company's services by name: HTTPS, TCP, DNS; the local link.
@@ -134,8 +148,43 @@ pub fn templates() -> Vec<Template> {
                 m(json!({"kind": "mtr", "target": "1.1.1.1"}), 30 * S),
                 m(json!({"kind": "flowTest", "target": "1.1.1.1"}), 15 * MIN),
                 m(json!({"kind": "publicIp"}), H),
-            ],
+            ]
+            .into_iter()
+            .chain(wifi())
+            .collect(),
             missing: vec!["weeklyReport"],
+        },
+        // The same resolver over every protocol it speaks (S21, ADR 020's "DNS over TCP, DoT and
+        // DoH"), next to the system's: one filtered or slow protocol stands out.
+        Template {
+            id: "dnsProtocols",
+            param: None,
+            monitors: vec![
+                m(
+                    json!({"kind": "dns", "server": "system", "name": "example.com"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com",
+                        "protocol": "tcp"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com",
+                        "protocol": "dot", "tlsName": "cloudflare-dns.com"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com",
+                        "protocol": "doh", "tlsName": "cloudflare-dns.com"}),
+                    30 * S,
+                ),
+            ],
+            missing: vec![],
         },
     ]
 }

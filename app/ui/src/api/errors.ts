@@ -37,6 +37,8 @@ export function errorText(t: ReturnType<typeof useT>, error: unknown): string {
       return t('shell-error-annotation-not-found');
     case 'export-failed':
       return t('shell-error-export-failed');
+    case 'wifi-scan-failed':
+      return t('shell-error-wifi-scan-failed');
     case 'speed-consent-required':
       return t('shell-error-speed-consent-required');
     case 'speed-metered':

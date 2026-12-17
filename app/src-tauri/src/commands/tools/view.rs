@@ -282,6 +282,12 @@ pub struct DnsResult {
     pub authority: Vec<RecordView>,
     pub additional: Vec<RecordView>,
     pub bytes: usize,
+    /// Encrypted transports (S21): the TLS or QUIC handshake, and the session.
+    pub handshake_ms: Option<f64>,
+    pub tls_version: Option<String>,
+    pub tls_cipher: Option<String>,
+    /// A technical detail of a failure (not translated; `detail` is the status's).
+    pub error_detail: Option<String>,
 }
 
 impl DnsResult {
@@ -300,6 +306,10 @@ impl DnsResult {
             authority: r.authority.iter().map(Into::into).collect(),
             additional: r.additional.iter().map(Into::into).collect(),
             bytes: r.bytes,
+            handshake_ms: opt_ms(r.handshake),
+            tls_version: r.tls.as_ref().and_then(|t| t.version.clone()),
+            tls_cipher: r.tls.as_ref().and_then(|t| t.cipher.clone()),
+            error_detail: r.detail.clone(),
         }
     }
 }

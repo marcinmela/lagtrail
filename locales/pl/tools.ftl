@@ -27,6 +27,9 @@ tools-field-interval = Odstęp (ms)
 tools-field-timeout = Limit czasu (ms)
 tools-field-payload = Dane (bajty)
 tools-field-protocol = Protokół
+tools-field-tls-name = Nazwa TLS
+tools-field-tls-name-help = Nazwa, którą musi mieć certyfikat serwera. Puste: nazwa lub adres serwera.
+tools-field-doh-path = Ścieżka
 tools-field-port = Port
 tools-field-max-hops = Maks. przeskoków
 tools-field-mode = Tryb
@@ -46,6 +49,9 @@ tools-field-method = Metoda
 tools-protocol-icmp = ICMP
 tools-protocol-udp = UDP
 tools-protocol-tcp = TCP
+tools-protocol-dot = DNS przez TLS (DoT)
+tools-protocol-doh = DNS przez HTTPS (DoH)
+tools-protocol-doq = DNS przez QUIC (DoQ)
 
 ## Uruchamianie
 
@@ -56,8 +62,7 @@ tools-copied = Skopiowano
 tools-monitor = Zamień w monitor
 tools-monitor-saved = Zapisano jako monitor { $id }, wstrzymany. Można go włączyć, gdy będzie dostępna karta Monitory.
 tools-monitor-failed = Nie udało się zapisać monitora.
-tools-monitor-dns-protocol = Monitory DNS pytają przez UDP: zmień protokół na UDP, aby zapisać to zapytanie jako monitor.
-tools-monitor-dns-server = Monitor DNS pyta adres na porcie 53: podaj serwer jako adres bez portu.
+tools-monitor-dns-server = Monitor DNS pyta adres na porcie swojego protokołu: podaj serwer jako adres bez portu.
 tools-monitor-http-method = Monitory HTTP używają GET: zmień metodę na GET, aby zapisać to zapytanie jako monitor.
 tools-monitor-trace-protocol = Monitory MTR używają ICMP: zmień protokół na ICMP, aby zapisać ten pomiar jako monitor.
 
@@ -87,6 +92,10 @@ tools-status-network-unreachable = sieć nieosiągalna
 tools-status-prohibited = zablokowane przez router (administracyjnie)
 tools-status-network-down = sieć nie działa
 tools-status-malformed = błędna odpowiedź
+tools-status-certificate = certyfikat nie został przyjęty
+tools-status-tls = nieudane połączenie szyfrowane
+# $code – kod statusu HTTP
+tools-status-http = serwer odpowiedział HTTP { $code }
 tools-status-error = błąd ({ $code })
 tools-status-cancelled = zatrzymano
 tools-status-unsupported = nieobsługiwane w tym systemie
@@ -147,6 +156,8 @@ tools-verdict-beyond-reach = za ostatnią odpowiedzią
 tools-dns-rcode = Kod odpowiedzi
 tools-dns-time = Czas
 tools-dns-connect = Połączenie TCP
+tools-dns-handshake = Uzgadnianie TLS/QUIC
+tools-dns-tls = Szyfrowanie
 tools-dns-flags = Flagi
 tools-dns-size = Rozmiar
 tools-bytes = { $bytes } B

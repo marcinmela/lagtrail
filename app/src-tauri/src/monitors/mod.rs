@@ -17,6 +17,7 @@ pub mod alert_rules;
 pub mod notify;
 pub mod seed;
 pub mod seed_history;
+pub mod seed_wifi;
 pub mod series;
 pub mod templates;
 

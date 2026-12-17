@@ -339,6 +339,10 @@ describe('the other tools', () => {
           authority: [],
           additional: [],
           bytes: 64,
+          handshakeMs: null,
+          tlsVersion: null,
+          tlsCipher: null,
+          errorDetail: null,
         },
       ),
     );
@@ -351,10 +355,76 @@ describe('the other tools', () => {
     expect(screen.getByText('recursion available')).toBeTruthy();
   });
 
+  it('DNS over HTTPS takes a TLS name and a path, and shows the handshake', async () => {
+    const { backend, update } = toolBackend();
+    render(<Root source={source()} backend={backend} />);
+    await openTools('DNS query');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'example.com' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'DNS server' }), {
+      target: { value: '192.0.2.53' },
+    });
+    expect(screen.queryByRole('textbox', { name: /TLS name/ })).toBeNull();
+    act(() => useToolsStore.getState().edit('dns', { protocol: 'doh' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: /TLS name/ }), {
+      target: { value: 'dns.example.com' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Path' }), {
+      target: { value: '/resolve' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(called(backend, 'tools_start')).toHaveLength(1));
+    const request = called(backend, 'tools_start')[0]!.args.request as ToolRequest;
+    expect(request).toMatchObject({
+      tool: 'dns',
+      protocol: 'doh',
+      tlsName: 'dns.example.com',
+      dohPath: '/resolve',
+    });
+    update(
+      run(
+        request,
+        { state: 'completed' },
+        {
+          tool: 'dns',
+          status: 'error',
+          detail: { code: 'certificate' },
+          server: '192.0.2.53',
+          name: 'example.com',
+          protocol: 'doh',
+          rttMs: null,
+          connectMs: 4,
+          rcode: null,
+          rcodeName: null,
+          flags: {
+            authoritative: false,
+            truncated: false,
+            recursionDesired: false,
+            recursionAvailable: false,
+            authenticData: false,
+            checkingDisabled: false,
+          },
+          answers: [],
+          authority: [],
+          additional: [],
+          bytes: 0,
+          handshakeMs: null,
+          tlsVersion: null,
+          tlsCipher: null,
+          errorDetail: 'NotValidForName',
+        },
+      ),
+    );
+    act(() => useToolsStore.getState().show('dns', 1));
+    expect(await screen.findByText('certificate not accepted')).toBeTruthy();
+    expect(screen.getByText('NotValidForName')).toBeTruthy();
+  });
+
   it('says why a request cannot become a monitor', async () => {
     const { backend, update } = toolBackend({
       tools_save_monitor: () => {
-        throw { code: 'tools-monitor-unsupported', detail: 'dns-protocol' };
+        throw { code: 'tools-monitor-unsupported', detail: 'dns-server' };
       },
     });
     render(<Root source={source()} backend={backend} />);
@@ -362,13 +432,13 @@ describe('the other tools', () => {
     act(() => useToolsStore.getState().show('dns', 1));
     update(
       run(
-        { ...DEFAULT_FORMS.dns, name: 'example.com', server: '192.0.2.53', protocol: 'tcp' },
+        { ...DEFAULT_FORMS.dns, name: 'example.com', server: '192.0.2.53:5353', protocol: 'tcp' },
         { state: 'failed', failure: { code: 'interrupted' } },
       ),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Turn into a monitor' }));
     expect(
-      await screen.findByText(/DNS monitors ask over UDP: switch the protocol to UDP/),
+      await screen.findByText(/A DNS monitor asks an address on its protocol's port/),
     ).toBeTruthy();
   });
 

@@ -1,0 +1,4822 @@
+{
+  "suite": "quick_scan",
+  "started_at": {
+    "secs_since_epoch": 1796119200,
+    "nanos_since_epoch": 0
+  },
+  "duration": {
+    "secs": 71,
+    "nanos": 0
+  },
+  "outcome": {
+    "outcome": "completed"
+  },
+  "fingerprint": {
+    "local": {
+      "interface": {
+        "name": "en0",
+        "kind": "wifi"
+      },
+      "gateways": [
+        "192.168.50.1"
+      ],
+      "gateway_mac": "00:00:5e:00:53:01",
+      "dhcp": {
+        "state": "server",
+        "address": "192.168.50.1"
+      },
+      "dns_servers": [
+        "192.0.2.1",
+        "192.0.2.2"
+      ],
+      "vpn": {
+        "active": false,
+        "full_tunnel": false
+      },
+      "proxy": false,
+      "local_network": "granted",
+      "ssids": [
+        "ExampleNet-5G"
+      ],
+      "bssid": "00:00:5e:00:53:10"
+    },
+    "public": {
+      "address": {
+        "lookup": "found",
+        "value": "203.0.113.45"
+      },
+      "origin": {
+        "lookup": "found",
+        "value": {
+          "asn": 64500,
+          "other_asns": [],
+          "prefix": "203.0.113.0/24",
+          "country": "ZZ",
+          "registry": "example",
+          "name": "ExampleNet"
+        }
+      },
+      "first_public_hop": "198.51.100.1"
+    }
+  },
+  "steps": [
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "gateway"
+        },
+        "probe": {
+          "probe": "icmp_echo"
+        },
+        "count": 10,
+        "interval": {
+          "secs": 0,
+          "nanos": 200000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.168.50.1",
+            "summary": {
+              "sent": 10,
+              "answered": 6,
+              "late": 0,
+              "lost": 4,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [
+                {
+                  "status": {
+                    "status": "timeout"
+                  },
+                  "count": 4
+                }
+              ],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 6000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 10000000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 15000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 11000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3055050
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 7000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 7000000
+                },
+                "local_addr": null,
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.168.50.1",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "timeout"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": null,
+                "elapsed": {
+                  "secs": 1,
+                  "nanos": 0
+                },
+                "local_addr": null,
+                "reply": null,
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 12000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 12000000
+                },
+                "local_addr": null,
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.168.50.1",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "timeout"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": null,
+                "elapsed": {
+                  "secs": 1,
+                  "nanos": 0
+                },
+                "local_addr": null,
+                "reply": null,
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 9000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 9000000
+                },
+                "local_addr": null,
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.168.50.1",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 15000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 15000000
+                },
+                "local_addr": null,
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.168.50.1",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "timeout"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": null,
+                "elapsed": {
+                  "secs": 1,
+                  "nanos": 0
+                },
+                "local_addr": null,
+                "reply": null,
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 6000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 6000000
+                },
+                "local_addr": null,
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.168.50.1",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "timeout"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": null,
+                "elapsed": {
+                  "secs": 1,
+                  "nanos": 0
+                },
+                "local_addr": null,
+                "reply": null,
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 11000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 11000000
+                },
+                "local_addr": null,
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.168.50.1",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "system_dns"
+        },
+        "probe": {
+          "probe": "dns",
+          "name": "example.com",
+          "record_type": "A"
+        },
+        "count": 5,
+        "interval": {
+          "secs": 0,
+          "nanos": 500000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.0.2.1",
+            "summary": {
+              "sent": 5,
+              "answered": 5,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21600000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3498571
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50101",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50102",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50103",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50104",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50105",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          },
+          {
+            "target": "192.0.2.2",
+            "summary": {
+              "sent": 5,
+              "answered": 5,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21600000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3498571
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50111",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50112",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50113",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50114",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50115",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.53"
+        },
+        "probe": {
+          "probe": "icmp_echo"
+        },
+        "count": 10,
+        "interval": {
+          "secs": 0,
+          "nanos": 200000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.0.2.53",
+            "summary": {
+              "sent": 10,
+              "answered": 10,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21900000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3300000
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50201",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50202",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50203",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50204",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50205",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50206",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50207",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50208",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50209",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50210",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.53",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.54"
+        },
+        "probe": {
+          "probe": "icmp_echo"
+        },
+        "count": 10,
+        "interval": {
+          "secs": 0,
+          "nanos": 200000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.0.2.54",
+            "summary": {
+              "sent": 10,
+              "answered": 10,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21900000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3300000
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50201",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50202",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50203",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50204",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50205",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50206",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50207",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50208",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50209",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50210",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.54",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.55"
+        },
+        "probe": {
+          "probe": "icmp_echo"
+        },
+        "count": 10,
+        "interval": {
+          "secs": 0,
+          "nanos": 200000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.0.2.55",
+            "summary": {
+              "sent": 10,
+              "answered": 10,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21900000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3300000
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50201",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50202",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50203",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50204",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50205",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50206",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50207",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50208",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50209",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "icmp_echo",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50210",
+                "reply": {
+                  "kind": "icmp_echo",
+                  "from": "192.0.2.55",
+                  "bytes": 32
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.53"
+        },
+        "probe": {
+          "probe": "tcp_connect",
+          "port": 443
+        },
+        "count": 5,
+        "interval": {
+          "secs": 0,
+          "nanos": 500000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.0.2.53",
+            "summary": {
+              "sent": 5,
+              "answered": 5,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21600000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3498571
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "tcp_connect",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50201",
+                "reply": {
+                  "kind": "tcp_connected"
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "tcp_connect",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50202",
+                "reply": {
+                  "kind": "tcp_connected"
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "tcp_connect",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50203",
+                "reply": {
+                  "kind": "tcp_connected"
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "tcp_connect",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50204",
+                "reply": {
+                  "kind": "tcp_connected"
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "tcp_connect",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50205",
+                "reply": {
+                  "kind": "tcp_connected"
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.53"
+        },
+        "probe": {
+          "probe": "dns",
+          "name": "example.com",
+          "record_type": "A"
+        },
+        "count": 5,
+        "interval": {
+          "secs": 0,
+          "nanos": 500000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.0.2.53",
+            "summary": {
+              "sent": 5,
+              "answered": 5,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21600000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3498571
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50201",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50202",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50203",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50204",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50205",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "series",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.55"
+        },
+        "probe": {
+          "probe": "dns",
+          "name": "example.com",
+          "record_type": "A"
+        },
+        "count": 5,
+        "interval": {
+          "secs": 0,
+          "nanos": 500000000
+        },
+        "timeout": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 10,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "series",
+        "series": [
+          {
+            "target": "192.0.2.55",
+            "summary": {
+              "sent": 5,
+              "answered": 5,
+              "late": 0,
+              "lost": 0,
+              "errors": 0,
+              "not_measured": 0,
+              "statuses": [],
+              "rtt": {
+                "min": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "avg": {
+                  "secs": 0,
+                  "nanos": 21600000
+                },
+                "max": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "last": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "stdev": {
+                  "secs": 0,
+                  "nanos": 3498571
+                }
+              }
+            },
+            "results": [
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50201",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 21000000
+                },
+                "local_addr": "192.168.50.23:50202",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 24000000
+                },
+                "local_addr": "192.168.50.23:50203",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 27000000
+                },
+                "local_addr": "192.168.50.23:50204",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              },
+              {
+                "protocol": "dns",
+                "status": {
+                  "status": "ok"
+                },
+                "started_at": {
+                  "secs_since_epoch": 1796119200,
+                  "nanos_since_epoch": 0
+                },
+                "queued": {
+                  "secs": 0,
+                  "nanos": 0
+                },
+                "rtt": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "elapsed": {
+                  "secs": 0,
+                  "nanos": 18000000
+                },
+                "local_addr": "192.168.50.23:50205",
+                "reply": {
+                  "kind": "dns",
+                  "rcode": 0,
+                  "authoritative": false,
+                  "truncated": false,
+                  "recursion_available": true,
+                  "answer_count": 1,
+                  "addresses": [
+                    "192.0.2.80"
+                  ],
+                  "txt": [],
+                  "bytes": 45
+                },
+                "icmp": null,
+                "late": null,
+                "stale_replies": 0,
+                "watchdog_fired": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step": {
+        "step": "flow_test",
+        "groups": [
+          {
+            "probe": {
+              "probe": "dns",
+              "name": "example.com",
+              "record_type": "A"
+            },
+            "targets": [
+              "192.0.2.53"
+            ]
+          },
+          {
+            "probe": {
+              "probe": "tcp_connect",
+              "port": 443
+            },
+            "targets": [
+              "192.0.2.53"
+            ]
+          },
+          {
+            "probe": {
+              "probe": "icmp_echo"
+            },
+            "targets": [
+              "192.0.2.53",
+              "192.0.2.54",
+              "192.0.2.55"
+            ]
+          }
+        ],
+        "flows": 10,
+        "repetitions": 6,
+        "timeout": {
+          "secs": 2,
+          "nanos": 0
+        },
+        "late_window": {
+          "secs": 1,
+          "nanos": 0
+        },
+        "time_limit": {
+          "secs": 45,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "flow_test",
+        "report": {
+          "groups": [
+            {
+              "template": {
+                "kind": {
+                  "protocol": "dns",
+                  "port": 53,
+                  "name": "example.com",
+                  "record_type": "A"
+                },
+                "target": "192.0.2.53",
+                "source_port": null,
+                "ttl": null,
+                "timeout": {
+                  "secs": 2,
+                  "nanos": 0
+                },
+                "late_window": {
+                  "secs": 1,
+                  "nanos": 0
+                }
+              },
+              "flows": [
+                {
+                  "source_port": 49152,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49153,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49154,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49155,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49156,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49157,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49158,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49159,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49160,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49161,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                }
+              ],
+              "stats": {
+                "flows": 10,
+                "alive": 10,
+                "dead": 0,
+                "mixed": 0,
+                "insufficient": 0,
+                "attempts": 60,
+                "failed": 0,
+                "dead_share": 0.0,
+                "consistency": 1.0,
+                "loss": 0.0,
+                "p_value": 1.0,
+                "all_dead_groups": 0,
+                "verdict": "no_loss"
+              }
+            },
+            {
+              "template": {
+                "kind": {
+                  "protocol": "tcp_connect",
+                  "port": 443
+                },
+                "target": "192.0.2.53",
+                "source_port": null,
+                "ttl": null,
+                "timeout": {
+                  "secs": 2,
+                  "nanos": 0
+                },
+                "late_window": {
+                  "secs": 1,
+                  "nanos": 0
+                }
+              },
+              "flows": [
+                {
+                  "source_port": 49252,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49253,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49254,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49255,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49256,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49257,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49258,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49259,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49260,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49261,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                }
+              ],
+              "stats": {
+                "flows": 10,
+                "alive": 10,
+                "dead": 0,
+                "mixed": 0,
+                "insufficient": 0,
+                "attempts": 60,
+                "failed": 0,
+                "dead_share": 0.0,
+                "consistency": 1.0,
+                "loss": 0.0,
+                "p_value": 1.0,
+                "all_dead_groups": 0,
+                "verdict": "no_loss"
+              }
+            },
+            {
+              "template": {
+                "kind": {
+                  "protocol": "icmp_echo",
+                  "payload_len": 24
+                },
+                "target": "192.0.2.53",
+                "source_port": null,
+                "ttl": null,
+                "timeout": {
+                  "secs": 2,
+                  "nanos": 0
+                },
+                "late_window": {
+                  "secs": 1,
+                  "nanos": 0
+                }
+              },
+              "flows": [
+                {
+                  "source_port": 49352,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49353,
+                  "target": "192.0.2.54",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49354,
+                  "target": "192.0.2.55",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49355,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49356,
+                  "target": "192.0.2.54",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49357,
+                  "target": "192.0.2.55",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49358,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49359,
+                  "target": "192.0.2.54",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49360,
+                  "target": "192.0.2.55",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                },
+                {
+                  "source_port": 49361,
+                  "target": "192.0.2.53",
+                  "attempts": [
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered",
+                    "answered"
+                  ],
+                  "verdict": "alive"
+                }
+              ],
+              "stats": {
+                "flows": 10,
+                "alive": 10,
+                "dead": 0,
+                "mixed": 0,
+                "insufficient": 0,
+                "attempts": 60,
+                "failed": 0,
+                "dead_share": 0.0,
+                "consistency": 1.0,
+                "loss": 0.0,
+                "p_value": 1.0,
+                "all_dead_groups": 0,
+                "verdict": "no_loss"
+              }
+            }
+          ],
+          "overall": {
+            "flows": 30,
+            "alive": 30,
+            "dead": 0,
+            "mixed": 0,
+            "insufficient": 0,
+            "attempts": 180,
+            "failed": 0,
+            "dead_share": 0.0,
+            "consistency": 1.0,
+            "loss": 0.0,
+            "p_value": 1.0,
+            "all_dead_groups": 0,
+            "verdict": "no_loss"
+          },
+          "flow_dependent_groups": 0,
+          "cancelled": false
+        }
+      }
+    },
+    {
+      "step": {
+        "step": "trace",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.53"
+        },
+        "probe": {
+          "probe": "icmp_echo"
+        },
+        "rounds": 3,
+        "max_hops": 30,
+        "time_limit": {
+          "secs": 45,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "trace",
+        "trace": {
+          "flow": {
+            "kind": {
+              "protocol": "icmp_echo",
+              "payload_len": 24
+            },
+            "target": "192.0.2.53",
+            "source_port": 49352,
+            "ttl": null,
+            "timeout": {
+              "secs": 1,
+              "nanos": 0
+            },
+            "late_window": {
+              "secs": 0,
+              "nanos": 500000000
+            }
+          },
+          "hops": [
+            {
+              "ttl": 1,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "192.168.50.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 6000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "192.168.50.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 8000000
+                  }
+                }
+              ]
+            },
+            {
+              "ttl": 2,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 11000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 12000000
+                  }
+                }
+              ]
+            },
+            {
+              "ttl": 3,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 15000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 16000000
+                  }
+                }
+              ]
+            },
+            {
+              "ttl": 4,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                }
+              ]
+            },
+            {
+              "ttl": 5,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 23000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 24000000
+                  }
+                }
+              ]
+            },
+            {
+              "ttl": 6,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 27000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 28000000
+                  }
+                }
+              ]
+            }
+          ],
+          "rounds": 3,
+          "stopped": null,
+          "cancelled": false,
+          "analysis": {
+            "hops": [
+              {
+                "ttl": 1,
+                "sent": 3,
+                "answered": 2,
+                "missing": 0.33333333333333337,
+                "responders": [
+                  {
+                    "addr": "192.168.50.1",
+                    "answers": 2
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 6000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 7000000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 8000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 8000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 1000000
+                  }
+                },
+                "alternating": false,
+                "verdict": "rate_limited"
+              },
+              {
+                "ttl": 2,
+                "sent": 3,
+                "answered": 3,
+                "missing": 0.0,
+                "responders": [
+                  {
+                    "addr": "198.51.100.1",
+                    "answers": 3
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 11000000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 12000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 12000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 816497
+                  }
+                },
+                "alternating": false,
+                "verdict": "responding"
+              },
+              {
+                "ttl": 3,
+                "sent": 3,
+                "answered": 3,
+                "missing": 0.0,
+                "responders": [
+                  {
+                    "addr": "198.51.100.9",
+                    "answers": 3
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 15000000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 16000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 16000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 816497
+                  }
+                },
+                "alternating": false,
+                "verdict": "responding"
+              },
+              {
+                "ttl": 4,
+                "sent": 3,
+                "answered": 0,
+                "missing": 1.0,
+                "responders": [],
+                "rtt": null,
+                "alternating": false,
+                "verdict": "silent"
+              },
+              {
+                "ttl": 5,
+                "sent": 3,
+                "answered": 3,
+                "missing": 0.0,
+                "responders": [
+                  {
+                    "addr": "203.0.113.1",
+                    "answers": 3
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 23000000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 24000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 24000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 816497
+                  }
+                },
+                "alternating": false,
+                "verdict": "responding"
+              },
+              {
+                "ttl": 6,
+                "sent": 3,
+                "answered": 3,
+                "missing": 0.0,
+                "responders": [],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 27000000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 28000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 28000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 816497
+                  }
+                },
+                "alternating": false,
+                "verdict": "destination"
+              }
+            ],
+            "destination_ttl": 6,
+            "reach_ttl": 6,
+            "destination_loss": 0.0,
+            "loss_from_ttl": null,
+            "silent_hops": 1,
+            "rate_limited_hops": 1,
+            "multipath_ttls": []
+          }
+        }
+      }
+    },
+    {
+      "step": {
+        "step": "trace",
+        "target": {
+          "target": "address",
+          "address": "192.0.2.53"
+        },
+        "probe": {
+          "probe": "dns",
+          "name": "example.com",
+          "record_type": "A"
+        },
+        "rounds": 10,
+        "max_hops": 30,
+        "time_limit": {
+          "secs": 60,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "done"
+      },
+      "result": {
+        "result": "trace",
+        "trace": {
+          "flow": {
+            "kind": {
+              "protocol": "dns",
+              "port": 53,
+              "name": "example.com",
+              "record_type": "A"
+            },
+            "target": "192.0.2.53",
+            "source_port": 49153,
+            "ttl": null,
+            "timeout": {
+              "secs": 1,
+              "nanos": 0
+            },
+            "late_window": {
+              "secs": 0,
+              "nanos": 500000000
+            }
+          },
+          "hops": [
+            {
+              "ttl": 1,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "192.168.50.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 6000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "192.168.50.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 8000000
+                  }
+                },
+                {
+                  "round": 3,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 4,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "192.168.50.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 7000000
+                  }
+                },
+                {
+                  "round": 5,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 6,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "192.168.50.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 6000000
+                  }
+                },
+                {
+                  "round": 7,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 8,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "192.168.50.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 8000000
+                  }
+                },
+                {
+                  "round": 9,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                }
+              ]
+            },
+            {
+              "ttl": 2,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 11000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 12000000
+                  }
+                },
+                {
+                  "round": 3,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  }
+                },
+                {
+                  "round": 4,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 11000000
+                  }
+                },
+                {
+                  "round": 5,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 12000000
+                  }
+                },
+                {
+                  "round": 6,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  }
+                },
+                {
+                  "round": 7,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 11000000
+                  }
+                },
+                {
+                  "round": 8,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 12000000
+                  }
+                },
+                {
+                  "round": 9,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  }
+                }
+              ]
+            },
+            {
+              "ttl": 3,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 15000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 16000000
+                  }
+                },
+                {
+                  "round": 3,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  }
+                },
+                {
+                  "round": 4,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 15000000
+                  }
+                },
+                {
+                  "round": 5,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 16000000
+                  }
+                },
+                {
+                  "round": 6,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  }
+                },
+                {
+                  "round": 7,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 15000000
+                  }
+                },
+                {
+                  "round": 8,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 16000000
+                  }
+                },
+                {
+                  "round": 9,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "198.51.100.9"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  }
+                }
+              ]
+            },
+            {
+              "ttl": 4,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 3,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 4,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 5,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 6,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 7,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 8,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                },
+                {
+                  "round": 9,
+                  "answer": {
+                    "answer": "no_answer"
+                  },
+                  "rtt": null
+                }
+              ]
+            },
+            {
+              "ttl": 5,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 23000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 24000000
+                  }
+                },
+                {
+                  "round": 3,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  }
+                },
+                {
+                  "round": 4,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 23000000
+                  }
+                },
+                {
+                  "round": 5,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 24000000
+                  }
+                },
+                {
+                  "round": 6,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  }
+                },
+                {
+                  "round": 7,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 23000000
+                  }
+                },
+                {
+                  "round": 8,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 24000000
+                  }
+                },
+                {
+                  "round": 9,
+                  "answer": {
+                    "answer": "hop",
+                    "from": "203.0.113.1"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  }
+                }
+              ]
+            },
+            {
+              "ttl": 6,
+              "samples": [
+                {
+                  "round": 0,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  }
+                },
+                {
+                  "round": 1,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 27000000
+                  }
+                },
+                {
+                  "round": 2,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 28000000
+                  }
+                },
+                {
+                  "round": 3,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  }
+                },
+                {
+                  "round": 4,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 27000000
+                  }
+                },
+                {
+                  "round": 5,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 28000000
+                  }
+                },
+                {
+                  "round": 6,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  }
+                },
+                {
+                  "round": 7,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 27000000
+                  }
+                },
+                {
+                  "round": 8,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 28000000
+                  }
+                },
+                {
+                  "round": 9,
+                  "answer": {
+                    "answer": "destination"
+                  },
+                  "rtt": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  }
+                }
+              ]
+            }
+          ],
+          "rounds": 10,
+          "stopped": null,
+          "cancelled": false,
+          "analysis": {
+            "hops": [
+              {
+                "ttl": 1,
+                "sent": 10,
+                "answered": 5,
+                "missing": 0.5,
+                "responders": [
+                  {
+                    "addr": "192.168.50.1",
+                    "answers": 5
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 6000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 7000000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 8000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 8000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 894427
+                  }
+                },
+                "alternating": true,
+                "verdict": "rate_limited"
+              },
+              {
+                "ttl": 2,
+                "sent": 10,
+                "answered": 10,
+                "missing": 0.0,
+                "responders": [
+                  {
+                    "addr": "198.51.100.1",
+                    "answers": 10
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 10900000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 12000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 10000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 830662
+                  }
+                },
+                "alternating": false,
+                "verdict": "responding"
+              },
+              {
+                "ttl": 3,
+                "sent": 10,
+                "answered": 10,
+                "missing": 0.0,
+                "responders": [
+                  {
+                    "addr": "198.51.100.9",
+                    "answers": 10
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 14900000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 16000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 14000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 830662
+                  }
+                },
+                "alternating": false,
+                "verdict": "responding"
+              },
+              {
+                "ttl": 4,
+                "sent": 10,
+                "answered": 0,
+                "missing": 1.0,
+                "responders": [],
+                "rtt": null,
+                "alternating": false,
+                "verdict": "silent"
+              },
+              {
+                "ttl": 5,
+                "sent": 10,
+                "answered": 10,
+                "missing": 0.0,
+                "responders": [
+                  {
+                    "addr": "203.0.113.1",
+                    "answers": 10
+                  }
+                ],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 22900000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 24000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 22000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 830662
+                  }
+                },
+                "alternating": false,
+                "verdict": "responding"
+              },
+              {
+                "ttl": 6,
+                "sent": 10,
+                "answered": 10,
+                "missing": 0.0,
+                "responders": [],
+                "rtt": {
+                  "min": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  },
+                  "avg": {
+                    "secs": 0,
+                    "nanos": 26900000
+                  },
+                  "max": {
+                    "secs": 0,
+                    "nanos": 28000000
+                  },
+                  "last": {
+                    "secs": 0,
+                    "nanos": 26000000
+                  },
+                  "stdev": {
+                    "secs": 0,
+                    "nanos": 830662
+                  }
+                },
+                "alternating": false,
+                "verdict": "destination"
+              }
+            ],
+            "destination_ttl": 6,
+            "reach_ttl": 6,
+            "destination_loss": 0.0,
+            "loss_from_ttl": null,
+            "silent_hops": 1,
+            "rate_limited_hops": 1,
+            "multipath_ttls": []
+          }
+        }
+      }
+    },
+    {
+      "step": {
+        "step": "dead_flow_path",
+        "max_hops": 30,
+        "time_limit": {
+          "secs": 40,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "skipped",
+        "reason": "no_dead_flows"
+      },
+      "result": null
+    },
+    {
+      "step": {
+        "step": "loss_direction",
+        "time_limit": {
+          "secs": 55,
+          "nanos": 0
+        }
+      },
+      "status": {
+        "status": "skipped",
+        "reason": "no_dead_flows"
+      },
+      "result": null
+    }
+  ],
+  "multipath": [
+    {
+      "destination": "192.0.2.53",
+      "sweeps": 4,
+      "ttls": []
+    }
+  ],
+  "watchdog_overruns": 0,
+  "wifi": {
+    "start": {
+      "rssi_dbm": -79,
+      "noise_dbm": -90,
+      "tx_rate_mbps": 58.5,
+      "channel": 36,
+      "band": "5 GHz",
+      "channel_width_mhz": 80,
+      "standard": "wifi6"
+    },
+    "end": {
+      "rssi_dbm": -80,
+      "noise_dbm": -90,
+      "tx_rate_mbps": 43.3,
+      "channel": 36,
+      "band": "5 GHz",
+      "channel_width_mhz": 80,
+      "standard": "wifi6"
+    },
+    "roamed": false
+  }
+}

@@ -7,7 +7,7 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use mynetdiag_core::fingerprint;
-use mynetdiag_probe::dig::{self, DigQuery};
+use mynetdiag_probe::dig::{self, DigQuery, Transport};
 use mynetdiag_probe::http_timing::{self as http, HttpSpec};
 use mynetdiag_probe::trace::{self, HopPacer, TraceConfig};
 use mynetdiag_probe::{
@@ -229,22 +229,23 @@ pub fn reverse_name(address: IpAddr) -> String {
     }
 }
 
-/// A DNS server as `host`, `address`, `host:port`, `v4:port` or `[v6]:port`; port 53 if none.
-pub fn split_server(server: &str) -> (&str, u16) {
+/// A DNS server as `host`, `address`, `host:port`, `v4:port` or `[v6]:port`: the host, and the
+/// port if one was given (the protocol's own port otherwise).
+pub fn split_server_port(server: &str) -> (&str, Option<u16>) {
     let server = server.trim();
     if let Some(rest) = server.strip_prefix('[')
         && let Some((host, port)) = rest.split_once("]:")
         && let Ok(port) = port.parse()
     {
-        return (host, port);
+        return (host, Some(port));
     }
     if let Some((host, port)) = server.rsplit_once(':')
         && !host.contains(':')
         && let Ok(port) = port.parse()
     {
-        return (host, port);
+        return (host, Some(port));
     }
-    (server.trim_start_matches('[').trim_end_matches(']'), 53)
+    (server.trim_start_matches('[').trim_end_matches(']'), None)
 }
 
 /// The name to ask: an address in a PTR query becomes its reverse name.
@@ -375,15 +376,24 @@ pub async fn run(
             name,
             record_type,
             timeout_ms,
+            tls_name,
+            doh_path,
         } => {
-            let (host, port) = split_server(server);
+            let (host, port) = split_server_port(server);
             let address = resolve(host, cancel).await?;
             resolved(address);
+            // An encrypted query checks the certificate against the name given, else the
+            // server's own name (`dns.google`), else its address.
+            let tls_name = tls_name
+                .clone()
+                .or_else(|| host.parse::<IpAddr>().is_err().then(|| host.to_owned()));
             let query = DigQuery {
-                port,
-                transport: *protocol,
+                port: port.unwrap_or(protocol.default_port()),
                 timeout: ms(*timeout_ms),
+                tls_name: tls_name.filter(|_| protocol.encrypted()),
+                doh_path: doh_path.clone().filter(|_| *protocol == Transport::Doh),
                 ..DigQuery::new(address, query_name(name, *record_type), *record_type)
+                    .over(*protocol)
             };
             dns(prober, address, query, cancel, publish).await;
         }

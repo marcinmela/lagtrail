@@ -1,7 +1,10 @@
 // The monitor editor's form and its conversion to S15's `MonitorConfig` (ADR 019): only the
 // selected kind's fields are sent (the configuration refuses unknown fields), numbers that were
 // left empty are left out (the core's defaults apply), and `enabled` is always sent.
-import type { MonitorConfig, MonitorInput, MonitorKind, MonitorView } from './types';
+import type { DnsProtocol, MonitorConfig, MonitorInput, MonitorKind, MonitorView } from './types';
+
+/** DNS protocols with a certificate to check (S21). */
+export const ENCRYPTED_DNS: DnsProtocol[] = ['dot', 'doh', 'doq'];
 
 export type IntervalUnit = 's' | 'min' | 'h';
 
@@ -24,6 +27,10 @@ export interface EditorForm {
   dnsName: string;
   recordType: string;
   randomSubdomain: boolean;
+  /** DNS: the protocol, and for the encrypted ones the certificate's name and DoH's path. */
+  dnsProtocol: DnsProtocol;
+  tlsName: string;
+  dohPath: string;
   url: string;
   expectStatus: number | '';
   maxHops: number | '';
@@ -43,6 +50,7 @@ export const DEFAULT_INTERVAL_MS: Record<MonitorKind, number> = {
   flowTest: 15 * 60_000,
   publicIp: 3_600_000,
   ntp: 3_600_000,
+  wifi: 10_000,
   bufferbloat: 6 * 3_600_000,
   speed: 24 * 3_600_000,
 };
@@ -67,6 +75,9 @@ const blank: Omit<EditorForm, 'kind' | 'interval' | 'unit'> = {
   dnsName: '',
   recordType: 'A',
   randomSubdomain: false,
+  dnsProtocol: 'udp',
+  tlsName: '',
+  dohPath: '',
   url: '',
   expectStatus: '',
   maxHops: '',
@@ -93,6 +104,7 @@ export function newForm(kind: MonitorKind): EditorForm {
     case 'ntp':
       return { ...form, server: 'time.cloudflare.com' };
     case 'publicIp':
+    case 'wifi':
       return form;
     // DESIGN §10.1: they use data and need the speed test's consent, so they start off.
     case 'speed':
@@ -125,6 +137,9 @@ export function formFromMonitor(m: MonitorView): EditorForm {
         recordType: c.recordType ?? 'A',
         randomSubdomain: c.randomSubdomain ?? false,
         timeoutMs: num(c.timeoutMs),
+        dnsProtocol: c.protocol ?? 'udp',
+        tlsName: c.tlsName ?? '',
+        dohPath: c.dohPath ?? '',
       };
     case 'http':
       return {
@@ -146,6 +161,7 @@ export function formFromMonitor(m: MonitorView): EditorForm {
     case 'ntp':
       return { ...form, server: c.server };
     case 'publicIp':
+    case 'wifi':
       return form;
     case 'speed':
     case 'bufferbloat':
@@ -179,6 +195,12 @@ export function configFromForm(f: EditorForm): MonitorConfig {
         recordType: f.recordType,
         randomSubdomain: f.randomSubdomain,
         ...opt('timeoutMs', f.timeoutMs),
+        // UDP is the default and is left out, as the core writes it.
+        ...(f.dnsProtocol === 'udp' ? {} : { protocol: f.dnsProtocol }),
+        ...(ENCRYPTED_DNS.includes(f.dnsProtocol) && f.tlsName.trim()
+          ? { tlsName: f.tlsName.trim() }
+          : {}),
+        ...(f.dnsProtocol === 'doh' && f.dohPath.trim() ? { dohPath: f.dohPath.trim() } : {}),
       };
     case 'http':
       return {
@@ -201,6 +223,8 @@ export function configFromForm(f: EditorForm): MonitorConfig {
       return { kind: 'publicIp' };
     case 'ntp':
       return { kind: 'ntp', server };
+    case 'wifi':
+      return { kind: 'wifi' };
     case 'speed':
     case 'bufferbloat':
       return { kind: f.kind, ...opt('durationS', f.durationS) };

@@ -17,7 +17,7 @@
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -358,7 +358,7 @@ async fn run(
     }
     // TLS.
     update(state, |_, phase| *phase = HttpPhase::Tls);
-    let config = match tls_config() {
+    let config = match crate::tls::client_config(&[crate::tls::ALPN_HTTP1]) {
         Ok(config) => config,
         Err(err) => return set_error(state, HttpErrorKind::Tls, Some(err)),
     };
@@ -379,18 +379,8 @@ async fn run(
             return set_error(state, kind, Some(detail));
         }
     };
-    let session = tls.get_ref().1;
-    let info = TlsInfo {
-        version: session
-            .protocol_version()
-            .map(|v| v.as_str().map_or_else(|| format!("{v:?}"), str::to_owned)),
-        cipher: session.negotiated_cipher_suite().map(|s| {
-            let suite = s.suite();
-            suite
-                .as_str()
-                .map_or_else(|| format!("{suite:?}"), str::to_owned)
-        }),
-    };
+    let (version, cipher) = crate::tls::session_info(tls.get_ref().1);
+    let info = TlsInfo { version, cipher };
     update(state, |r, _| {
         r.timings.tls = Some(started.elapsed());
         r.tls = Some(info);
@@ -593,40 +583,14 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Timed<S> {
     }
 }
 
-/// The client configuration, built once: the `ring` provider, TLS 1.2 and 1.3, the system's
-/// certificate verifier, HTTP/1.1 only.
-pub(crate) fn tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
-    static CONFIG: OnceLock<Result<Arc<rustls::ClientConfig>, String>> = OnceLock::new();
-    CONFIG
-        .get_or_init(|| {
-            use rustls_platform_verifier::BuilderVerifierExt;
-            // `ring` has no post-quantum key exchange yet (hence the deprecation); for timing a
-            // handshake that is acceptable, and it needs no CMake or NASM (ADR 018).
-            #[allow(deprecated)]
-            let provider = Arc::new(rustls::crypto::ring::default_provider());
-            let mut config = rustls::ClientConfig::builder_with_provider(provider)
-                .with_safe_default_protocol_versions()
-                .map_err(|e| e.to_string())?
-                .with_platform_verifier()
-                .map_err(|e| e.to_string())?
-                .with_no_client_auth();
-            config.alpn_protocols = vec![b"http/1.1".to_vec()];
-            Ok(Arc::new(config))
-        })
-        .clone()
-}
-
 pub(crate) fn tls_error(err: &io::Error) -> (HttpErrorKind, String) {
-    let tls = err
-        .get_ref()
-        .and_then(|inner| inner.downcast_ref::<rustls::Error>());
-    match tls {
-        Some(rustls::Error::InvalidCertificate(cert)) => {
-            (HttpErrorKind::Certificate, format!("{cert:?}"))
-        }
-        Some(other) => (HttpErrorKind::Tls, other.to_string()),
-        None => (io_kind(err), err.to_string()),
-    }
+    let (failure, detail) = crate::tls::classify(err);
+    let kind = match failure {
+        crate::tls::TlsFailure::Certificate => HttpErrorKind::Certificate,
+        crate::tls::TlsFailure::Tls => HttpErrorKind::Tls,
+        crate::tls::TlsFailure::Io => io_kind(err),
+    };
+    (kind, detail)
 }
 
 pub(crate) fn io_kind(err: &io::Error) -> HttpErrorKind {

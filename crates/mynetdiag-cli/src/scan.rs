@@ -43,6 +43,8 @@ pub struct Args {
     pub lan_check: bool,
     /// Look up the public address and its AS (`--no-public-lookup` turns it off).
     pub public_lookup: bool,
+    /// Run the Full diagnostics: the Quick scan and the DNS tests (`--full`, S21).
+    pub full: bool,
 }
 
 impl Default for Args {
@@ -51,6 +53,7 @@ impl Default for Args {
             json: false,
             lan_check: true,
             public_lookup: true,
+            full: false,
         }
     }
 }
@@ -97,7 +100,17 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
             (None, unbounded_channel().1)
         }
     };
-    let suite = suite::quick_scan();
+    let suite = if args.full {
+        let dns = suite::DnsCheckTargets::public();
+        let dns = if args.public_lookup {
+            dns
+        } else {
+            dns.without_identity()
+        };
+        suite::full_diagnostics_with(&suite::QuickScanTargets::public(), &dns)
+    } else {
+        suite::quick_scan()
+    };
     let options = ScanOptions {
         local_network_check: args.lan_check,
         public_lookup: args.public_lookup,
@@ -213,6 +226,7 @@ pub fn status(l10n: &Localizer, status: ProbeStatus) -> String {
                 Feature::IcmpV6Echo => msg(l10n, "cli-feature-icmp-v6-echo", &[]),
                 Feature::IcmpEcho => msg(l10n, "cli-feature-icmp-echo", &[]),
                 Feature::IcmpTtl => msg(l10n, "cli-feature-icmp-ttl", &[]),
+                Feature::DnsMessage => msg(l10n, "cli-feature-dns-message", &[]),
             };
             msg(l10n, "cli-status-unsupported", &[("feature", feature)])
         }
@@ -240,6 +254,9 @@ fn error_code(l10n: &Localizer, code: ErrorCode) -> String {
         ErrorCode::AddrNotAvailable => msg(l10n, "cli-error-addr-not-available", &[]),
         ErrorCode::NetworkDown => msg(l10n, "cli-error-network-down", &[]),
         ErrorCode::MalformedReply => msg(l10n, "cli-error-malformed-reply", &[]),
+        ErrorCode::Certificate => msg(l10n, "cli-error-certificate", &[]),
+        ErrorCode::Tls => msg(l10n, "cli-error-tls", &[]),
+        ErrorCode::HttpStatus(c) => msg(l10n, "cli-error-http-status", &[("code", c.to_string())]),
         ErrorCode::InvalidSpec(_) => msg(l10n, "cli-error-invalid-spec", &[]),
         ErrorCode::Os(c) => msg(l10n, "cli-error-os", &[("code", c.to_string())]),
     }
@@ -381,6 +398,7 @@ fn field(l10n: &Localizer, f: FingerprintField) -> String {
         FingerprintField::GatewayMac => msg(l10n, "cli-scan-field-gateway-mac", &[]),
         FingerprintField::DhcpServer => msg(l10n, "cli-scan-field-dhcp-server", &[]),
         FingerprintField::Vpn => msg(l10n, "cli-scan-field-vpn", &[]),
+        FingerprintField::WifiNetwork => msg(l10n, "cli-scan-field-wifi-network", &[]),
     }
 }
 

@@ -64,6 +64,8 @@ fn fingerprint() -> Fingerprint {
             }),
             proxy: Some(false),
             local_network: PermissionState::Granted,
+            ssids: Vec::new(),
+            bssid: None,
         },
         public: PublicFingerprint {
             address: Lookup::Found {
@@ -147,6 +149,7 @@ fn report() -> ScanReport {
     let mut steps = Vec::new();
     for step in suite.stages.iter().flat_map(|s| s.steps.clone()) {
         let (status, result) = match &step.kind {
+            StepKind::DnsChecks { .. } => unreachable!("not in the Quick scan"),
             StepKind::Series { target, .. } => {
                 let address = match target {
                     Target::Address { address } => *address,
@@ -241,6 +244,7 @@ fn report() -> ScanReport {
             ttls: vec![3],
         }],
         watchdog_overruns: Some(1),
+        wifi: None,
     }
 }
 
@@ -490,6 +494,7 @@ fn every_status_verdict_and_reason_has_text() {
                 FingerprintField::GatewayMac,
                 FingerprintField::DhcpServer,
                 FingerprintField::Vpn,
+                FingerprintField::WifiNetwork,
             ]
             .map(|f| field(&l, f)),
         );

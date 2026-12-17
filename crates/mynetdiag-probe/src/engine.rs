@@ -148,7 +148,7 @@ async fn guarded<T>(deadline: Instant, body: impl Future<Output = T>) -> Option<
 }
 
 impl ProbeResult {
-    fn new(protocol: crate::spec::Protocol, started_at: SystemTime) -> Self {
+    pub(crate) fn new(protocol: crate::spec::Protocol, started_at: SystemTime) -> Self {
         Self {
             protocol,
             status: ProbeStatus::Skipped(SkipReason::Cancelled),

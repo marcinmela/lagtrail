@@ -35,6 +35,7 @@
 
 pub mod dig;
 pub mod direction;
+pub mod dns_checks;
 mod engine;
 pub mod flow;
 pub mod http_timing;
@@ -48,6 +49,7 @@ mod runner;
 mod spec;
 pub mod speed;
 mod sys;
+mod tls;
 pub mod trace;
 mod watchdog;
 

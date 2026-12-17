@@ -126,7 +126,7 @@ fn next_view(next: Next) -> NextView {
 /// effort first (DESIGN §9.2). Fixing the measurement comes before experiments; changing two
 /// things at once (a router restart) and leaving the router out come late; reporting to the
 /// ISP and long-term monitoring come last.
-const EFFORT: [Next; 16] = [
+const EFFORT: [Next; 17] = [
     Next::GrantLocalNetwork,
     Next::AllowIcmp,
     Next::RepeatScan,
@@ -135,6 +135,7 @@ const EFFORT: [Next; 16] = [
     Next::TryCable,
     Next::CheckThisComputer,
     Next::ChangeDnsServer,
+    Next::UseEncryptedDns,
     Next::TryOtherNetwork,
     Next::RestartRouter,
     Next::BypassRouter,
@@ -326,6 +327,8 @@ pub struct DiagnosticsView {
     pub wizard: Vec<WizardStep>,
     pub segments: Vec<SegmentRow>,
     pub flow_test: Option<FlowTestView>,
+    /// The DNS tests of the Full diagnostics (S21); `None` for a Quick scan.
+    pub dns_tests: Option<super::dns_tests::DnsTestsView>,
     pub main: Option<FindingView>,
     /// Other problems, in the order of the decision tree.
     pub problems: Vec<FindingView>,
@@ -424,6 +427,7 @@ fn build(
         wizard: wizard(outcome, report, !next_steps.is_empty()),
         segments: segments(&diagnosis),
         flow_test: report.and_then(flow_test),
+        dns_tests: report.and_then(super::dns_tests::of),
         main,
         problems,
         locations,
@@ -600,6 +604,15 @@ fn probes_sent(report: &ScanReport) -> u64 {
             StepResult::LossDirection { measurement, .. } => {
                 measurement.windows.iter().map(|w| u64::from(w.sent)).sum()
             }
+            StepResult::DnsChecks { report } => report
+                .servers
+                .iter()
+                .map(|s| {
+                    let transports: u64 = s.transports.iter().map(|t| u64::from(t.attempts)).sum();
+                    let late = s.late.as_ref().map_or(0, |l| u64::from(l.sent));
+                    transports + late
+                })
+                .sum(),
         })
         .sum()
 }

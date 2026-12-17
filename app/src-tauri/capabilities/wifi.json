@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "wifi",
+  "description": "Commands of src/commands/wifi.rs for the main window (one file per command module, ADR 015).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-wifi-status",
+    "allow-wifi-history",
+    "allow-wifi-start-monitor",
+    "allow-wifi-scan"
+  ]
+}
