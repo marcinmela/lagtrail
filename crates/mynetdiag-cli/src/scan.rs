@@ -213,6 +213,7 @@ pub fn status(l10n: &Localizer, status: ProbeStatus) -> String {
                 Feature::IcmpV6Echo => msg(l10n, "cli-feature-icmp-v6-echo", &[]),
                 Feature::IcmpEcho => msg(l10n, "cli-feature-icmp-echo", &[]),
                 Feature::IcmpTtl => msg(l10n, "cli-feature-icmp-ttl", &[]),
+                Feature::DnsMessage => msg(l10n, "cli-feature-dns-message", &[]),
             };
             msg(l10n, "cli-status-unsupported", &[("feature", feature)])
         }
@@ -240,6 +241,9 @@ fn error_code(l10n: &Localizer, code: ErrorCode) -> String {
         ErrorCode::AddrNotAvailable => msg(l10n, "cli-error-addr-not-available", &[]),
         ErrorCode::NetworkDown => msg(l10n, "cli-error-network-down", &[]),
         ErrorCode::MalformedReply => msg(l10n, "cli-error-malformed-reply", &[]),
+        ErrorCode::Certificate => msg(l10n, "cli-error-certificate", &[]),
+        ErrorCode::Tls => msg(l10n, "cli-error-tls", &[]),
+        ErrorCode::HttpStatus(c) => msg(l10n, "cli-error-http-status", &[("code", c.to_string())]),
         ErrorCode::InvalidSpec(_) => msg(l10n, "cli-error-invalid-spec", &[]),
         ErrorCode::Os(c) => msg(l10n, "cli-error-os", &[("code", c.to_string())]),
     }

@@ -126,7 +126,7 @@ fn next_view(next: Next) -> NextView {
 /// effort first (DESIGN §9.2). Fixing the measurement comes before experiments; changing two
 /// things at once (a router restart) and leaving the router out come late; reporting to the
 /// ISP and long-term monitoring come last.
-const EFFORT: [Next; 14] = [
+const EFFORT: [Next; 15] = [
     Next::GrantLocalNetwork,
     Next::AllowIcmp,
     Next::RepeatScan,
@@ -135,6 +135,7 @@ const EFFORT: [Next; 14] = [
     Next::TryCable,
     Next::CheckThisComputer,
     Next::ChangeDnsServer,
+    Next::UseEncryptedDns,
     Next::TryOtherNetwork,
     Next::RestartRouter,
     Next::BypassRouter,
@@ -598,6 +599,15 @@ fn probes_sent(report: &ScanReport) -> u64 {
             StepResult::LossDirection { measurement, .. } => {
                 measurement.windows.iter().map(|w| u64::from(w.sent)).sum()
             }
+            StepResult::DnsChecks { report } => report
+                .servers
+                .iter()
+                .map(|s| {
+                    let transports: u64 = s.transports.iter().map(|t| u64::from(t.attempts)).sum();
+                    let late = s.late.as_ref().map_or(0, |l| u64::from(l.sent));
+                    transports + late
+                })
+                .sum(),
         })
         .sum()
 }

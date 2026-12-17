@@ -101,6 +101,33 @@ diag-dns-blocked = DNS w ogóle nie działa
 diag-dns-blocked-detail = Nie odpowiedziały ani serwery DNS sieci, ani publiczne, choć internet jest osiągalny. DNS jest blokowany lub filtrowany po drodze.
 diag-dns-intercepted = Zapytania DNS są przechwytywane po drodze
 diag-dns-intercepted-detail = Na zapytania DNS do publicznego serwera odpowiedziano na przeskoku { $dns_answered_at_hop }, wcześniej, niż ping dociera do tego serwera. Coś po drodze odpowiada na DNS w jego zastępstwie.
+diag-dns-plain-blocked = Zwykły DNS jest blokowany, szyfrowany działa
+diag-dns-plain-blocked-detail =
+    { $dns_plain_blocked ->
+        [one] Publiczny serwer DNS nie odpowiedział na zwykłe zapytania DNS (port 53), ale odpowiedział na te same zapytania przez połączenie szyfrowane (DNS przez TLS, HTTPS lub QUIC). Coś po drodze filtruje port 53.
+        [few] { $dns_plain_blocked } publiczne serwery DNS nie odpowiedziały na zwykłe zapytania DNS (port 53), ale odpowiedziały na te same zapytania przez połączenie szyfrowane (DNS przez TLS, HTTPS lub QUIC). Coś po drodze filtruje port 53.
+       *[other] { $dns_plain_blocked } publicznych serwerów DNS nie odpowiedziało na zwykłe zapytania DNS (port 53), ale odpowiedziało na te same zapytania przez połączenie szyfrowane (DNS przez TLS, HTTPS lub QUIC). Coś po drodze filtruje port 53.
+    }
+diag-dns-encrypted-blocked = Szyfrowany DNS jest blokowany w tej sieci
+diag-dns-encrypted-blocked-detail = Publiczny serwer DNS odpowiedział na zwykłe zapytania DNS, ale nie na te same zapytania przez DNS przez TLS, HTTPS lub QUIC. Wiele sieci firmowych i hotelowych filtruje szyfrowany DNS. To nie jest usterka połączenia, ale przeglądarka lub system ustawione tylko na szyfrowany DNS nie rozwiążą tu nazw.
+diag-dns-redirected = Na zapytania DNS odpowiada inny serwer
+diag-dns-redirected-detail = Zwykłe zapytanie DNS do publicznego serwera i to samo zapytanie wysłane do niego przez połączenie szyfrowane dostały różne odpowiedzi na pytanie, kto odpowiada. Coś po drodze (router lub dostawca) odpowiada na porcie 53 w imieniu serwera; do serwera dotarło tylko zapytanie szyfrowane.
+diag-nxdomain-rewritten = Serwer DNS odpowiada na nazwy, które nie istnieją
+diag-nxdomain-rewritten-detail = Serwer DNS tego komputera podał adres dla nazw, które nie istnieją, zamiast odpowiedzieć, że ich nie ma (NXDOMAIN). Literówki prowadzą wtedy do strony wyszukiwania lub reklam, a niektóre programy biorą brakujący serwer za działający.
+diag-dns-answers-late = Serwer DNS odpowiada za późno
+diag-dns-answers-late-detail = Serwer DNS tego komputera odpowiedział na { $system_dns_late ->
+        [one] jedno zapytanie
+        [few] { $system_dns_late } zapytania
+       *[other] { $system_dns_late } zapytań
+    } dopiero po upływie limitu czasu jednej sekundy. Programy, które nie czekają tak długo, uznają te nazwy za nieosiągalne; strony ładują się wtedy wolno albo czasem wcale.
+diag-dns-uncached-slow = Nowe nazwy są rozwiązywane wolno
+diag-dns-uncached-slow-detail = Serwer DNS tego komputera szybko odpowiada na nazwy, które dopiero co sprawdzał ({ $system_dns_cached_ms }), ale wolno na nazwy, których jeszcze nie widział ({ $system_dns_uncached_ms }). Własne zapytania serwera w internecie są wolne; pierwsza wizyta na stronie na nie czeka.
+diag-dns-large-answers-lost = Duże odpowiedzi DNS giną
+diag-dns-large-answers-lost-detail = Małe odpowiedzi DNS docierają przez UDP, a duża dociera przez TCP, ale ta sama duża odpowiedź przez UDP nie dociera nigdy. Coś po drodze odrzuca pakiety pofragmentowane lub duże. Odpowiedzi podpisane (DNSSEC) i długie mogą wtedy zawodzić.
+diag-dns-tcp-fallback-broken = Nie da się pobrać skróconych odpowiedzi DNS
+diag-dns-tcp-fallback-broken-detail = Serwer DNS skrócił dużą odpowiedź i poprosił o pobranie jej przez TCP, ale DNS przez TCP nie zadziałał. Nazwy z długimi odpowiedziami mogą się wtedy nie rozwiązywać.
+diag-dnssec-not-validated = Serwer DNS nie sprawdza DNSSEC
+diag-dnssec-not-validated-detail = Serwer DNS tego komputera podał adres dla nazwy testowej z celowo uszkodzonym podpisem DNSSEC. Nie sprawdza podpisów, więc nie zauważyłby podrobionej odpowiedzi. Tak działają serwery wielu dostawców; to nie jest usterka połączenia.
 
 ## Wnioski: werdykt
 
@@ -121,6 +148,7 @@ diag-next-check-this-computer = Sprawdź zaporę, VPN i oprogramowanie zabezpiec
 diag-next-contact-isp = Zgłoś problem dostawcy internetu, razem z tymi dowodami.
 diag-next-log-in-to-network = Otwórz stronę w przeglądarce i zaloguj się do sieci, jeśli pojawi się taka prośba.
 diag-next-change-dns-server = Użyj innego serwera DNS.
+diag-next-use-encrypted-dns = Włącz szyfrowany DNS (DNS przez HTTPS lub TLS) w systemie lub w przeglądarce.
 diag-next-check-bufferbloat = Sprawdź, czy opóźnienie rośnie pod obciążeniem (bufferbloat), gdy ten test będzie dostępny.
 diag-next-enable-monitoring = Obserwuj połączenie dalej za pomocą monitorów.
 
@@ -214,3 +242,18 @@ diag-fact-direction-replies-lost = Żadna odpowiedź nie dociera do interfejsu; 
 diag-fact-direction-path-ends-after = Żadna odpowiedź nie dociera do interfejsu; martwy przepływ kończy się po przeskoku { $value }
 diag-fact-direction-before-this-computer = Żadna odpowiedź nie dociera do interfejsu sieciowego
 diag-fact-direction-undetermined = Nie udało się zmierzyć kierunku strat
+diag-fact-dns-plain-blocked = Publiczne serwery DNS dostępne tylko przez szyfrowany DNS: { $value }
+diag-fact-dns-encrypted-blocked = Publiczne serwery DNS dostępne tylko przez zwykły DNS: { $value }
+diag-fact-dns-tcp-failing = Serwery DNS odpowiadające przez UDP, ale nie przez TCP: { $value }
+diag-fact-system-dns-cached-ms = Sprawdzenie nazwy z pamięci podręcznej: { $value }
+diag-fact-system-dns-uncached-ms = Sprawdzenie nazwy spoza pamięci podręcznej: { $value }
+diag-fact-system-dns-uncached-extra-ms = Dodatkowy czas dla nazwy spoza pamięci podręcznej: { $value }
+diag-fact-system-dns-late = Odpowiedzi DNS po limicie czasu: { $value }
+diag-fact-system-dns-late-share = Udział odpowiedzi DNS po limicie czasu: { $value }
+diag-fact-dns-redirected = Serwery DNS, za które zwykłe odpowiedzi dał ktoś inny: { $value }
+diag-fact-system-dns-nxdomain-rewritten = Nieistniejące nazwy, którym podano adres: { $value }
+diag-fact-public-dns-nxdomain-kept = Nieistniejące nazwy poprawnie obsłużone przez serwery publiczne: { $value }
+diag-fact-system-dns-not-validating = Serwery DNS tego komputera niesprawdzające DNSSEC: { $value }
+diag-fact-public-dns-validating = Publiczne serwery DNS sprawdzające DNSSEC: { $value }
+diag-fact-dns-large-udp-lost = Serwery DNS, których duże odpowiedzi giną przez UDP: { $value }
+diag-fact-dns-tcp-fallback-broken = Serwery DNS, których skróconych odpowiedzi nie da się pobrać przez TCP: { $value }

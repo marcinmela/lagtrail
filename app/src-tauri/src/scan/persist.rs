@@ -36,6 +36,7 @@ fn step_id(step: &StepReport) -> &'static str {
         StepKind::Trace { .. } => "trace",
         StepKind::DeadFlowPath { .. } => "dead_flow_path",
         StepKind::LossDirection => "loss_direction",
+        StepKind::DnsChecks { .. } => "dns_checks",
     }
 }
 

@@ -47,5 +47,17 @@ pub const BIG_BODY_LEN: usize = 256 * 1024;
 pub const WWW_NAME: &str = "www.lab.example";
 /// A name whose A record is the address of the DNS server that answered.
 pub const RESOLVER_NAME: &str = "resolver.lab.example";
+/// The public resolver's TLS name (DoT, DoH, DoQ on the web server; the lab's CA signs it).
+pub const DNS_TLS_NAME: &str = "dns.lab.example";
+/// A signed name: a validating resolver sets the AD bit.
+pub const SIGNED_NAME: &str = "signed.lab.example";
+/// A name with a broken signature: a validating resolver answers SERVFAIL.
+pub const BOGUS_NAME: &str = "bogus.lab.example";
+/// A TXT answer of about 3.2 kB (12 records of 250 bytes).
+pub const BIG_NAME: &str = "big.lab.example";
+pub const BIG_TXT_RECORDS: usize = 12;
+/// The address the `nxdomain-hijack` scenario gives for nonexistent names.
+pub const HIJACK4: Ipv4Addr = Ipv4Addr::new(203, 0, 113, 80);
+
 /// The captive portal's login page.
 pub const PORTAL_URL: &str = "http://portal.lab.example/login";

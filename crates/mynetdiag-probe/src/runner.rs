@@ -6,8 +6,9 @@ use std::future::Future;
 
 use tokio_util::sync::CancellationToken;
 
+use crate::dig::{DigQuery, DigResult};
 use crate::engine::Prober;
-use crate::result::ProbeResult;
+use crate::result::{Feature, ProbeResult, SkipReason};
 use crate::spec::ProbeSpec;
 
 /// Runs one probe. Implementations keep the guarantees of [`Prober::run`]: a hard timeout, the
@@ -18,6 +19,18 @@ pub trait ProbeRunner: Clone + Send + Sync + 'static {
         spec: &ProbeSpec,
         cancel: &CancellationToken,
     ) -> impl Future<Output = ProbeResult> + Send;
+
+    /// Sends one whole DNS query ([`crate::dig::query`], S21). A runner that only sends probes
+    /// skips it (`unsupported(dns_message)`), so measurements built on it report "not measured".
+    fn dig(
+        &self,
+        query: &DigQuery,
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = DigResult> + Send {
+        let _ = cancel;
+        let transport = query.transport;
+        async move { DigResult::skipped(transport, SkipReason::Unsupported(Feature::DnsMessage)) }
+    }
 }
 
 impl ProbeRunner for Prober {
@@ -27,6 +40,14 @@ impl ProbeRunner for Prober {
         cancel: &CancellationToken,
     ) -> impl Future<Output = ProbeResult> + Send {
         Prober::run(self, spec, cancel)
+    }
+
+    fn dig(
+        &self,
+        query: &DigQuery,
+        cancel: &CancellationToken,
+    ) -> impl Future<Output = DigResult> + Send {
+        crate::dig::query(self, query, cancel)
     }
 }
 

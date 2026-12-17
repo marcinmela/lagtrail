@@ -170,6 +170,7 @@ cli-status-unsupported = nieobsługiwane w tym systemie ({ $feature })
 cli-feature-icmp-v6-echo = ping przez IPv6
 cli-feature-icmp-echo = ping
 cli-feature-icmp-ttl = ping z limitem przeskoków
+cli-feature-dns-message = pełne wiadomości DNS
 cli-status-blocked-icmp-socket = zablokowane: ten użytkownik nie może wysyłać pingów (ping_group_range w Linuksie)
 cli-status-blocked-os = zablokowane przez system (błąd { $code })
 cli-error-connection-refused = połączenie odrzucone
@@ -183,6 +184,9 @@ cli-error-addr-in-use = port źródłowy jest już zajęty
 cli-error-addr-not-available = adres źródłowy jest niedostępny
 cli-error-network-down = sieć nie działa
 cli-error-malformed-reply = uszkodzona odpowiedź
+cli-error-certificate = certyfikat nie został przyjęty
+cli-error-tls = nieudane uzgodnienie TLS lub QUIC
+cli-error-http-status = status HTTP { $code }
 cli-error-invalid-spec = nieprawidłowe ustawienia sondy
 cli-error-os = błąd systemu { $code }
 

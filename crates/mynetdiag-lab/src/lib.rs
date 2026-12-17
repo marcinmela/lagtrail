@@ -11,6 +11,9 @@
 //!   `lab-probe` binary of this crate ([`ProbeBatch`]).
 //! - [`Lab::scan`] runs a scan suite (S08) on the lab's computer through the `lab-scan`
 //!   binary, for the diagnosis tests (S10); [`lab_targets`] points the Quick scan at the lab.
+//! - [`Lab::dig`] runs whole-message DNS queries (UDP, TCP, DoT, DoH, DoQ) there through the
+//!   `lab-dig` binary (S21); `lab.sh up` makes a throwaway CA that the computer trusts, and
+//!   [`Lab::start`] passes the `lab-doq` binary for DNS over QUIC.
 //! - [`Lab::run_in_host`] runs any program on the computer as the calling user (an
 //!   unprivileged app, ADR 004); [`Lab::exec`] runs one as root in any node.
 //!
@@ -21,14 +24,17 @@
 use std::ffi::OsStr;
 use std::fmt;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use mynetdiag_core::scan::ScanReport;
-use mynetdiag_core::suite::{QuickScanTargets, Suite};
+use mynetdiag_core::suite::{DnsCheckTargets, DnsServerDecl, QuickScanTargets, Suite, Target};
+use mynetdiag_probe::DnsRecordType;
+use mynetdiag_probe::dig::{DigQuery, DigResult, Transport};
+use mynetdiag_probe::dns_checks::{DnsCheckNames, IdentityQuery, LargeQuery, ServerRole};
 use mynetdiag_probe::{ProbeResult, ProbeSpec};
 use serde::{Deserialize, Serialize};
 
@@ -121,12 +127,64 @@ pub enum Scenario {
     DnsIntercept,
     /// A captive portal on the router until [`Lab::portal_login`].
     CaptivePortal,
+    /// The ISP drops DNS on these transports (UDP and TCP to port 53 anywhere; DoT, DoH and DoQ
+    /// to the public resolver, the web server).
+    DnsBlock { transports: Vec<Transport> },
+    /// The computer's resolver answers every query after `delay_ms`, and a name it has not seen
+    /// after `uncached_delay_ms` more.
+    DnsSlow {
+        delay_ms: u32,
+        uncached_delay_ms: u32,
+    },
+    /// The computer's resolver answers nonexistent names with [`addr::HIJACK4`].
+    NxdomainHijack,
+    /// The computer's resolver does not validate DNSSEC.
+    DnssecOff,
+    /// The ISP drops IP fragments.
+    DnsFragments,
+}
+
+/// The name a scenario script uses for a DNS transport.
+pub fn transport_arg(transport: Transport) -> &'static str {
+    match transport {
+        Transport::Udp => "udp",
+        Transport::Tcp => "tcp",
+        Transport::Dot => "dot",
+        Transport::Doh => "doh",
+        Transport::Doq => "doq",
+    }
 }
 
 impl Scenario {
     /// The arguments of `lab.sh apply`, or `None` for the baseline.
     pub fn apply_args(&self) -> Option<Vec<String>> {
         let args: Vec<String> = match *self {
+            Scenario::DnsBlock { ref transports } => vec![
+                "dns-block".into(),
+                "--protocols".into(),
+                transports
+                    .iter()
+                    .map(|t| transport_arg(*t))
+                    .collect::<Vec<_>>()
+                    .join(","),
+            ],
+            Scenario::DnsSlow {
+                delay_ms,
+                uncached_delay_ms,
+            } => vec![
+                "dns-slow".into(),
+                "--delay".into(),
+                delay_ms.to_string(),
+                "--uncached-delay".into(),
+                uncached_delay_ms.to_string(),
+            ],
+            Scenario::NxdomainHijack => vec![
+                "nxdomain-hijack".into(),
+                "--address".into(),
+                addr::HIJACK4.to_string(),
+            ],
+            Scenario::DnssecOff => vec!["dnssec-off".into()],
+            Scenario::DnsFragments => vec!["dns-fragments".into()],
             Scenario::Baseline => return None,
             Scenario::Netem {
                 delay_ms,
@@ -278,7 +336,12 @@ impl Lab {
     pub fn start(scenario: &Scenario) -> Result<Self, LabError> {
         let serial = SERIAL.lock().unwrap_or_else(PoisonError::into_inner);
         let lab = Lab { _serial: serial };
-        lab.ctl(["up"])?;
+        let mut up = vec!["up".to_string()];
+        if let Some(doq) = sibling_binary("lab-doq") {
+            up.push("--doq".into());
+            up.push(doq.to_string_lossy().into_owned());
+        }
+        lab.ctl(up)?;
         if let Some(args) = scenario.apply_args() {
             lab.ctl(std::iter::once("apply".to_string()).chain(args))?;
         }
@@ -389,6 +452,34 @@ impl Lab {
 }
 
 impl Lab {
+    /// Runs `queries` one after another on the computer with the `lab-dig` binary at `dig_bin`
+    /// (in this crate's tests: `env!("CARGO_BIN_EXE_lab-dig")`) and returns one result each.
+    pub fn dig(
+        &self,
+        dig_bin: impl AsRef<Path>,
+        queries: &[DigQuery],
+    ) -> Result<Vec<DigResult>, LabError> {
+        let json = serde_json::to_string(queries).map_err(|e| LabError::new(e.to_string()))?;
+        let limit: Duration =
+            queries.iter().map(|q| q.timeout).sum::<Duration>() + Duration::from_secs(10);
+        let output = self.run_in_host(dig_bin.as_ref(), [json], limit)?;
+        if !output.status.success() {
+            return Err(LabError::new(format!(
+                "lab-dig failed ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            )));
+        }
+        let results: Vec<DigResult> = serde_json::from_slice(&output.stdout)
+            .map_err(|e| LabError::new(format!("lab-dig output: {e}")))?;
+        if results.len() != queries.len() {
+            return Err(LabError::new(
+                "lab-dig returned a different number of results",
+            ));
+        }
+        Ok(results)
+    }
+
     /// Runs `suite` on the computer with the `lab-scan` binary at `scan_bin` (in this crate's
     /// tests: `env!("CARGO_BIN_EXE_lab-scan")`) and returns its report. The limit is the
     /// suite's worst case plus 30 s for starting up and the final check.
@@ -505,6 +596,63 @@ pub fn lab_targets() -> QuickScanTargets {
         primary: addr::RESOLVER4.into(),
         others: [addr::INET4.into(), addr::WEB4.into()],
         dns_name: addr::WWW_NAME.into(),
+    }
+}
+
+/// A binary of this crate built with the running test: the nearest `<dir>/<name>` above the
+/// test's executable. Cargo builds a package's binaries before its integration tests, into
+/// `target/<profile>/`; the test itself sits below that (`deps/`, or `build/<package>/…/out/`
+/// in newer layouts).
+fn sibling_binary(name: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    exe.ancestors()
+        .skip(1)
+        .take(6)
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_file())
+}
+
+/// The DNS tests of the Full diagnostics against the lab (S21): the computer's resolver over UDP
+/// and TCP, and the web server as the public resolver over every transport, with
+/// `resolver.lab.example` as its identity question and the lab zone's test names.
+pub fn lab_dns_targets() -> DnsCheckTargets {
+    DnsCheckTargets {
+        servers: vec![
+            DnsServerDecl {
+                server: Target::SystemDns,
+                role: ServerRole::System,
+                transports: vec![Transport::Udp, Transport::Tcp],
+                tls_name: None,
+                doh_path: None,
+                identity: None,
+            },
+            DnsServerDecl {
+                server: Target::Address {
+                    address: addr::WEB4.into(),
+                },
+                role: ServerRole::Public,
+                transports: Transport::ALL.to_vec(),
+                tls_name: Some(addr::DNS_TLS_NAME.into()),
+                doh_path: None,
+                identity: Some(IdentityQuery {
+                    name: addr::RESOLVER_NAME.into(),
+                    record_type: DnsRecordType::A,
+                    class: Default::default(),
+                }),
+            },
+        ],
+        names: DnsCheckNames {
+            popular: addr::WWW_NAME.into(),
+            random_parent: "lab.example".into(),
+            nonexistent_parents: vec!["lab.example".into(), "invalid".into()],
+            dnssec_signed: addr::SIGNED_NAME.into(),
+            dnssec_bogus: addr::BOGUS_NAME.into(),
+            large: LargeQuery {
+                name: addr::BIG_NAME.into(),
+                record_type: DnsRecordType::Txt,
+                udp_size: 4096,
+            },
+        },
     }
 }
 

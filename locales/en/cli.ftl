@@ -170,6 +170,7 @@ cli-status-unsupported = not supported on this system ({ $feature })
 cli-feature-icmp-v6-echo = ping over IPv6
 cli-feature-icmp-echo = ping
 cli-feature-icmp-ttl = ping with a hop limit
+cli-feature-dns-message = whole DNS messages
 cli-status-blocked-icmp-socket = blocked: this user may not send pings (Linux ping_group_range)
 cli-status-blocked-os = blocked by the system (error { $code })
 cli-error-connection-refused = connection refused
@@ -183,6 +184,9 @@ cli-error-addr-in-use = source port already in use
 cli-error-addr-not-available = source address not available
 cli-error-network-down = network down
 cli-error-malformed-reply = malformed answer
+cli-error-certificate = certificate not accepted
+cli-error-tls = TLS or QUIC handshake failed
+cli-error-http-status = HTTP status { $code }
 cli-error-invalid-spec = invalid probe settings
 cli-error-os = system error { $code }
 

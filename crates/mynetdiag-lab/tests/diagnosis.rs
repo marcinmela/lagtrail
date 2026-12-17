@@ -19,10 +19,13 @@ use std::collections::BTreeSet;
 use std::net::IpAddr;
 
 use mynetdiag_core::scan::{ScanReport, StepResult};
-use mynetdiag_core::suite::{QuickScanTargets, StepKind, Suite, quick_scan_with};
+use mynetdiag_core::suite::{
+    QuickScanTargets, StepKind, Suite, full_diagnostics_with, quick_scan_with,
+};
 use mynetdiag_diagnosis::{Diagnosis, Fact, FindingId, Kind, Level, Segment, Value, diagnose};
-use mynetdiag_lab::{Direction, Lab, LabFlow, Node, Scenario, lab_targets};
+use mynetdiag_lab::{Direction, Lab, LabFlow, Node, Scenario, lab_dns_targets, lab_targets};
 use mynetdiag_probe::ProbeKind;
+use mynetdiag_probe::dig::Transport;
 use mynetdiag_probe::direction::RxVerdict;
 use mynetdiag_probe::flow::{FlowTestReport, FlowVerdict};
 use mynetdiag_probe::trace::HopVerdict;
@@ -32,6 +35,11 @@ const SCAN_BIN: &str = env!("CARGO_BIN_EXE_lab-scan");
 /// The Quick scan against the lab's servers.
 fn suite() -> Suite {
     quick_scan_with(&lab_targets())
+}
+
+/// The Full diagnostics against the lab's servers: the Quick scan and the DNS tests (S21).
+fn full() -> Suite {
+    full_diagnostics_with(&lab_targets(), &lab_dns_targets())
 }
 
 /// The Quick scan with `flows` flows per flow-test group. 16 flows make a share of dead flows
@@ -445,6 +453,189 @@ fn a_captive_portal_shows_as_restricted_access() {
         "{}",
         run.summary()
     );
+}
+
+// --- The Full diagnostics' DNS tests (S21, ADR 026) -------------------------------------------
+
+impl Run {
+    fn fact(&self, fact: Fact) -> Option<Value> {
+        self.diagnosis.facts.value(fact)
+    }
+
+    fn dns_checks(&self) -> &mynetdiag_probe::dns_checks::DnsCheckReport {
+        self.report
+            .steps
+            .iter()
+            .find_map(|s| match &s.result {
+                Some(StepResult::DnsChecks { report }) => Some(report),
+                _ => None,
+            })
+            .expect("the DNS tests ran")
+    }
+
+    fn assert_problems(&self, expected: &[FindingId]) {
+        assert_eq!(self.problems(), expected, "{}", self.summary());
+    }
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn full_diagnostics_baseline_has_no_problem() {
+    let run = scan("full-baseline", Scenario::Baseline, &full());
+    run.assert_no_problem();
+    let notes: Vec<_> = run
+        .diagnosis
+        .findings
+        .iter()
+        .filter(|f| f.kind == Kind::Note)
+        .map(|f| f.id)
+        .collect();
+    assert!(notes.is_empty(), "{}", run.summary());
+    // Every DNS test was judged, and found nothing.
+    for fact in [
+        Fact::DnsPlainBlocked,
+        Fact::DnsEncryptedBlocked,
+        Fact::DnsTcpFailing,
+        Fact::SystemDnsLate,
+        Fact::DnsRedirected,
+        Fact::SystemDnsNxdomainRewritten,
+        Fact::SystemDnsNotValidating,
+        Fact::DnsLargeUdpLost,
+        Fact::DnsTcpFallbackBroken,
+    ] {
+        assert_eq!(
+            run.fact(fact),
+            Some(Value::Count(0)),
+            "{fact:?}: {}",
+            run.summary()
+        );
+    }
+    assert_eq!(run.fact(Fact::PublicDnsValidating), Some(Value::Count(1)));
+    let public = run
+        .dns_checks()
+        .servers
+        .iter()
+        .find(|s| s.transports.len() == Transport::ALL.len())
+        .expect("the public resolver");
+    for t in &public.transports {
+        assert_eq!(t.works(), Some(true), "{t:?}");
+    }
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn blocked_port_53_with_encrypted_dns_working_is_found() {
+    let run = scan(
+        "dns-block-plain",
+        Scenario::DnsBlock {
+            transports: vec![Transport::Udp, Transport::Tcp],
+        },
+        &full(),
+    );
+    assert_eq!(
+        run.level(FindingId::DnsPlainBlocked),
+        Some(Level::Strong),
+        "{}",
+        run.summary()
+    );
+    // The Quick scan sees no DNS at all; the DNS tests add that encrypted DNS works.
+    run.assert_problems(&[FindingId::DnsBlocked, FindingId::DnsPlainBlocked]);
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn blocked_encrypted_dns_is_a_note() {
+    let run = scan(
+        "dns-block-encrypted",
+        Scenario::DnsBlock {
+            transports: vec![Transport::Dot, Transport::Doh, Transport::Doq],
+        },
+        &full(),
+    );
+    assert!(run.has(FindingId::DnsEncryptedBlocked), "{}", run.summary());
+    run.assert_no_problem();
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn late_answers_of_the_resolver_are_found() {
+    let run = scan(
+        "dns-slow-late",
+        Scenario::DnsSlow {
+            delay_ms: 1500,
+            uncached_delay_ms: 0,
+        },
+        &full(),
+    );
+    assert_eq!(
+        run.level(FindingId::DnsAnswersLate),
+        Some(Level::Strong),
+        "{}",
+        run.summary()
+    );
+    for wrong in [
+        FindingId::FlowDependentLoss,
+        FindingId::DnsRedirected,
+        FindingId::DnsPlainBlocked,
+        FindingId::NxdomainRewritten,
+    ] {
+        assert!(!run.has(wrong), "{wrong:?}: {}", run.summary());
+    }
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn slow_lookups_of_new_names_are_found() {
+    let run = scan(
+        "dns-slow-uncached",
+        Scenario::DnsSlow {
+            delay_ms: 0,
+            uncached_delay_ms: 400,
+        },
+        &full(),
+    );
+    run.assert_problems(&[FindingId::DnsUncachedSlow]);
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn nxdomain_rewriting_is_certain() {
+    let run = scan("nxdomain-hijack", Scenario::NxdomainHijack, &full());
+    assert_eq!(
+        run.level(FindingId::NxdomainRewritten),
+        Some(Level::Certain),
+        "{}",
+        run.summary()
+    );
+    run.assert_problems(&[FindingId::NxdomainRewritten]);
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn a_resolver_without_dnssec_is_a_note() {
+    let run = scan("dnssec-off", Scenario::DnssecOff, &full());
+    assert!(run.has(FindingId::DnssecNotValidated), "{}", run.summary());
+    run.assert_no_problem();
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn lost_large_answers_are_found() {
+    let run = scan("dns-fragments", Scenario::DnsFragments, &full());
+    run.assert_problems(&[FindingId::DnsLargeAnswersLost]);
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
+fn dns_interception_is_proven_by_the_encrypted_answer() {
+    let run = scan("dns-intercept-full", Scenario::DnsIntercept, &full());
+    assert_eq!(
+        run.level(FindingId::DnsRedirected),
+        Some(Level::Certain),
+        "{}",
+        run.summary()
+    );
+    run.assert_problems(&[FindingId::DnsIntercepted, FindingId::DnsRedirected]);
 }
 
 /// The lab's targets are what the tests above assume.
