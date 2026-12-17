@@ -7,19 +7,20 @@
 <p align="center">
   <a href="https://github.com/marcinmela/mynetdiag/actions/workflows/ci.yml"><img src="https://github.com/marcinmela/mynetdiag/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
-  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="Platforms: macOS, Windows, Linux">
-  <img src="https://img.shields.io/badge/status-pre--alpha-orange" alt="Status: pre-alpha">
+  <img src="https://img.shields.io/badge/platforms-macOS%20(Windows%20and%20Linux%20coming)-lightgrey" alt="Platforms: macOS, with Windows and Linux coming">
+  <img src="https://img.shields.io/badge/status-build%20from%20source-orange" alt="Status: no release yet, build from source">
 </p>
 
-> [!WARNING]
-> **Very early stage. Not even an alpha yet.** There is no release, and the app cannot diagnose
-> anything today. What you see below is the design we are building towards. Features, screens and
-> details will change. Watch the repository to follow along.
+> [!NOTE]
+> **Works on macOS, no release yet.** Every feature described below works on macOS when you
+> [build the app from source](#building-from-source). There is no installer or signed release yet.
+> Windows and Linux builds compile and pass the tests in CI, and full support for them comes next,
+> together with signed releases and version 1.0. Details may still change.
 
 <p align="center">
-  <img src="docs/mockups/01-overview.svg" alt="Overview screen: connection path from computer to internet with color-coded segments, key metrics and a 24-hour chart" width="900">
+  <img src="docs/screenshots/diagnostics.png" alt="Diagnostics tab showing the demo run: the connection path with evidence levels per segment and the main finding" width="900">
   <br>
-  <sub>Design mockup</sub>
+  <sub>Diagnostics tab with the built-in demo (example data)</sub>
 </p>
 
 ## The problem
@@ -36,22 +37,29 @@ report you can send straight to your ISP.
 
 ## What it does
 
-### Guided diagnostics with evidence levels
+### Diagnostics with evidence levels
 
-A wizard checks every segment of the path: computer, Wi-Fi or cable, router, ISP, internet and
+A scan checks every segment of the path: computer, Wi-Fi or cable, router, ISP, internet and
 services such as DNS and HTTPS. Every finding comes with a confidence level (**certain**,
-**strong**, **circumstantial**) and a "Why do we think so?" view that links to the raw
-measurements. When something cannot be determined from your computer, MyNetDiag says so instead of
-guessing.
+**strong**, **circumstantial**), a "Why do we think so?" view that links to the raw measurements,
+and suggested next steps. When something cannot be determined from your computer, MyNetDiag says
+so instead of guessing.
 
 It also avoids the classic false alarms: routers that rate-limit ICMP, operating-system permission
 blocks that look like outages, a laptop going to sleep, or a network switch in the middle of a test.
 
-<p align="center">
-  <img src="docs/mockups/02-diagnostics.svg" alt="Diagnostics screen: path segments with evidence levels, a flow test heatmap and the main finding" width="900">
-  <br>
-  <sub>Design mockup</sub>
-</p>
+There are two scans:
+
+- **Quick scan** (up to 3 minutes): the local connection, the router, loss and latency to the
+  internet, the flow test and DNS.
+- **Full diagnostics**: the Quick scan plus
+  - **DNS tests** for your resolvers, 1.1.1.1 and 8.8.8.8: plain DNS, DNS over TLS, HTTPS and QUIC,
+    cached and uncached lookups, interception, NXDOMAIN rewriting, DNSSEC and large answers;
+  - **network tests**: the router's UPnP, NAT-PMP and PCP answers (read-only), carrier-grade or
+    double NAT, the router's own DNS, path MTU black holes, IPv4 against IPv6, TLS interception,
+    QUIC, blocked outgoing ports and captive portals.
+
+The same scans run from the command line: `mynetdiag scan` and `mynetdiag scan --full`.
 
 ### Flow test: catch per-connection black holes
 
@@ -63,53 +71,114 @@ The flow test sends small probes over many source ports, repeats them, and shows
 heatmap. Dead flows show up as clear stripes, and a statistical test tells them apart from random
 loss. Then MyNetDiag traces the dead flow's own path to see how far its packets get.
 
-### Live monitors and charts
+<p align="center">
+  <img src="docs/screenshots/flow-test.png" alt="Diagnostics demo: the flow test heatmap with dead flows and the findings" width="900">
+  <br>
+  <sub>Flow test in the demo run</sub>
+</p>
+
+### Wi-Fi
+
+The Wi-Fi tab shows the connection (signal, noise, SNR, rate, channel, band, width, standard,
+security) with a good, fair or weak badge, the signal over time with roaming and disconnects, and,
+on request, nearby networks by channel with a suggested quieter channel. A Wi-Fi monitor records
+the signal every 10 seconds without sending a single packet.
+
+<p align="center">
+  <img src="docs/screenshots/wifi.png" alt="Wi-Fi tab on synthetic data: the connection and the signal over a week with roaming and disconnects" width="900">
+  <br>
+  <sub>Wi-Fi tab on a synthetic week of data</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/wifi-nearby.png" alt="Wi-Fi tab: nearby networks on the 5 GHz band with a channel chart, a table and a suggested quieter channel (synthetic scan)" width="900">
+  <br>
+  <sub>Nearby networks (synthetic scan)</sub>
+</p>
+
+### Speed and bufferbloat
+
+The speed test measures download, upload and latency idle and under load, and grades the
+bufferbloat from A to F. It runs against Cloudflare by default, or M-Lab's nearest ndt7 server, or
+a server of your own. Before the first test it explains what the server sees (M-Lab publishes every
+result with your IP address) and asks for consent. It stays off on metered connections, has daily
+data limits, and pauses the other monitors so its own load never reaches their charts.
+
+<p align="center">
+  <img src="docs/screenshots/speed-test.png" alt="Speed test in the Tools tab with the consent notice and the recent tests with their bufferbloat grades" width="900">
+  <br>
+  <sub>Speed test with synthetic recent tests</sub>
+</p>
+
+### Monitors, history and alerts
 
 Keep an eye on your connection in the background: DNS response time, packet loss, round-trip time,
-ping, HTTP, Wi-Fi signal and more. You choose the targets and the intervals.
+ping, HTTP, Wi-Fi signal, speed and bufferbloat. Start from a template or choose your own targets
+and intervals.
 
 - Charts show latency with its spread (median and percentile band), plus timeouts per minute.
 - Zoom in, compare with the previous period, and see events and your own notes on the timeline.
-- Alerts such as "loss above 5% for 3 minutes" or "DNS p95 above 200 ms".
+- Alerts such as "loss above 5% for 3 minutes" or "DNS p95 above 200 ms", with a system
+  notification and, if you want, an automatic Full diagnostics run.
+- The History tab shows an availability calendar (day by hour) and a timeline of alerts, scans
+  and your own notes.
 - Export to CSV or JSON. Save any chart as PNG or SVG, or copy it to the clipboard.
 
 <p align="center">
-  <img src="docs/mockups/03-monitors.svg" alt="Monitors screen: list of monitors with status, a DNS latency chart with a percentile band and a monitor editor" width="900">
+  <img src="docs/screenshots/monitors.png" alt="Monitors tab on synthetic data: the list of monitors and a latency chart with a percentile band" width="900">
   <br>
-  <sub>Design mockup</sub>
+  <sub>Monitors tab on a synthetic week of data</sub>
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/history.png" alt="History and events tab on synthetic data: a calendar and a timeline of alerts and events" width="900">
+  <br>
+  <sub>History and events on the same synthetic week</sub>
+</p>
+
+### Tools
+
+Ping, traceroute and MTR, DNS queries (including DoT, DoH and DoQ), a TCP port check, HTTP timing
+and "who is answering me", each with Stop and "Copy results". A tool's settings can be saved as a monitor.
 
 ### Comparison experiments
 
 The fastest way to find a culprit is to change one thing and measure again. MyNetDiag guides you
 through it: cable instead of Wi-Fi, a different network such as a phone hotspot, a different router,
 or plugging straight into the modem. It runs the same test suite after each change and lines up
-the results in a comparison matrix.
+the results in a comparison matrix with automatic conclusions.
 
 Every run carries a network fingerprint, so results from two different networks are never compared
 by accident. Before anything that wipes the evidence, such as a router restart, it offers to save it
 first.
 
 <p align="center">
-  <img src="docs/mockups/04-comparisons.svg" alt="Comparisons screen: a matrix of five test runs under different conditions with automatic conclusions" width="900">
+  <img src="docs/screenshots/comparisons.png" alt="Comparisons tab demo: a matrix of test runs under different conditions with automatic conclusions" width="900">
   <br>
-  <sub>Design mockup</sub>
+  <sub>Comparisons tab with the built-in demo</sub>
 </p>
 
 ### A report your ISP can act on
 
-One click turns your results into a support ticket: a plain-language summary, a technical section
-for the network team, the evidence, the key charts and a timeline. Export it as PDF, HTML or
-Markdown, or copy a short version into the support chat. You choose what to hide (local addresses,
-MAC addresses, Wi-Fi name, public IP).
+One click turns a scan or an experiment into a support ticket: a plain-language summary, a
+technical section for the network team, the evidence, the comparison matrix and a timeline, in
+English or Polish whatever the app's language. Save it as PDF, HTML or Markdown, or copy a short
+version into the support chat. You choose what to hide (local addresses, MAC addresses, Wi-Fi name,
+public IP).
 
-For a friend or an IT person, save an **evidence bundle**: one `.zip` file with the data, charts and
-report, which opens back in MyNetDiag.
+For a friend or an IT person, save an **evidence bundle**: one `.zip` file with the data and the
+report, which opens back in MyNetDiag read-only.
+
+<p align="center">
+  <img src="docs/screenshots/report.png" alt="Reports tab: preview of the ISP report for the demo run" width="900">
+  <br>
+  <sub>Report preview for the demo run</sub>
+</p>
 
 ## Why MyNetDiag
 
 - **No root or admin rights.** Every core test runs as a normal user. Advanced extras are optional.
-- **Cross-platform.** macOS first, then Windows and Linux.
+- **Cross-platform.** macOS today, Windows and Linux next.
 - **Private by design.** No telemetry. Your measurements stay in a local database on your computer
   and leave it only when you export or send a report. Every external service the app talks to is
   listed and can be turned off.
@@ -118,7 +187,7 @@ report, which opens back in MyNetDiag.
 - **Good network citizen.** A global packet budget keeps the probes light, and nothing scans other
   people's networks.
 - **Open source** under MIT or Apache-2.0, at your option.
-- **Your language.** English and Polish from day one, and a new translation needs no code
+- **Your language.** English and Polish, and a new translation needs no code
   ([how to translate](docs/TRANSLATING.md)).
 
 ## How it works
@@ -137,16 +206,15 @@ a local SQLite database, and the interface draws them with Apache ECharts. The f
 
 ## Platforms and status
 
-| Platform | Plan                                                       |
-| -------- | ---------------------------------------------------------- |
-| macOS    | First target                                               |
-| Windows  | Builds and runs tests in CI today; full support before 1.0 |
-| Linux    | Builds and runs tests in CI today; full support before 1.0 |
+| Platform | Status                                                                              |
+| -------- | ----------------------------------------------------------------------------------- |
+| macOS    | Every feature works when built from source. No signed release yet                   |
+| Windows  | Builds and passes the tests in CI. Full platform support and an installer come next |
+| Linux    | Builds and passes the tests in CI. Full platform support and packages come next     |
 
-Today the repository holds the application skeleton and the results of the first technical spikes
-(see [docs/adr/](docs/adr/)). Next comes the measurement core with a command-line version, then the
-diagnostics screens, monitoring, experiments and the ISP report. The roadmap with milestones is in
-[docs/PLAN.md](docs/PLAN.md).
+Next on the roadmap: full Windows and Linux support, notarized and signed releases with automatic
+updates, long-running tests on all three systems, and version 1.0. The roadmap is in
+[docs/PLAN.md](docs/PLAN.md), and every design decision is recorded in [docs/adr/](docs/adr/).
 
 ## Tech stack
 
@@ -170,22 +238,29 @@ Then:
 ```bash
 npm ci                    # UI dependencies and the Tauri CLI
 npm run tauri dev         # run the app in development mode
-npm run tauri build       # build an installer package
+npm run tauri build       # build the app bundle (unsigned)
 npm test                  # UI tests
 cargo test --workspace    # Rust tests
+cargo run -p mynetdiag-cli -- scan        # the command-line Quick scan (add --full)
 ```
 
-To measure test coverage ([ADR 024](docs/adr/024-test-coverage.md)):
+On macOS the app asks for **Location** access to read the Wi-Fi network's name (macOS hides it from
+apps without it) and for **Local Network** access to reach your router. Both are optional: without
+them the app still measures, and it says what it cannot see.
+
+Want to look around without measuring your own network? The Diagnostics and Comparisons tabs have
+a built-in demo, and the Reports tab can make a report from it. For the Monitors, History and Wi-Fi
+tabs, build a debug bundle and seed an empty data folder with a generated week of synthetic data
+(macOS):
 
 ```bash
-npm run test:coverage                        # UI, report in target/coverage/ui
-rustup component add llvm-tools             # once
-cargo install cargo-llvm-cov --locked        # once
-cargo llvm-cov --workspace --html            # Rust, report in target/llvm-cov/html
+npm run tauri build -- --debug --bundles app
+mkdir -p /tmp/mynetdiag-demo
+MYNETDIAG_DATA_DIR=/tmp/mynetdiag-demo target/debug/mynetdiag-app --monitors-seed-week
+open -n --env MYNETDIAG_DATA_DIR=/tmp/mynetdiag-demo target/debug/bundle/macos/MyNetDiag.app
 ```
 
-At this stage the app opens with its navigation, themes and language switch, but the tabs are
-still empty.
+A database seeded this way never runs its monitors.
 
 ## Contributing
 

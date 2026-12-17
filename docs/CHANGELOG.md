@@ -4,6 +4,17 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### README refresh after stage 6 (2026-12-17)
+
+- README: the status says every feature works on macOS when built from source (no release yet;
+  Windows and Linux in stage 7). New sections on Full diagnostics (DNS and network tests), Wi-Fi,
+  the speed test and bufferbloat, and the Tools tab; updated monitors, history, report and platform
+  table; how to try the demos and the synthetic week without measuring a real network.
+- The design mockups in the README are replaced by screenshots in `docs/screenshots/`, taken in
+  English from the built-in demos and a throwaway synthetic database (the seeded week plus
+  hand-written speed tests), never from a real network. Overview and Connection are not pictured
+  because they always show the live connection. The mockups stay in `docs/mockups/`.
+
 ### S21, part 2: router, route and service tests (2026-12-17)
 
 - `mynetdiag_probe::net_checks` (ADR 026 §8), a step of the Full diagnostics next to the DNS
