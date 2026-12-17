@@ -21,17 +21,21 @@ export interface SignalLabels {
   formatTime(ms: number): string;
 }
 
-/** `[t0, v0, t1, v1, …]`, a missing value as NaN. */
+/** Points further apart than this are not joined: a sleep or a pause is a gap, not a line. */
+export const MAX_GAP_MS = 5 * 60_000;
+
+/** `[t0, v0, t1, v1, …]`, a missing value as NaN, and a NaN break across every gap. */
 export function interleave(
   points: readonly SignalPoint[],
   pick: (p: SignalPoint) => number | null,
 ) {
-  const data = new Float64Array(points.length * 2);
+  const out: number[] = [];
   points.forEach((p, i) => {
-    data[2 * i] = p.t;
-    data[2 * i + 1] = pick(p) ?? NaN;
+    const previous = points[i - 1];
+    if (previous && p.t - previous.t > MAX_GAP_MS) out.push(previous.t + 1, NaN);
+    out.push(p.t, pick(p) ?? NaN);
   });
-  return data;
+  return Float64Array.from(out);
 }
 
 /** The signal over time (B2): RSSI and noise, with the fair and weak thresholds. */

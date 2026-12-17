@@ -3,7 +3,8 @@
 //!
 //! One Wi-Fi monitor every 10 s: a signal around −58 dBm that worsens in the evenings, the
 //! computer roaming to a second access point (channel 149) every evening and back in the morning,
-//! one hour of weak signal on the second day (with a signal alert), and a short disconnect a day.
+//! one hour of weak signal on the second day, a −75 dBm signal alert rule (not replayed, so it
+//! raises nothing in the synthetic database), and a short disconnect a day.
 //! Samples skip the seed's gaps, like the other monitors.
 
 use mynetdiag_core::monitor::MonitorConfig;

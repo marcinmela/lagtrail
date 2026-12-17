@@ -235,7 +235,9 @@ impl FindingId {
             | ProbesBlocked
             | DirectionUndetermined => Kind::Warning,
             ThroughVpn | GatewayIgnoresPing | IcmpFiltered | IcmpSplitIntoFlows
-            | HopRateLimited | SilentHops | WifiPowerSave | WifiRoamedDuringRun => Kind::Note,
+            | HopRateLimited | SilentHops | WifiPowerSave | WifiRoamedDuringRun | SlowWifiLink => {
+                Kind::Note
+            }
             LossOnThisComputer
             | RepliesLost
             | PathEndsAfterHop
@@ -245,9 +247,7 @@ impl FindingId {
             | LossOnWifiLink => Kind::Location,
             NoConnection | GatewayUnreachable | GatewayLoss | InternetUnreachable
             | TrafficRestricted | FlowDependentLoss | RandomLoss | SystemDnsFailing
-            | OneDnsServerFailing | DnsBlocked | DnsIntercepted | WeakWifiSignal | SlowWifiLink => {
-                Kind::Problem
-            }
+            | OneDnsServerFailing | DnsBlocked | DnsIntercepted | WeakWifiSignal => Kind::Problem,
             NoProblemFound => Kind::Healthy,
         }
     }

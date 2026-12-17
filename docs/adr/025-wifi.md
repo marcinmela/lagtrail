@@ -62,9 +62,11 @@ finds MACs by shape.
   within ADR 019's 10 MiB per day for the soak set. _Rejected:_ a migration with Wi-Fi columns or a
   Wi-Fi aggregate table; it would collide with S21/S22's migrations for little gain, and the tab's
   week view needs only the RSSI.
-- Every Monitors-tab consumer that assumed milliseconds was checked: the chart's unit is the
-  kind's (`valueUnit`: dBm for Wi-Fi), its axis starts below the lowest negative value instead of
-  at zero, compared monitors are always of one kind, and the failures chart stays at zero.
+- The Monitors-tab consumers that assumed milliseconds, found by looking at the seeded week: the
+  chart's unit is the kind's (`valueUnit`: dBm for Wi-Fi), its axis starts below the lowest
+  negative value instead of at zero, the list's sparkline scales negative values between their
+  extremes (it drew nothing before), compared monitors are always of one kind, and the failures
+  chart stays at zero.
 
 ### 3. The signal alert is "below the threshold"
 
@@ -158,7 +160,7 @@ rules work in the CLI too.
 | ------------------------ | -------- | ---------------------------------------------------------------------------------- | --------------------------------------------- |
 | `weak_wifi_signal` (B2)  | problem  | over Wi-Fi, weaker RSSI < −75 dBm and/or lower SNR < 15 dB                         | strong with both, circumstantial with one     |
 | `loss_on_wifi_link`      | location | `gateway_loss` and `weak_wifi_signal`, loss ≥ 30 %                                 | strong; suspect: local link; next: cable      |
-| `slow_wifi_link` (B5)    | problem  | over Wi-Fi, fastest gateway ping ≥ 10 ms and median ≥ 30 ms                        | circumstantial; suspects: link, router LAN    |
+| `slow_wifi_link` (B5)    | note     | over Wi-Fi, fastest gateway ping ≥ 10 ms and median ≥ 30 ms                        | circumstantial; next: a cable, the channel    |
 | `wifi_power_save` (B6)   | note     | over Wi-Fi, fastest < 5 ms, ≥ 30 % of pings ≥ 20 ms, slowest ≤ 320 ms, loss ≤ 10 % | circumstantial (ten pings are a small sample) |
 | `wifi_roamed_during_run` | note     | the BSSID changed during the run                                                   | certain (observed)                            |
 
@@ -168,7 +170,10 @@ rules work in the CLI too.
   `gateway_rtt_median`, `gateway_rtt_max`, `gateway_slow_share`; a new value kind `Measure` (dBm,
   dB, ms, the unit in the message). New next steps: `move_closer`, `check_wifi_channel`.
 - B5 proper (Wi-Fi against a cable on the same router) is S18's experiment; the rule only says the
-  radio link to the router is slow and a cable decides.
+  radio link to the router is slow and a cable decides. It is a **note**, not a problem: many
+  routers answer pings slowly while forwarding traffic fine (§8.4), ten pings are a small sample,
+  and its thresholds have not met a real radio yet. _Decision for the maintainer:_ promote it to a
+  problem once live data supports the thresholds.
 - **Fixtures:** `original-session.json` and `original-experiment.json` get synthetic names
   (`ExampleNet-5G` at home, `Neighbour-1` on the other network), RFC 7042 access points and a good
   signal; the original diagnosis is unchanged (flow-dependent loss, certain). The new
@@ -206,7 +211,7 @@ rules work in the CLI too.
   per band, the table, and the suggestion.
 - **Synthetic mode:** on a database seeded with `--monitors-seed-week` (ADR 020) the tab shows a
   synthetic connection and scan and the seed's Wi-Fi monitor (a week with evening roaming, a weak
-  hour with a signal alert, a 40 s disconnect a day). This is how the tab is developed and pictured
+  hour, a −75 dBm signal alert rule that the seed does not replay, a 40 s disconnect a day). This is how the tab is developed and pictured
   without the real network.
 
 ### 10. Not in S20

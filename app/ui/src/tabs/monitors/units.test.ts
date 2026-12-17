@@ -13,6 +13,7 @@ import {
 } from './editorForm';
 import { autoName, intervalText, monitorState, valueUnit } from './format';
 import { defaultRule } from './AlertRules';
+import { sparkPath } from './Sparkline';
 import { chartRows, type AggSeries } from './series';
 import { anchorTime } from './MonitorsPage';
 import { alertMetrics, type MonitorView } from './types';
@@ -279,11 +280,44 @@ describe('the Wi-Fi monitor (S20)', () => {
     expect(defaultRule(3)).toMatchObject({ metric: 'failures', threshold: 5 });
   });
 
+  it('draws a sparkline of negative values between their extremes', () => {
+    const signal = { ...spark([6, 6, 6], [0, 0, 0]), p50: Float64Array.from([-60, -70, -80]) };
+    const path = sparkPath(signal, 0, 180_000, 60, 20);
+    expect(path.startsWith('M0.0 ')).toBe(true);
+    const ys = path
+      .split(/[ML]/)
+      .filter(Boolean)
+      .map((p) => Number(p.trim().split(' ')[1]));
+    // The strongest signal is highest (smallest y), the weakest near the bottom.
+    expect(ys[0]).toBeLessThan(ys[1]!);
+    expect(ys[1]).toBeLessThan(ys[2]!);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(19);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(1);
+  });
+
   it('draws negative values below zero', () => {
     const option = latencyOption([], [], { from: 0, to: 1 }, labels, false) as {
       yAxis: { min: (e: { min: number }) => number };
     };
     expect(option.yAxis.min({ min: -83 })).toBe(-90);
+    // The p10–p90 band stacks on p10 even when it is negative.
+    const banded = latencyOption(
+      [
+        {
+          id: 1,
+          name: 'Wi-Fi',
+          color: '#000',
+          rows: chartRows(spark([6], [0]), 10_000),
+          primary: true,
+        },
+      ],
+      [],
+      { from: 0, to: 60_000 },
+      labels,
+      false,
+    ) as { series: { id?: string; stackStrategy?: string }[] };
+    const band = banded.series.filter((s) => s.id === '1:p10' || s.id === '1:band');
+    expect(band.map((s) => s.stackStrategy)).toEqual(['all', 'all']);
     expect(option.yAxis.min({ min: 12 })).toBe(0);
   });
 });

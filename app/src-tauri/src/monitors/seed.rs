@@ -224,7 +224,16 @@ pub fn seed(store: &mut Store, now: i64, days: i64) -> Result<SeedReport, SeedEr
         }
     }
 
-    let mut samples = 0u64;
+    // S20: the Wi-Fi monitor, after the others so their indexes stay, and before the days are
+    // aggregated (the writer aggregates only from shortly before its watermark).
+    let (_, wifi_samples) = super::seed_wifi::seed(
+        store,
+        from,
+        now,
+        created,
+        &[(sleep.start, sleep.end), (change.start, change.end)],
+    )?;
+    let mut samples = wifi_samples;
     let mut rng = Rng(0x5EED_0016);
     let mut day_start = from;
     while day_start < now {
@@ -263,15 +272,6 @@ pub fn seed(store: &mut Store, now: i64, days: i64) -> Result<SeedReport, SeedEr
         store.aggregate(day_end)?;
         day_start = day_end;
     }
-    // S20: the Wi-Fi monitor, after the others so their indexes stay.
-    let (_, wifi_samples) = super::seed_wifi::seed(
-        store,
-        from,
-        now,
-        created,
-        &[(sleep.start, sleep.end), (change.start, change.end)],
-    )?;
-    samples += wifi_samples;
     store.aggregate(now)?;
     let alerts =
         super::seed_history::seed(store, &ids, from, now, &dns_incident_span(&dns_incident))?;
@@ -474,6 +474,22 @@ mod tests {
         let n: u32 = rows.iter().map(|r| r.n).sum();
         assert!(f64::from(lost) / f64::from(n) > 0.3, "{lost}/{n}");
         assert!(rows.iter().filter_map(|r| r.p50).all(|p50| p50 > 20.0));
+
+        // S20: the Wi-Fi monitor is aggregated like the others (its signal is negative).
+        let wifi = monitors.iter().find(|m| m.kind == "wifi").unwrap().id;
+        let Series::Agg { rows, .. } = store
+            .series(
+                wifi,
+                NOW - 3 * HOUR,
+                NOW - 2 * HOUR,
+                mynetdiag_store::Resolution::Agg(Level::Minute),
+            )
+            .unwrap()
+        else {
+            panic!("aggregates")
+        };
+        assert!(rows.len() >= 50, "{}", rows.len());
+        assert!(rows.iter().filter_map(|r| r.p50).all(|p50| p50 < -40.0));
 
         // Seeding again is refused.
         assert!(matches!(seed(&mut store, NOW, 1), Err(SeedError::NotEmpty)));

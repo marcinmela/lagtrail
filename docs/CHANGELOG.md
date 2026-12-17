@@ -18,8 +18,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   `meta`; nothing to measure (Wi-Fi off, no Wi-Fi, not connected, not supported) is `skipped`, never
   a failure. The Monitors tab offers it (dBm axis), "Gaming / video" and "ISP complaint" include it
   on macOS. New alert metric `signal-p50`, bad **below** its threshold (default −75 dBm).
-- Diagnosis: a Radio stage after DNS with `weak_wifi_signal`, `loss_on_wifi_link`, `slow_wifi_link`,
-  `wifi_power_save` and `wifi_roamed_during_run`; a run over Wi-Fi records the radio at its start
+- Diagnosis: a Radio stage after DNS with `weak_wifi_signal` (problem), `loss_on_wifi_link` (location)
+  and the notes `slow_wifi_link`, `wifi_power_save` and `wifi_roamed_during_run`; a run over Wi-Fi records the radio at its start
   and end (no identifiers). New fixture `fixtures/weak-wifi-session.json`; the original session is
   still certain flow-dependent loss.
 - Network fingerprint: SSIDs and the BSSID of the default route's Wi-Fi. Different names are
@@ -29,8 +29,10 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   fields are replaced whole, unpadded MACs match padded ones; the environment names the Wi-Fi
   network. The "no identifiers" test covers SSIDs and BSSIDs. Screenshots mask Wi-Fi names.
 - The synthetic week (`--monitors-seed-week`) gets a Wi-Fi monitor (evening roaming, a weak hour
-  with a signal alert, a daily disconnect), and a seeded database shows a synthetic connection and
+  with a signal alert rule, a daily disconnect), and a seeded database shows a synthetic connection and
   scan. No store migration.
+- Monitors tab fixes found on the seeded week: the list's sparkline draws negative values (it drew
+  nothing), and the p10–p90 band stacks on a negative p10 (ECharts stacked it at zero).
 - Live on the development Mac (Wi-Fi switched off, on cable): the tab shows "Wi-Fi is switched
   off", the monitor stores `skipped`/`wifi-off`, a scan is refused cleanly. The connected state,
   the Location prompt and a real scan were not observed live (ADR 025, Verification).

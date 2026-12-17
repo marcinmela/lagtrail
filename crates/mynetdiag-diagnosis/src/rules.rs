@@ -649,10 +649,10 @@ pub static RULES: &[Rule] = &[
             Strong,
         )
     },
-    // B5: even the fastest ping to the router is slow over Wi-Fi. The router itself can be slow
-    // to answer pings too, so it stays a suspect until a cable is tried.
+    // B5: even the fastest ping to the router is slow over Wi-Fi. A note, not a problem: many
+    // routers answer pings slowly while forwarding traffic fine (§8.4), and ten pings are a small
+    // sample. A cable to the same router decides.
     Rule {
-        suspects: &[S::LocalLink, S::RouterLan],
         next: &[N::TryCable, N::CheckWifiChannel],
         show: &[GatewayRttMax],
         ..rule(

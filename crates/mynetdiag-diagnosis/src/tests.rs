@@ -397,7 +397,7 @@ fn loss_to_the_router_over_a_weak_signal_points_at_the_radio() {
 }
 
 #[test]
-fn power_save_is_a_note_and_a_slow_link_a_problem() {
+fn power_save_and_a_slow_link_are_notes() {
     // B6: fast minimum, many pings around a beacon interval, nothing lost.
     let power_save = on_wifi()
         .with(GatewayRttMin, Measure(2.1))
@@ -420,11 +420,11 @@ fn power_save_is_a_note_and_a_slow_link_a_problem() {
         .with(GatewayRttMax, Measure(120.0))
         .with(GatewaySlowShare, Share(0.9));
     let d = evaluate_builtin(&slow);
-    let main = d.main_finding().unwrap();
-    assert_eq!(
-        (main.id, main.level),
-        (FindingId::SlowWifiLink, Level::Circumstantial)
-    );
+    let note = d.finding(FindingId::SlowWifiLink).expect("a slow link");
+    assert_eq!((note.kind, note.level), (Kind::Note, Level::Circumstantial));
+    assert!(note.next.contains(&Next::TryCable));
+    // A router slow to answer pings is not a fault on its own (§8.4).
+    assert_eq!(d.main_finding().unwrap().id, FindingId::NoProblemFound);
     assert!(!has(&d, FindingId::WifiPowerSave));
 }
 

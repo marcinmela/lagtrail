@@ -9,7 +9,7 @@ import type { CatalogSource } from '../../i18n';
 import { bundledCatalog } from '../../i18n/bundled';
 import { Root } from '../../Root';
 import { useShellStore } from '../../state/shellStore';
-import { channelOption, channelSpan, signalOption } from './chartOptions';
+import { channelOption, channelSpan, interleave, signalOption } from './chartOptions';
 import { summarize } from './format';
 import type { Connection, Neighbour, WifiHistory, WifiScan, WifiStatus } from './types';
 
@@ -246,6 +246,13 @@ describe('Wi-Fi charts', () => {
     expect(option.series.map((s) => s.name)).toEqual(['Signal', 'Noise']);
     expect(Array.from(option.series[0]!.data.slice(0, 2))).toEqual([at - 60_000, -60]);
     expect(option.series[0]!.markLine!.data.map((d) => d.yAxis)).toEqual([-67, -75]);
+    // Points 30 s apart join; a longer gap breaks the line.
+    expect(option.series[0]!.data.length).toBe(6);
+    const gap = interleave(
+      [history.points[0]!, { ...history.points[1]!, t: at + 3_600_000 }],
+      (p) => p.rssiDbm,
+    );
+    expect(Array.from(gap)).toEqual([at - 60_000, -60, at - 59_999, NaN, at + 3_600_000, -62]);
   });
 
   it('spans each network over its channels and masks names on request', () => {
