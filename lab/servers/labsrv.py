@@ -568,6 +568,9 @@ def igd_handler(wan):
 def ssdp_server(listen):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    # The wildcard on purpose: the search arrives both on the multicast group and unicast to the
+    # router's address, and Linux delivers only one of them to a socket bound to either. This
+    # runs inside the lab router's own network namespace, which has no other interfaces.
     sock.bind(("0.0.0.0", 1900))
     membership = socket.inet_aton(SSDP_GROUP) + socket.inet_aton(listen)
     sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
