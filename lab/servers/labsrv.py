@@ -12,6 +12,9 @@
             dns-intercept resolver on the router, and resolvers that are slow, rewrite NXDOMAIN
             or do not validate DNSSEC
   portal  the captive portal's HTTP server (captive-portal scenario)
+  igd     a home router's UPnP Internet Gateway Device (SSDP, its description and SOAP control),
+            NAT-PMP and PCP, reporting --wan as its WAN address (router-igd scenario; S21)
+  https   an HTTPS server with any certificate, answering every path (tls-intercept scenario)
 
 Every server binds its sockets, then creates the file given with --ready, then serves until it
 is killed. Every client connection has a timeout, so a stuck client cannot pin a thread.
@@ -114,7 +117,13 @@ class QuietHandler(http.server.BaseHTTPRequestHandler):
 
 class WebHandler(QuietHandler):
     def do_GET(self):
-        if self.path == "/small":
+        if self.path == "/generate_204":
+            # The connectivity check of Android and Chrome OS (G4): 204 and no body.
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.send_header("Connection", "close")
+            self.end_headers()
+        elif self.path == "/small":
             self.reply(200, SMALL_BODY)
         elif self.path == "/big":
             self.reply(200, b"x" * BIG_BODY_LEN)
@@ -487,6 +496,118 @@ def dns_servers(address, resolver, port=53, tls=None):
     return servers
 
 
+
+# --- a home router: UPnP IGD, NAT-PMP, PCP (S21) -----------------------------------------------
+# Every value is synthetic: the ExampleNet EX-1000 does not exist.
+
+SSDP_GROUP = "239.255.255.250"
+IGD_HTTP_PORT = 5000
+IGD_TYPE = "urn:schemas-upnp-org:device:InternetGatewayDevice:1"
+WAN_IP = "urn:schemas-upnp-org:service:WANIPConnection:1"
+WAN_COMMON = "urn:schemas-upnp-org:service:WANCommonInterfaceConfig:1"
+STARTED = time.monotonic()
+
+
+def igd_description():
+    return f"""<?xml version="1.0"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>1</minor></specVersion>
+<device><deviceType>{IGD_TYPE}</deviceType><friendlyName>ExampleNet Router</friendlyName>
+<manufacturer>ExampleNet</manufacturer><modelName>EX-1000</modelName><modelNumber>1.0</modelNumber>
+<UDN>uuid:00000000-0000-0000-0000-000000000001</UDN>
+<serviceList><service><serviceType>{WAN_COMMON}</serviceType>
+<serviceId>urn:upnp-org:serviceId:WANCommonIFC1</serviceId><controlURL>/ctl/CmnIfCfg</controlURL>
+<eventSubURL>/evt/CmnIfCfg</eventSubURL><SCPDURL>/WANCfg.xml</SCPDURL></service></serviceList>
+<deviceList><device><deviceType>urn:schemas-upnp-org:device:WANDevice:1</deviceType>
+<deviceList><device><deviceType>urn:schemas-upnp-org:device:WANConnectionDevice:1</deviceType>
+<serviceList><service><serviceType>{WAN_IP}</serviceType>
+<serviceId>urn:upnp-org:serviceId:WANIPConn1</serviceId><controlURL>/ctl/IPConn</controlURL>
+<eventSubURL>/evt/IPConn</eventSubURL><SCPDURL>/WANIPCn.xml</SCPDURL></service></serviceList>
+</device></deviceList></device></deviceList></device></root>
+"""
+
+
+def igd_handler(wan):
+    class Handler(QuietHandler):
+        def do_GET(self):
+            if self.path == "/rootDesc.xml":
+                body = igd_description().encode()
+                self.reply(200, body, [("Content-Type", "text/xml")])
+            else:
+                self.reply(404, b"not found\n")
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(min(max(length, 0), 65536))
+            action = self.headers.get("SOAPAction", "").strip('"').split("#")[-1]
+            uptime = int(time.monotonic() - STARTED) + 3600
+            values = {
+                ("/ctl/IPConn", "GetExternalIPAddress"): {"NewExternalIPAddress": wan},
+                ("/ctl/IPConn", "GetStatusInfo"): {
+                    "NewConnectionStatus": "Connected",
+                    "NewLastConnectionError": "ERROR_NONE",
+                    "NewUptime": str(uptime),
+                },
+                ("/ctl/CmnIfCfg", "GetTotalBytesReceived"): {"NewTotalBytesReceived": "123456"},
+                ("/ctl/CmnIfCfg", "GetTotalBytesSent"): {"NewTotalBytesSent": "654321"},
+            }.get((self.path, action))
+            if values is None:
+                self.reply(500, b"unknown action\n")
+                return
+            service = WAN_IP if self.path == "/ctl/IPConn" else WAN_COMMON
+            fields = "".join(f"<{k}>{v}</{k}>" for k, v in values.items())
+            body = (
+                '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">'
+                f'<s:Body><u:{action}Response xmlns:u="{service}">{fields}</u:{action}Response>'
+                "</s:Body></s:Envelope>"
+            ).encode()
+            self.reply(200, body, [("Content-Type", 'text/xml; charset="utf-8"')])
+
+    return Handler
+
+
+def ssdp_server(listen):
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("0.0.0.0", 1900))
+    membership = socket.inet_aton(SSDP_GROUP) + socket.inet_aton(listen)
+    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
+    answer = (
+        "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=120\r\nEXT:\r\n"
+        f"LOCATION: http://{listen}:{IGD_HTTP_PORT}/rootDesc.xml\r\n"
+        "SERVER: ExampleNet/1.0 UPnP/1.1\r\n"
+        f"ST: {IGD_TYPE}\r\nUSN: uuid:00000000-0000-0000-0000-000000000001::{IGD_TYPE}\r\n\r\n"
+    ).encode()
+
+    def serve():
+        while True:
+            data, peer = sock.recvfrom(2048)
+            text = data.decode("ascii", "replace")
+            if text.startswith("M-SEARCH") and (IGD_TYPE in text or "ssdp:all" in text):
+                sock.sendto(answer, peer)
+
+    return serve
+
+
+def natpmp_server(listen, wan):
+    """NAT-PMP (RFC 6886) "external address" and PCP (RFC 6887) ANNOUNCE on port 5351."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind((listen, 5351))
+
+    def serve():
+        while True:
+            data, peer = sock.recvfrom(1100)
+            epoch = int(time.monotonic() - STARTED) + 3600
+            if data[:2] == b"\x00\x00":
+                answer = struct.pack("!BBHI", 0, 128, 0, epoch) + socket.inet_aton(wan)
+            elif len(data) >= 24 and data[0] == 2 and data[1] & 0x7F == 0:
+                answer = struct.pack("!BBBBII", 2, 0x80, 0, 0, 0, epoch) + bytes(12)
+            else:
+                continue
+            sock.sendto(answer, peer)
+
+    return serve
+
+
 # --- main ----------------------------------------------------------------------------------
 
 
@@ -501,12 +622,13 @@ def run(servers, ready):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("role", choices=["inet", "dns", "portal"])
+    parser.add_argument("role", choices=["inet", "dns", "portal", "igd", "https"])
     parser.add_argument("--listen", help="dns/portal: address to listen on")
     parser.add_argument("--port", type=int, help="dns: port (53); portal: port (8080)")
     parser.add_argument("--identity", help="dns: the address resolver.lab.example names")
     parser.add_argument("--cert", help="inet: TLS certificate chain (PEM) for DoT and DoH")
     parser.add_argument("--key", help="inet: the certificate's private key (PEM)")
+    parser.add_argument("--wan", help="igd: the WAN address the router reports")
     parser.add_argument("--no-dnssec", action="store_true", help="dns: do not validate")
     parser.add_argument("--hijack", help="dns: answer nonexistent names with this address")
     parser.add_argument("--delay", type=int, default=0, help="dns: delay every answer (ms)")
@@ -544,6 +666,13 @@ def main():
             uncached_delay_ms=args.uncached_delay,
         )
         servers.extend(dns_servers(args.listen, resolver, args.port or 53))
+    elif args.role == "igd":
+        servers.append(ssdp_server(args.listen))
+        servers.append(http_server(args.listen, IGD_HTTP_PORT, igd_handler(args.wan)))
+        servers.append(natpmp_server(args.listen, args.wan))
+    elif args.role == "https":
+        tls = tls_context(args.cert, args.key)
+        servers.append(https_server(args.listen, args.port or 8443, WebHandler, tls))
     else:
         servers.append(http_server(args.listen, args.port or 8080, PortalHandler))
     run(servers, args.ready)

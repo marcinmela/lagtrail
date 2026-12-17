@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the fault lab's integration tests on Linux, as a user with passwordless sudo:
 # crates/mynetdiag-lab/tests/scenarios.rs (the scenarios themselves, S09),
-# crates/mynetdiag-lab/tests/dns.rs (the DNS scenarios, S21) and
+# crates/mynetdiag-lab/tests/dns.rs (the DNS scenarios, S21),
+# crates/mynetdiag-lab/tests/network.rs (the network scenarios, S21 part 2) and
 # crates/mynetdiag-lab/tests/diagnosis.rs (the diagnosis engine on each scenario, S10). Without
 # arguments it fails unless every lab test of both files ran and passed, so a test that silently
 # stops running is noticed. Arguments go to the test binaries (e.g. a test name filter); then
@@ -14,12 +15,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 sudo -n lab/lab.sh preflight
 files=(crates/mynetdiag-lab/tests/scenarios.rs crates/mynetdiag-lab/tests/dns.rs
-  crates/mynetdiag-lab/tests/diagnosis.rs)
+  crates/mynetdiag-lab/tests/network.rs crates/mynetdiag-lab/tests/diagnosis.rs)
 expected=$(cat "${files[@]}" | grep -c '^#\[ignore = "needs the Linux fault lab')
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 
-cargo test -p mynetdiag-lab --locked --test scenarios --test dns --test diagnosis -- --ignored --test-threads=1 "$@" 2>&1 |
+cargo test -p mynetdiag-lab --locked --test scenarios --test dns --test network --test diagnosis -- --ignored --test-threads=1 "$@" 2>&1 |
   tee "$log"
 
 if [[ $# -eq 0 ]]; then

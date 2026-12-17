@@ -147,6 +147,16 @@ pub enum Scenario {
     DnssecOff,
     /// The ISP drops IP fragments.
     DnsFragments,
+    /// The router answers UPnP, NAT-PMP and PCP, reporting `wan` as its WAN address.
+    RouterIgd { wan: std::net::Ipv4Addr },
+    /// The router runs a DNS resolver of its own that answers after `delay_ms`.
+    RouterDns { delay_ms: u32 },
+    /// The router intercepts HTTPS from the LAN with an untrusted certificate.
+    TlsIntercept,
+    /// The ISP drops these TCP and UDP ports to the web server.
+    PortBlock { tcp: Vec<u16>, udp: Vec<u16> },
+    /// The ISP forwards no IPv6.
+    Ipv6Broken,
 }
 
 /// The name a scenario script uses for a DNS transport.
@@ -189,6 +199,30 @@ impl Scenario {
                 addr::HIJACK4.to_string(),
             ],
             Scenario::DnssecOff => vec!["dnssec-off".into()],
+            Scenario::RouterIgd { wan } => {
+                vec!["router-igd".into(), "--wan".into(), wan.to_string()]
+            }
+            Scenario::RouterDns { delay_ms } => {
+                vec!["router-dns".into(), "--delay".into(), delay_ms.to_string()]
+            }
+            Scenario::TlsIntercept => vec!["tls-intercept".into()],
+            Scenario::PortBlock { ref tcp, ref udp } => {
+                let list = |ports: &[u16]| {
+                    ports
+                        .iter()
+                        .map(u16::to_string)
+                        .collect::<Vec<_>>()
+                        .join(",")
+                };
+                vec![
+                    "port-block".into(),
+                    "--tcp".into(),
+                    list(tcp),
+                    "--udp".into(),
+                    list(udp),
+                ]
+            }
+            Scenario::Ipv6Broken => vec!["ipv6-broken".into()],
             Scenario::DnsFragments => vec!["dns-fragments".into()],
             Scenario::Baseline => return None,
             Scenario::Netem {
@@ -457,6 +491,26 @@ impl Lab {
 }
 
 impl Lab {
+    /// Runs the network tests of `config` on the computer with the `lab-net` binary at
+    /// `net_bin` (in this crate's tests: `env!("CARGO_BIN_EXE_lab-net")`).
+    pub fn net(
+        &self,
+        net_bin: impl AsRef<Path>,
+        config: &mynetdiag_probe::net_checks::NetCheckConfig,
+    ) -> Result<mynetdiag_probe::net_checks::NetCheckReport, LabError> {
+        let json = serde_json::to_string(config).map_err(|e| LabError::new(e.to_string()))?;
+        let output = self.run_in_host(net_bin.as_ref(), [json], Duration::from_secs(60))?;
+        if !output.status.success() {
+            return Err(LabError::new(format!(
+                "lab-net failed ({}): {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr)
+            )));
+        }
+        serde_json::from_slice(&output.stdout)
+            .map_err(|e| LabError::new(format!("lab-net output: {e}")))
+    }
+
     /// Runs `queries` one after another on the computer with the `lab-dig` binary at `dig_bin`
     /// (in this crate's tests: `env!("CARGO_BIN_EXE_lab-dig")`) and returns one result each.
     pub fn dig(
