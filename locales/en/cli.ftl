@@ -16,10 +16,11 @@ cli-usage =
       --json           Print JSON instead of text.
       --no-lan-check   Skip the macOS Local Network permission check.
       --no-public-lookup   Do not ask Cloudflare and Team Cymru for the public address and its network operator.
-      --full           Run the full diagnostics: the Quick scan, then the DNS tests (protocols including DNS over TLS, HTTPS and QUIC, caching, late answers, interception, rewritten errors, DNSSEC, large answers), about one minute more.
+      --full           Run the full diagnostics: the Quick scan, then the DNS tests (protocols including DNS over TLS, HTTPS and QUIC, caching, late answers, interception, rewritten errors, DNSSEC, large answers) and the network tests (the router, path MTU, IPv6, HTTPS, QUIC, outgoing ports, login pages), about one minute more.
 
     The scan asks Cloudflare (1.1.1.1) for the public address and Team Cymru (via DNS) for its network operator, unless --no-public-lookup is given.
     With --full, the DNS tests also ask the system's resolvers, 1.1.1.1 and 8.8.8.8 over TLS and HTTPS, about example.com, random names under .invalid and .com, the root's keys and dnssec-failed.org (a test domain with a broken signature), and 1.1.1.1 for whoami.cloudflare unless --no-public-lookup is given.
+    With --full, the network tests also ask the router (NAT-PMP, PCP and UPnP) for its model, internet address and uptime and query its own DNS server; fetch https://example.com/, https://one.one.one.one/ and https://dns.google/; fetch http://connectivitycheck.gstatic.com/generate_204 (Google's connectivity check) to notice a login page; open QUIC to 1.1.1.1 and 8.8.8.8 on UDP port 443; connect to 1.1.1.1 on TCP ports 80, 443 and 853 and to 8.8.8.8 on 443 and 853; and, with an IPv6 route, connect to 1.1.1.1 and 2606:4700:4700::1111 on port 443.
     If the network changes during the scan, the results are discarded (exit status 3).
     Exit status: 0 done, 1 time limit reached, 3 network changed, 4 network state unreadable, 130 interrupted.
 cli-error-unknown-command = Unknown command: { $command }
