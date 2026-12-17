@@ -4,16 +4,14 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
-### Leaner Claude Code sessions (2026-12-17)
+### Leaner AI assistant setup (2026-12-17)
 
-- Stage sessions grew to 700–800k tokens of context without compacting, and every tool call
-  re-reads all of it. Project settings for Claude Code (`.claude/settings.json`) now compact the
-  context near 350k tokens, and a `SessionStart` hook gives the session its stage notes back after a
-  compaction (`.claude/hooks/after-compact.sh`).
+- The assistant's project settings (`.claude/settings.json`) compact its context near 350k tokens,
+  and a start hook gives the stage notes back after a compaction (`.claude/hooks/after-compact.sh`).
 - `CLAUDE.md`: a Working economy section (stage notes in the untracked `.claude/stage-notes.md`,
-  fewer tool rounds, large docs read by section, Edit over Write, quiet checks, screenshots in a
-  subagent).
-- An Explore subagent on a smaller model for read-only questions about the code
+  fewer tool rounds, large docs read by section, Edit over Write, quiet checks, screenshots checked
+  separately).
+- A read-only Explore helper on a smaller model for questions about the code
   (`.claude/agents/Explore.md`).
 
 ### Test coverage report (2026-12-15)
