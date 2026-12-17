@@ -227,6 +227,27 @@ async fn an_interceptor_answers_port_53_in_the_servers_name() {
 }
 
 #[tokio::test]
+async fn an_interceptor_that_refuses_the_identity_question() {
+    // Ordinary queries work over UDP, but the question only the real server can answer is
+    // refused there (as `whoami.cloudflare` is by a router's forwarder).
+    let s = check(
+        fake(|q| {
+            if q.name == "whoami.example" && !q.transport.encrypted() {
+                answer(q, 5, &[], 1)
+            } else {
+                healthy(q)
+            }
+        }),
+        &ALL,
+    )
+    .await;
+    assert_eq!(s.udp_works(), Some(true));
+    let identity = s.identity.unwrap();
+    assert_eq!(identity.verdict, IdentityVerdict::PlainFailed);
+    assert_eq!(identity.plain_rcode, Some(5));
+}
+
+#[tokio::test]
 async fn identity_is_undetermined_without_an_encrypted_transport() {
     let s = check(fake(healthy), &[Transport::Udp, Transport::Tcp]).await;
     assert_eq!(s.identity.unwrap().verdict, IdentityVerdict::Undetermined);

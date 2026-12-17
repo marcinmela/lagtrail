@@ -220,6 +220,9 @@ pub enum Fact {
     /// Resolvers whose plain DNS is answered by someone else (E5: the identity differs from
     /// the encrypted one's).
     DnsRedirected,
+    /// Resolvers that answer ordinary queries over UDP but not the identity question, which
+    /// they answer inside TLS (E5: an interceptor that cannot answer it).
+    DnsIdentityPlainFailed,
     /// Nonexistent names the system resolvers answered with an address (E6).
     SystemDnsNxdomainRewritten,
     /// Nonexistent names public resolvers answered with NXDOMAIN (E6's control).
@@ -235,7 +238,7 @@ pub enum Fact {
 }
 
 impl Fact {
-    pub const ALL: [Fact; 66] = [
+    pub const ALL: [Fact; 67] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -296,6 +299,7 @@ impl Fact {
         Fact::SystemDnsLate,
         Fact::SystemDnsLateShare,
         Fact::DnsRedirected,
+        Fact::DnsIdentityPlainFailed,
         Fact::SystemDnsNxdomainRewritten,
         Fact::PublicDnsNxdomainKept,
         Fact::SystemDnsNotValidating,
@@ -704,19 +708,27 @@ fn dns_checks(report: &ScanReport, facts: &mut Facts) {
         }
     }
 
-    // E5.
+    // E5. `plain_failed` counts only where ordinary UDP queries work: with port 53 dropped it
+    // is E2's finding, not interception.
     let identities: Vec<_> = checks
         .servers
         .iter()
-        .filter_map(|s| s.identity.as_ref())
-        .filter(|i| i.verdict != IdentityVerdict::Undetermined)
+        .filter_map(|s| s.identity.as_ref().map(|i| (s, i)))
+        .filter(|(_, i)| i.verdict != IdentityVerdict::Undetermined)
         .collect();
     if !identities.is_empty() {
         let redirected = identities
             .iter()
-            .filter(|i| i.verdict == IdentityVerdict::Different)
+            .filter(|(_, i)| i.verdict == IdentityVerdict::Different)
+            .count();
+        let plain_failed = identities
+            .iter()
+            .filter(|(s, i)| {
+                i.verdict == IdentityVerdict::PlainFailed && s.udp_works() == Some(true)
+            })
             .count();
         facts.set(Fact::DnsRedirected, count(redirected), step);
+        facts.set(Fact::DnsIdentityPlainFailed, count(plain_failed), step);
     }
 
     // E6.

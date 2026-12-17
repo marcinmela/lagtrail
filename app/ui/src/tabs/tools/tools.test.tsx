@@ -424,7 +424,7 @@ describe('the other tools', () => {
   it('says why a request cannot become a monitor', async () => {
     const { backend, update } = toolBackend({
       tools_save_monitor: () => {
-        throw { code: 'tools-monitor-unsupported', detail: 'dns-protocol' };
+        throw { code: 'tools-monitor-unsupported', detail: 'dns-server' };
       },
     });
     render(<Root source={source()} backend={backend} />);
@@ -432,13 +432,13 @@ describe('the other tools', () => {
     act(() => useToolsStore.getState().show('dns', 1));
     update(
       run(
-        { ...DEFAULT_FORMS.dns, name: 'example.com', server: '192.0.2.53', protocol: 'tcp' },
+        { ...DEFAULT_FORMS.dns, name: 'example.com', server: '192.0.2.53:5353', protocol: 'tcp' },
         { state: 'failed', failure: { code: 'interrupted' } },
       ),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Turn into a monitor' }));
     expect(
-      await screen.findByText(/DNS monitors ask over UDP: switch the protocol to UDP/),
+      await screen.findByText(/A DNS monitor asks an address on its protocol's port/),
     ).toBeTruthy();
   });
 

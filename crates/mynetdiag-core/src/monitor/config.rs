@@ -373,6 +373,8 @@ impl MonitorConfig {
             // Several requests 200 ms apart, plus the last one's timeout.
             MonitorConfig::Icmp { count: 1, .. } => SECOND,
             MonitorConfig::Icmp { count, .. } => 200 * u64::from(*count) + 2 * SECOND,
+            // A connection (and for DoT, DoH and DoQ a handshake) per query: as HTTP (S21).
+            MonitorConfig::Dns { protocol, .. } if *protocol != Transport::Udp => 10 * SECOND,
             MonitorConfig::Tcp { .. } | MonitorConfig::Dns { .. } => SECOND,
             MonitorConfig::Http { .. } | MonitorConfig::Mtr { .. } => 10 * SECOND,
             MonitorConfig::FlowTest { .. } => 5 * MINUTE,
@@ -501,6 +503,13 @@ mod tests {
             }
         ));
         assert!(!c.to_json().contains("protocol"), "{}", c.to_json());
+        assert_eq!(c.min_interval(), Duration::from_secs(1));
+        // A handshake per query: no faster than HTTP.
+        let dot = MonitorConfig::from_json(
+            r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"dot"}"#,
+        )
+        .unwrap();
+        assert_eq!(dot.min_interval(), Duration::from_secs(10));
     }
 
     #[test]

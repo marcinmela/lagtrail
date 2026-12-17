@@ -16,8 +16,10 @@ cli-usage =
       --json           Wypisz JSON zamiast tekstu.
       --no-lan-check   Pomiń sprawdzanie uprawnienia „Sieć lokalna” w macOS.
       --no-public-lookup   Nie pytaj Cloudflare i Team Cymru o adres publiczny i jego operatora sieci.
+      --full           Uruchom pełną diagnostykę: szybki skan, a potem testy DNS (protokoły, w tym DNS przez TLS, HTTPS i QUIC, pamięć podręczna, spóźnione odpowiedzi, przechwytywanie, podmienione błędy, DNSSEC, duże odpowiedzi), około minuty dłużej.
 
     Skan pyta Cloudflare (1.1.1.1) o adres publiczny, a Team Cymru (przez DNS) o jego operatora sieci, chyba że podano --no-public-lookup.
+    Z --full testy DNS pytają też serwery DNS systemu, 1.1.1.1 i 8.8.8.8 przez TLS i HTTPS o example.com, losowe nazwy w .invalid i .com, klucze strefy głównej i dnssec-failed.org (domenę testową z uszkodzonym podpisem), a 1.1.1.1 o whoami.cloudflare, chyba że podano --no-public-lookup.
     Jeśli sieć zmieni się w trakcie skanu, wyniki są odrzucane (kod wyjścia 3).
     Kod wyjścia: 0 gotowe, 1 przekroczony limit czasu, 3 zmiana sieci, 4 nie udało się odczytać sieci, 130 przerwano.
 cli-error-unknown-command = Nieznane polecenie: { $command }

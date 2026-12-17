@@ -61,8 +61,7 @@ tools-copied = Skopiowano
 tools-monitor = Zamień w monitor
 tools-monitor-saved = Zapisano jako monitor { $id }, wstrzymany. Można go włączyć, gdy będzie dostępna karta Monitory.
 tools-monitor-failed = Nie udało się zapisać monitora.
-tools-monitor-dns-protocol = Monitory DNS pytają przez UDP: zmień protokół na UDP, aby zapisać to zapytanie jako monitor.
-tools-monitor-dns-server = Monitor DNS pyta adres na porcie 53: podaj serwer jako adres bez portu.
+tools-monitor-dns-server = Monitor DNS pyta adres na porcie swojego protokołu: podaj serwer jako adres bez portu.
 tools-monitor-http-method = Monitory HTTP używają GET: zmień metodę na GET, aby zapisać to zapytanie jako monitor.
 tools-monitor-trace-protocol = Monitory MTR używają ICMP: zmień protokół na ICMP, aby zapisać ten pomiar jako monitor.
 

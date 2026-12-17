@@ -174,6 +174,8 @@ def http_server(address, port, handler):
 
 TYPE_A = 1
 TYPE_TXT = 16
+CLASS_CH = 3
+RCODE_REFUSED = 5
 TYPE_AAAA = 28
 TYPE_OPT = 41
 CLASS_IN = 1
@@ -187,6 +189,9 @@ SERVER_UDP_SIZE = 4096
 SIGNED_NAME = "signed.lab.example"
 BOGUS_NAME = "bogus.lab.example"
 BIG_NAME = "big.lab.example"
+# Like Cloudflare's whoami.cloudflare (TXT, class CH): the asker's address. Only the internet's
+# own servers answer it; a scenario resolver refuses it, as a router's forwarder does.
+WHOAMI_NAME = "whoami.lab.example"
 BOGUS4 = "192.0.2.66"
 # 12 TXT records of 250 bytes: an answer of about 3.2 kB, fragmented over a 1500-byte link.
 BIG_TXT = [bytes([97 + i]) * 250 for i in range(12)]
@@ -195,7 +200,15 @@ BIG_TXT = [bytes([97 + i]) * 250 for i in range(12)]
 class Resolver:
     """What a DNS server answers, and how."""
 
-    def __init__(self, identity, validating=True, hijack=None, delay_ms=0, uncached_delay_ms=0):
+    def __init__(
+        self,
+        identity,
+        validating=True,
+        hijack=None,
+        delay_ms=0,
+        uncached_delay_ms=0,
+        whoami=False,
+    ):
         self.records = {
             "www.lab.example": {TYPE_A: [WEB4], TYPE_AAAA: [WEB6]},
             "resolver.lab.example": {TYPE_A: [identity]},
@@ -205,6 +218,7 @@ class Resolver:
             BIG_NAME: {},
         }
         self.validating = validating
+        self.whoami = whoami
         self.hijack = hijack
         self.delay_s = delay_ms / 1000
         self.uncached_delay_s = uncached_delay_ms / 1000
@@ -218,9 +232,10 @@ class Resolver:
             self.seen.add(name)
         return self.delay_s + (self.uncached_delay_s if first else 0)
 
-    def answer(self, packet, udp):
-        """The answer to `packet`, or None if it is not a query. Over UDP, an answer larger
-        than the client's buffer (512 bytes without EDNS) is truncated (TC, no records)."""
+    def answer(self, packet, udp, peer=None):
+        """The answer to `packet` from `peer` (an address), or None if it is not a query. Over
+        UDP, an answer larger than the client's buffer (512 bytes without EDNS) is truncated (TC,
+        no records)."""
         parsed = parse_question(packet)
         if parsed is None:
             return None, 0
@@ -229,7 +244,13 @@ class Resolver:
         answers = []
         rcode = 0
         authentic = False
-        if name == BOGUS_NAME and self.validating:
+        if qclass == CLASS_CH:
+            if self.whoami and name == WHOAMI_NAME and qtype == TYPE_TXT and peer:
+                text = peer.encode()
+                answers.append(rr(TYPE_TXT, bytes([len(text)]) + text, CLASS_CH))
+            else:
+                rcode = RCODE_REFUSED
+        elif name == BOGUS_NAME and self.validating:
             rcode = RCODE_SERVFAIL
         elif name not in self.records:
             if self.hijack and qclass == CLASS_IN and qtype == TYPE_A:
@@ -260,8 +281,9 @@ class Resolver:
         return header + question + body + opt, self.delay(name)
 
 
-def rr(rtype, rdata):
-    return struct.pack("!HHHIH", 0xC00C, rtype, CLASS_IN, 60, len(rdata)) + rdata
+def rr(rtype, rdata, rclass=CLASS_IN):
+    ttl = 0 if rclass == CLASS_CH else 60
+    return struct.pack("!HHHIH", 0xC00C, rtype, rclass, ttl, len(rdata)) + rdata
 
 
 def rr_address(rtype, value):
@@ -316,7 +338,7 @@ def dns_udp_server(address, resolver, port=53):
     def serve():
         while True:
             packet, peer = sock.recvfrom(4096)
-            answer, wait = resolver.answer(packet, udp=True)
+            answer, wait = resolver.answer(packet, udp=True, peer=peer[0])
             if answer is None:
                 continue
             if wait:
@@ -352,7 +374,7 @@ def stream_handler(resolver, tls=None):
                     packet = read_exact(conn, struct.unpack("!H", length)[0])
                     if packet is None:
                         return
-                    answer, wait = resolver.answer(packet, udp=False)
+                    answer, wait = resolver.answer(packet, udp=False, peer=self.client_address[0])
                     if answer is None:
                         return
                     time.sleep(wait)
@@ -368,7 +390,7 @@ def doh_handler(resolver):
 
     class Handler(QuietHandler):
         def query(self, packet):
-            answer, wait = resolver.answer(packet, udp=False)
+            answer, wait = resolver.answer(packet, udp=False, peer=self.client_address[0])
             if answer is None:
                 self.reply(400, b"not a DNS query\n")
                 return
@@ -499,7 +521,7 @@ def main():
         tls = tls_context(args.cert, args.key) if args.cert and args.key else None
         # The web server is also a public resolver (UDP, TCP, DoT, DoH; DoQ comes from lab-doq),
         # like the public resolvers the Quick scan and the DNS tests probe.
-        public = Resolver(WEB4)
+        public = Resolver(WEB4, whoami=True)
         for web in (WEB4, WEB6):
             servers.append(udp_echo(web, 7))
             servers.append(tcp_server(web, 7, EchoHandler))
@@ -510,7 +532,7 @@ def main():
                 servers.append(https_server(web, 443, web_doh_handler(public), tls))
             servers.extend(dns_servers(web, public, tls=tls))
         for resolver in (RESOLVER4, RESOLVER6):
-            servers.extend(dns_servers(resolver, Resolver(RESOLVER4)))
+            servers.extend(dns_servers(resolver, Resolver(RESOLVER4, whoami=True)))
             # For the diagnosis tests (S10): the resolver also accepts TCP 443.
             servers.append(tcp_server(resolver, 443, CloseHandler))
     elif args.role == "dns":

@@ -147,6 +147,32 @@ fn baseline_dns_over_every_transport() {
     );
 }
 
+/// The identity question of the Full diagnostics (class CH, as `whoami.cloudflare`).
+fn whoami(server: impl Into<IpAddr>, transport: Transport) -> DigQuery {
+    let mut query = q(server, transport, WHOAMI_NAME, DnsRecordType::Txt);
+    query.class = mynetdiag_probe::DnsClass::Ch;
+    query
+}
+
+#[test]
+#[ignore = "needs the Linux fault lab (lab/README.md)"]
+fn whoami_names_the_asker_over_udp_and_tls() {
+    let lab = start(Scenario::Baseline);
+    let r = dig(
+        &lab,
+        &[whoami(WEB4, Transport::Udp), whoami(WEB4, Transport::Dot)],
+    );
+    for (what, r) in [("UDP", &r[0]), ("DoT", &r[1])] {
+        assert_eq!(r.rcode, Some(0), "{what}: {r:?}");
+        // The router's NAT address: what the internet sees of the computer.
+        assert_eq!(r.answers.len(), 1, "{what}: {r:?}");
+        assert!(
+            r.answers[0].data.contains(&ROUTER_WAN4.to_string()),
+            "{what}: {r:?}"
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs the Linux fault lab (lab/README.md)"]
 fn dns_block_drops_plain_dns_but_not_encrypted() {
@@ -341,4 +367,12 @@ fn dns_intercept_cannot_answer_inside_tls() {
     for (what, r) in [("DoT", &r[1]), ("DoH", &r[2]), ("DoQ", &r[3])] {
         assert_answer(what, r, WEB4);
     }
+    // The router's resolver refuses the identity question, which the server answers over TLS.
+    let r = dig(
+        &lab,
+        &[whoami(WEB4, Transport::Udp), whoami(WEB4, Transport::Dot)],
+    );
+    assert_eq!(r[0].rcode, Some(5), "REFUSED: {:?}", r[0]);
+    assert_eq!(r[1].rcode, Some(0), "{:?}", r[1]);
+    assert_eq!(r[1].answers.len(), 1, "{:?}", r[1]);
 }

@@ -435,6 +435,7 @@ fn healthy_full() -> Facts {
         .with(SystemDnsLate, Count(0))
         .with(SystemDnsLateShare, Share(0.0))
         .with(DnsRedirected, Count(0))
+        .with(DnsIdentityPlainFailed, Count(0))
         .with(SystemDnsNxdomainRewritten, Count(0))
         .with(PublicDnsNxdomainKept, Count(4))
         .with(SystemDnsNotValidating, Count(0))
@@ -482,11 +483,17 @@ fn blocked_encrypted_dns_and_no_dnssec_are_notes() {
 }
 
 #[test]
-fn an_answer_that_differs_inside_tls_is_certain_redirection() {
+fn an_identity_that_differs_or_fails_only_over_port_53_is_redirection() {
     let d = evaluate_builtin(&healthy_full().with(DnsRedirected, Count(1)));
     let f = d.finding(FindingId::DnsRedirected).unwrap();
-    assert_eq!(f.level, Level::Certain);
+    // Strong, not certain: an answer naming the asker can differ between flows (pooled NAT).
+    assert_eq!(f.level, Level::Strong);
     assert_eq!(d.main_finding().unwrap().id, FindingId::DnsRedirected);
+    let d = evaluate_builtin(&healthy_full().with(DnsIdentityPlainFailed, Count(1)));
+    assert_eq!(
+        d.finding(FindingId::DnsRedirected).map(|f| f.level),
+        Some(Level::Strong)
+    );
 }
 
 #[test]
@@ -520,13 +527,20 @@ fn late_and_slow_uncached_answers() {
     );
     let d = evaluate_builtin(
         &healthy_full()
-            .with(SystemDnsLate, Count(1))
-            .with(SystemDnsLateShare, Share(0.1)),
+            .with(SystemDnsLate, Count(2))
+            .with(SystemDnsLateShare, Share(0.2)),
     );
     assert_eq!(
         d.finding(FindingId::DnsAnswersLate).unwrap().level,
         Level::Circumstantial
     );
+    // One late answer in ten is not a finding (§8.4).
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsLate, Count(1))
+            .with(SystemDnsLateShare, Share(0.1)),
+    );
+    assert!(!has(&d, FindingId::DnsAnswersLate));
     let d = evaluate_builtin(
         &healthy_full()
             .with(SystemDnsUncachedMs, Millis(450))

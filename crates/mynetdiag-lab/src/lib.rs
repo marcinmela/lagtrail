@@ -614,7 +614,7 @@ fn sibling_binary(name: &str) -> Option<PathBuf> {
 
 /// The DNS tests of the Full diagnostics against the lab (S21): the computer's resolver over UDP
 /// and TCP, and the web server as the public resolver over every transport, with
-/// `resolver.lab.example` as its identity question and the lab zone's test names.
+/// `whoami.lab.example` (class CH) as its identity question and the lab zone's test names.
 pub fn lab_dns_targets() -> DnsCheckTargets {
     DnsCheckTargets {
         servers: vec![
@@ -634,10 +634,12 @@ pub fn lab_dns_targets() -> DnsCheckTargets {
                 transports: Transport::ALL.to_vec(),
                 tls_name: Some(addr::DNS_TLS_NAME.into()),
                 doh_path: None,
+                // As `whoami.cloudflare` (ADR 013): the asker's address in class CH, which an
+                // interceptor cannot answer.
                 identity: Some(IdentityQuery {
-                    name: addr::RESOLVER_NAME.into(),
-                    record_type: DnsRecordType::A,
-                    class: Default::default(),
+                    name: addr::WHOAMI_NAME.into(),
+                    record_type: DnsRecordType::Txt,
+                    class: mynetdiag_probe::DnsClass::Ch,
                 }),
             },
         ],

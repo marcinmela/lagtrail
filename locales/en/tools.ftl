@@ -62,8 +62,7 @@ tools-monitor = Turn into a monitor
 # $id – the monitor's number
 tools-monitor-saved = Saved as monitor { $id }, paused. It can be turned on once the Monitors tab is available.
 tools-monitor-failed = The monitor could not be saved.
-tools-monitor-dns-protocol = DNS monitors ask over UDP: switch the protocol to UDP to save this query as a monitor.
-tools-monitor-dns-server = A DNS monitor asks an address on port 53: enter the server as an address without a port.
+tools-monitor-dns-server = A DNS monitor asks an address on its protocol's port: enter the server as an address without a port.
 tools-monitor-http-method = HTTP monitors use GET: switch the method to GET to save this request as a monitor.
 tools-monitor-trace-protocol = MTR monitors use ICMP: switch the protocol to ICMP to save this trace as a monitor.
 

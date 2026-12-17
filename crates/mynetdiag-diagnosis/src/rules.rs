@@ -611,12 +611,23 @@ pub static RULES: &[Rule] = &[
         show: &[DnsTcpFailing],
         ..rule(F::DnsPlainBlocked, &[AtLeast(DnsPlainBlocked, 1.0)], Strong)
     },
-    // E5: a plain query names another server than the same query inside TLS. Only the
-    // server's key could fake the encrypted answer.
+    // E5: the identity question gets another answer over port 53 than inside TLS, or an
+    // error while ordinary queries work. Only the server's key could fake the encrypted answer;
+    // strong, not certain, because an answer naming the asker can differ between two flows
+    // behind a pooled NAT or two uplinks (ADR 026).
     Rule {
         suspects: &[S::RouterLan, S::Isp],
         next: &[N::UseEncryptedDns, N::TryOtherNetwork],
-        ..rule(F::DnsRedirected, &[AtLeast(DnsRedirected, 1.0)], Certain)
+        ..rule(F::DnsRedirected, &[AtLeast(DnsRedirected, 1.0)], Strong)
+    },
+    Rule {
+        suspects: &[S::RouterLan, S::Isp],
+        next: &[N::UseEncryptedDns, N::TryOtherNetwork],
+        ..rule(
+            F::DnsRedirected,
+            &[AtLeast(DnsIdentityPlainFailed, 1.0)],
+            Strong,
+        )
     },
     // E6: names that cannot exist resolve, while a public resolver keeps NXDOMAIN.
     Rule {
@@ -658,9 +669,10 @@ pub static RULES: &[Rule] = &[
         suspects: &[S::Services],
         next: &[N::ChangeDnsServer],
         show: &[SystemDnsLateShare],
+        // Sample too small (§8.4): one late answer in a handful is not a finding.
         ..rule(
             F::DnsAnswersLate,
-            &[AtLeast(SystemDnsLate, 1.0)],
+            &[AtLeast(SystemDnsLate, 2.0)],
             Circumstantial,
         )
     },

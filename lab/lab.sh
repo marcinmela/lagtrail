@@ -529,10 +529,24 @@ cmd_preflight() {
       meta l4proto { icmp, ipv6-icmp } drop
     }
   }
+  table inet mnd_preflight_frag {
+    chain prerouting {
+      type filter hook prerouting priority -450; policy accept;
+      ip frag-off & 0x3fff != 0 drop
+      exthdr frag exists drop
+    }
+  }
+  table ip6 mnd_preflight_nat6 {
+    chain prerouting {
+      type nat hook prerouting priority dstnat; policy accept;
+      ip6 daddr 2001:db8:f::53 meta l4proto { udp, tcp } th dport 53 dnat to [2001:db8:f::53]:5353
+    }
+  }
   table ip mnd_preflight_nat {
     chain prerouting {
       type nat hook prerouting priority dstnat; policy accept;
       udp dport 53 redirect to :53
+      ip daddr 192.0.2.53 meta l4proto { udp, tcp } th dport 53 dnat to 192.0.2.53:5353
     }
     chain postrouting {
       type nat hook postrouting priority srcnat; policy accept;

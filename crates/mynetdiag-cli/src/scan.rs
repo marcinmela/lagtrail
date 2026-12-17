@@ -43,6 +43,8 @@ pub struct Args {
     pub lan_check: bool,
     /// Look up the public address and its AS (`--no-public-lookup` turns it off).
     pub public_lookup: bool,
+    /// Run the Full diagnostics: the Quick scan and the DNS tests (`--full`, S21).
+    pub full: bool,
 }
 
 impl Default for Args {
@@ -51,6 +53,7 @@ impl Default for Args {
             json: false,
             lan_check: true,
             public_lookup: true,
+            full: false,
         }
     }
 }
@@ -97,7 +100,17 @@ pub fn run(l10n: &Localizer, args: Args) -> ExitCode {
             (None, unbounded_channel().1)
         }
     };
-    let suite = suite::quick_scan();
+    let suite = if args.full {
+        let dns = suite::DnsCheckTargets::public();
+        let dns = if args.public_lookup {
+            dns
+        } else {
+            dns.without_identity()
+        };
+        suite::full_diagnostics_with(&suite::QuickScanTargets::public(), &dns)
+    } else {
+        suite::quick_scan()
+    };
     let options = ScanOptions {
         local_network_check: args.lan_check,
         public_lookup: args.public_lookup,

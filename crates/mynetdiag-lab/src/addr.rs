@@ -49,6 +49,9 @@ pub const WWW_NAME: &str = "www.lab.example";
 pub const RESOLVER_NAME: &str = "resolver.lab.example";
 /// The public resolver's TLS name (DoT, DoH, DoQ on the web server; the lab's CA signs it).
 pub const DNS_TLS_NAME: &str = "dns.lab.example";
+/// The public resolver's identity question (TXT, class CH, like Cloudflare's
+/// `whoami.cloudflare`): the asker's address. Scenario resolvers refuse it.
+pub const WHOAMI_NAME: &str = "whoami.lab.example";
 /// A signed name: a validating resolver sets the AD bit.
 pub const SIGNED_NAME: &str = "signed.lab.example";
 /// A name with a broken signature: a validating resolver answers SERVFAIL.

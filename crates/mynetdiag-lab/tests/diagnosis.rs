@@ -498,6 +498,7 @@ fn full_diagnostics_baseline_has_no_problem() {
         Fact::DnsTcpFailing,
         Fact::SystemDnsLate,
         Fact::DnsRedirected,
+        Fact::DnsIdentityPlainFailed,
         Fact::SystemDnsNxdomainRewritten,
         Fact::SystemDnsNotValidating,
         Fact::DnsLargeUdpLost,
@@ -627,11 +628,19 @@ fn lost_large_answers_are_found() {
 
 #[test]
 #[ignore = "needs the Linux fault lab (lab/run-tests.sh)"]
-fn dns_interception_is_proven_by_the_encrypted_answer() {
+fn dns_interception_is_shown_by_the_encrypted_answer() {
     let run = scan("dns-intercept-full", Scenario::DnsIntercept, &full());
+    // The router's resolver refuses the identity question that the public resolver answers
+    // over TLS (as a home router's forwarder does with `whoami.cloudflare`).
     assert_eq!(
         run.level(FindingId::DnsRedirected),
-        Some(Level::Certain),
+        Some(Level::Strong),
+        "{}",
+        run.summary()
+    );
+    assert_eq!(
+        run.fact(Fact::DnsIdentityPlainFailed),
+        Some(Value::Count(1)),
         "{}",
         run.summary()
     );

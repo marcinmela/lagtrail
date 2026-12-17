@@ -97,11 +97,14 @@ pub struct DnsCheckNames {
 
 impl DnsCheckNames {
     /// IANA's `example.com`, Comcast's `dnssec-failed.org` test domain and the root's keys.
+    /// Nonexistent names are `mnd-<random>.invalid` (RFC 6761) and `mnd-<random>.com` (a
+    /// second-level domain nobody registered, what rewriting resolvers target): random labels
+    /// under `example.com` get NOERROR without records, not NXDOMAIN.
     pub fn public() -> Self {
         DnsCheckNames {
             popular: "example.com".into(),
             random_parent: "example.com".into(),
-            nonexistent_parents: vec!["example.com".into(), "example.net".into()],
+            nonexistent_parents: vec!["invalid".into(), "com".into()],
             dnssec_signed: "example.com".into(),
             dnssec_bogus: "dnssec-failed.org".into(),
             large: LargeQuery {
