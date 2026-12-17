@@ -95,7 +95,7 @@ pub fn is_host_name(text: &str) -> bool {
         })
 }
 
-/// The monitor types of DESIGN §10.1 (Wi-Fi arrives with S20, bufferbloat and speed with S22).
+/// The monitor types of DESIGN §10.1 (bufferbloat and speed arrive with S22).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
@@ -163,6 +163,9 @@ pub enum MonitorConfig {
     PublicIp {},
     /// The clock's offset against an NTP server (SNTP, RFC 4330).
     Ntp { server: Target },
+    /// The Wi-Fi connection (DESIGN §7 B2, B3; S20, ADR 025): RSSI, noise, TX rate, channel and
+    /// access point, read from the OS. Sends nothing.
+    Wifi {},
 }
 
 fn one() -> u8 {
@@ -224,6 +227,7 @@ impl MonitorConfig {
             MonitorConfig::FlowTest { .. } => "flowTest",
             MonitorConfig::PublicIp {} => "publicIp",
             MonitorConfig::Ntp { .. } => "ntp",
+            MonitorConfig::Wifi {} => "wifi",
         }
     }
 
@@ -321,7 +325,7 @@ impl MonitorConfig {
                     return Err(ConfigError::Flows);
                 }
             }
-            MonitorConfig::PublicIp {} => {}
+            MonitorConfig::PublicIp {} | MonitorConfig::Wifi {} => {}
             MonitorConfig::Ntp { server } => {
                 if !matches!(server, Target::Address(_) | Target::Host(_)) {
                     return Err(ConfigError::Target);
@@ -335,7 +339,9 @@ impl MonitorConfig {
     pub fn default_interval(&self) -> Duration {
         Duration::from_millis(match self {
             MonitorConfig::Icmp { .. } => 5 * SECOND,
-            MonitorConfig::Tcp { .. } | MonitorConfig::Dns { .. } => 10 * SECOND,
+            MonitorConfig::Tcp { .. } | MonitorConfig::Dns { .. } | MonitorConfig::Wifi {} => {
+                10 * SECOND
+            }
             MonitorConfig::Http { .. } => MINUTE,
             MonitorConfig::Mtr { .. } => 30 * SECOND,
             MonitorConfig::FlowTest { .. } => 15 * MINUTE,
@@ -351,6 +357,8 @@ impl MonitorConfig {
             MonitorConfig::Icmp { count: 1, .. } => SECOND,
             MonitorConfig::Icmp { count, .. } => 200 * u64::from(*count) + 2 * SECOND,
             MonitorConfig::Tcp { .. } | MonitorConfig::Dns { .. } => SECOND,
+            // CoreWLAN answers from the driver's state, which it refreshes about once a second.
+            MonitorConfig::Wifi {} => 2 * SECOND,
             MonitorConfig::Http { .. } | MonitorConfig::Mtr { .. } => 10 * SECOND,
             MonitorConfig::FlowTest { .. } => 5 * MINUTE,
             MonitorConfig::PublicIp {} | MonitorConfig::Ntp { .. } => 10 * MINUTE,
@@ -379,6 +387,8 @@ impl MonitorConfig {
             } => u32::from(*flows) * u32::from(*repetitions),
             // whoami twice, Cymru origin and AS name twice each.
             MonitorConfig::PublicIp {} => 6,
+            // Read from the OS; nothing is sent.
+            MonitorConfig::Wifi {} => 0,
         }
     }
 
@@ -456,6 +466,7 @@ mod tests {
             r#"{"kind":"flowTest","target":"203.0.113.7","flows":8,"repetitions":5}"#,
             r#"{"kind":"publicIp"}"#,
             r#"{"kind":"ntp","server":"time.example.com"}"#,
+            r#"{"kind":"wifi"}"#,
         ] {
             let c = MonitorConfig::from_json(json).unwrap();
             assert_eq!(MonitorConfig::from_json(&c.to_json()).unwrap(), c, "{json}");
@@ -510,6 +521,23 @@ mod tests {
             e(r#"{"kind":"ntp","server":"gateway"}"#),
             ConfigError::Target
         );
+        assert_eq!(
+            e(r#"{"kind":"wifi","target":"gateway"}"#),
+            ConfigError::Format
+        );
+    }
+
+    #[test]
+    fn the_wifi_monitor_sends_nothing() {
+        let wifi = MonitorConfig::from_json(r#"{"kind":"wifi"}"#).unwrap();
+        assert_eq!(wifi.kind(), "wifi");
+        assert_eq!(wifi.packets_per_run(), 0);
+        assert_eq!(wifi.default_interval(), Duration::from_secs(10));
+        assert_eq!(
+            wifi.check_interval(Duration::from_secs(1)),
+            Err(ConfigError::Interval)
+        );
+        assert_eq!(packets_per_second(&wifi, Duration::from_secs(2)), 0.0);
     }
 
     #[test]

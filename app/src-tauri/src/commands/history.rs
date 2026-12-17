@@ -148,6 +148,7 @@ fn metric_id(metric: &str) -> &'static str {
     match metric {
         "latency-p50" => "history-export-alert-latency-p50",
         "latency-p95" => "history-export-alert-latency-p95",
+        "signal-p50" => "history-export-alert-signal-p50",
         _ => "history-export-alert-failures",
     }
 }

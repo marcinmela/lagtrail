@@ -84,12 +84,15 @@ pub enum Stage {
     Loss,
     /// DNS (E1, E5).
     Dns,
+    /// The radio segment (B2, B3, B5, B6; S20). After the path stages, so a weak signal is the
+    /// main finding only when nothing else is wrong.
+    Radio,
     /// Nothing found.
     Verdict,
 }
 
 impl Stage {
-    pub const ALL: [Stage; 8] = [
+    pub const ALL: [Stage; 9] = [
         Stage::Run,
         Stage::Permissions,
         Stage::Local,
@@ -97,6 +100,7 @@ impl Stage {
         Stage::Internet,
         Stage::Loss,
         Stage::Dns,
+        Stage::Radio,
         Stage::Verdict,
     ];
 }
@@ -142,12 +146,18 @@ pub enum FindingId {
     OneDnsServerFailing,
     DnsBlocked,
     DnsIntercepted,
+    // Radio
+    WeakWifiSignal,
+    LossOnWifiLink,
+    SlowWifiLink,
+    WifiPowerSave,
+    WifiRoamedDuringRun,
     // Verdict
     NoProblemFound,
 }
 
 impl FindingId {
-    pub const ALL: [FindingId; 31] = [
+    pub const ALL: [FindingId; 36] = [
         FindingId::RunInvalidated,
         FindingId::NoMeasurements,
         FindingId::RunIncomplete,
@@ -178,6 +188,11 @@ impl FindingId {
         FindingId::OneDnsServerFailing,
         FindingId::DnsBlocked,
         FindingId::DnsIntercepted,
+        FindingId::WeakWifiSignal,
+        FindingId::LossOnWifiLink,
+        FindingId::SlowWifiLink,
+        FindingId::WifiPowerSave,
+        FindingId::WifiRoamedDuringRun,
         FindingId::NoProblemFound,
     ];
 
@@ -203,6 +218,8 @@ impl FindingId {
             | HopRateLimited
             | SilentHops => Stage::Loss,
             SystemDnsFailing | OneDnsServerFailing | DnsBlocked | DnsIntercepted => Stage::Dns,
+            WeakWifiSignal | LossOnWifiLink | SlowWifiLink | WifiPowerSave
+            | WifiRoamedDuringRun => Stage::Radio,
             NoProblemFound => Stage::Verdict,
         }
     }
@@ -218,16 +235,19 @@ impl FindingId {
             | ProbesBlocked
             | DirectionUndetermined => Kind::Warning,
             ThroughVpn | GatewayIgnoresPing | IcmpFiltered | IcmpSplitIntoFlows
-            | HopRateLimited | SilentHops => Kind::Note,
+            | HopRateLimited | SilentHops | WifiPowerSave | WifiRoamedDuringRun => Kind::Note,
             LossOnThisComputer
             | RepliesLost
             | PathEndsAfterHop
             | LossBeforeThisComputer
             | RouterOrIsp
-            | LossStartsAtHop => Kind::Location,
+            | LossStartsAtHop
+            | LossOnWifiLink => Kind::Location,
             NoConnection | GatewayUnreachable | GatewayLoss | InternetUnreachable
             | TrafficRestricted | FlowDependentLoss | RandomLoss | SystemDnsFailing
-            | OneDnsServerFailing | DnsBlocked | DnsIntercepted => Kind::Problem,
+            | OneDnsServerFailing | DnsBlocked | DnsIntercepted | WeakWifiSignal | SlowWifiLink => {
+                Kind::Problem
+            }
             NoProblemFound => Kind::Healthy,
         }
     }
@@ -288,10 +308,14 @@ pub enum Next {
     CheckBufferbloat,
     /// Keep watching with monitors.
     EnableMonitoring,
+    /// Move closer to the router or the access point, or move it (S20).
+    MoveCloser,
+    /// Look at the Wi-Fi tab: another channel or band (S20).
+    CheckWifiChannel,
 }
 
 impl Next {
-    pub const ALL: [Next; 14] = [
+    pub const ALL: [Next; 16] = [
         Next::RepeatScan,
         Next::GrantLocalNetwork,
         Next::AllowIcmp,
@@ -306,6 +330,8 @@ impl Next {
         Next::ChangeDnsServer,
         Next::CheckBufferbloat,
         Next::EnableMonitoring,
+        Next::MoveCloser,
+        Next::CheckWifiChannel,
     ];
 }
 

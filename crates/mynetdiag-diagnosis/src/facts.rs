@@ -34,6 +34,8 @@ pub enum Value {
     Hop(u8),
     /// A plain ratio.
     Ratio(f64),
+    /// A measurement in the unit its message names (dBm, dB, ms; S20).
+    Measure(f64),
 }
 
 impl Value {
@@ -42,7 +44,7 @@ impl Value {
         match self {
             Value::Flag(b) => f64::from(u8::from(b)),
             Value::Count(n) => n as f64,
-            Value::Share(x) | Value::PValue(x) | Value::Ratio(x) => x,
+            Value::Share(x) | Value::PValue(x) | Value::Ratio(x) | Value::Measure(x) => x,
             Value::Hop(h) => f64::from(h),
         }
     }
@@ -56,6 +58,9 @@ impl Value {
             Value::Hop(h) => h.to_string(),
             Value::Share(x) => format!("{:.0}%", x * 100.0),
             Value::Ratio(x) => format!("{x:.2}"),
+            // Whole units from 10 up (−72 dBm, 35 ms), one decimal below (2.4 ms).
+            Value::Measure(x) if x.abs() >= 10.0 => format!("{x:.0}"),
+            Value::Measure(x) => format!("{x:.1}"),
             Value::PValue(p) => scientific(p),
         }
     }
@@ -196,10 +201,25 @@ pub enum Fact {
     DirectionPathEndsAfter,
     DirectionBeforeThisComputer,
     DirectionUndetermined,
+    // The radio segment (B2, B3, B5, B6; S20).
+    /// The run went over Wi-Fi.
+    OnWifi,
+    /// The weaker RSSI of the run's two readings, dBm.
+    WifiRssi,
+    /// The lower signal-to-noise ratio of the two readings, dB.
+    WifiSnr,
+    /// The computer moved to another access point during the run.
+    WifiRoamed,
+    /// Round trips of the answered pings to the gateway, ms: the fastest, the median, the slowest.
+    GatewayRttMin,
+    GatewayRttMedian,
+    GatewayRttMax,
+    /// Share of the answered pings to the gateway that took 20 ms or more.
+    GatewaySlowShare,
 }
 
 impl Fact {
-    pub const ALL: [Fact; 51] = [
+    pub const ALL: [Fact; 59] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -251,6 +271,14 @@ impl Fact {
         Fact::DirectionPathEndsAfter,
         Fact::DirectionBeforeThisComputer,
         Fact::DirectionUndetermined,
+        Fact::OnWifi,
+        Fact::WifiRssi,
+        Fact::WifiSnr,
+        Fact::WifiRoamed,
+        Fact::GatewayRttMin,
+        Fact::GatewayRttMedian,
+        Fact::GatewayRttMax,
+        Fact::GatewaySlowShare,
     ];
 }
 
@@ -365,7 +393,83 @@ pub fn extract(report: &ScanReport) -> Facts {
     flow_test(report, &mut facts);
     paths(report, &mut facts);
     direction(report, &mut facts);
+    radio(report, local, &mut facts);
     facts
+}
+
+/// A ping to the gateway this slow or slower counts as slow (power save holds frames for up to
+/// a beacon interval, about 100 ms; a wired router answers in about a millisecond).
+pub const SLOW_GATEWAY_PING_MS: f64 = 20.0;
+
+/// The radio segment: the Wi-Fi readings, and the round trips to the gateway (B5, B6).
+fn radio(
+    report: &ScanReport,
+    local: &mynetdiag_core::fingerprint::LocalFingerprint,
+    facts: &mut Facts,
+) {
+    use mynetdiag_platform::local::interfaces::InterfaceKind;
+    if let Some(interface) = &local.interface {
+        facts.set(
+            Fact::OnWifi,
+            Value::Flag(interface.kind == InterfaceKind::WiFi),
+            None,
+        );
+    }
+    if let Some(w) = &report.wifi {
+        if let Some(rssi) = w.worst_rssi() {
+            facts.set(Fact::WifiRssi, Value::Measure(f64::from(rssi)), None);
+        }
+        if let Some(snr) = w.worst_snr() {
+            facts.set(Fact::WifiSnr, Value::Measure(f64::from(snr)), None);
+        }
+        if let Some(roamed) = w.roamed {
+            facts.set(Fact::WifiRoamed, Value::Flag(roamed), None);
+        }
+    }
+    for (i, step) in steps(report) {
+        let StepKind::Series {
+            target: Target::Gateway,
+            ..
+        } = &step.step.kind
+        else {
+            continue;
+        };
+        let mut rtts: Vec<f64> = series_of(step)
+            .iter()
+            .flat_map(|s| &s.results)
+            .filter(|r| r.status == ProbeStatus::Ok)
+            .filter_map(|r| r.rtt)
+            .map(|d| d.as_secs_f64() * 1000.0)
+            .collect();
+        if rtts.len() < 5 {
+            continue;
+        }
+        rtts.sort_by(f64::total_cmp);
+        let n = rtts.len();
+        let median = if n % 2 == 1 {
+            rtts[n / 2]
+        } else {
+            (rtts[n / 2 - 1] + rtts[n / 2]) / 2.0
+        };
+        let round = |x: f64| (x * 10.0).round() / 10.0;
+        let slow = rtts.iter().filter(|&&r| r >= SLOW_GATEWAY_PING_MS).count();
+        facts.set(Fact::GatewayRttMin, Value::Measure(round(rtts[0])), Some(i));
+        facts.set(
+            Fact::GatewayRttMedian,
+            Value::Measure(round(median)),
+            Some(i),
+        );
+        facts.set(
+            Fact::GatewayRttMax,
+            Value::Measure(round(rtts[n - 1])),
+            Some(i),
+        );
+        facts.set(
+            Fact::GatewaySlowShare,
+            Value::Share(slow as f64 / n as f64),
+            Some(i),
+        );
+    }
 }
 
 /// The steps of the report with their index.

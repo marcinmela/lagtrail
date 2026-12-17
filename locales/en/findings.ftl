@@ -134,6 +134,19 @@ diag-dns-blocked-detail = Neither the network's nor public DNS servers answered,
 diag-dns-intercepted = DNS queries are answered on the way
 diag-dns-intercepted-detail = DNS queries to a public server were answered at hop { $dns_answered_at_hop }, sooner than that server is reached by ping. Something on the way answers DNS in its place.
 
+## Findings: the radio (Wi-Fi, S20)
+
+diag-weak-wifi-signal = The Wi-Fi signal is weak
+diag-weak-wifi-signal-detail = The signal is below −75 dBm, or less than 15 dB above the noise. Expect lost and repeated packets and a lower speed. Moving closer to the router, another channel or band, or a cable helps.
+diag-loss-on-wifi-link = The loss is likely on the Wi-Fi
+diag-loss-on-wifi-link-detail = { $gateway_loss } of the pings to the router were lost while the Wi-Fi signal was weak. The radio between this computer and the router is the likely place; a cable to the same router decides it.
+diag-slow-wifi-link = The Wi-Fi link to the router is slow
+diag-slow-wifi-link-detail = Even the fastest ping to the router took { $gateway_rtt_min } ms (median { $gateway_rtt_median } ms); over a cable a router answers in about a millisecond. A busy or noisy channel is likely, or a router slow to answer pings. A cable to the same router tells them apart.
+diag-wifi-power-save = The Wi-Fi saves power between packets
+diag-wifi-power-save-detail = The router answered within { $gateway_rtt_min } ms, yet { $gateway_slow_share } of the pings waited 20 ms or more. This is the usual pattern of Wi-Fi power saving: the radio sleeps between the router's beacons. It delays the first packets after a pause, which calls and games may notice; it is not loss and not a fault of the network.
+diag-wifi-roamed-during-run = The computer switched access points during the scan
+diag-wifi-roamed-during-run-detail = The computer moved to another access point of the same Wi-Fi network during the scan (a mesh node, a repeater or the other band). Losses around that moment may come from the switch itself.
+
 ## Findings: the verdict
 
 diag-no-problem-found = No problem found
@@ -155,6 +168,8 @@ diag-next-log-in-to-network = Open a web page in the browser and log in to the n
 diag-next-change-dns-server = Use a different DNS server.
 diag-next-check-bufferbloat = Check whether latency grows under load (bufferbloat), once that test is available.
 diag-next-enable-monitoring = Keep watching the connection with monitors.
+diag-next-move-closer = Move closer to the router or the access point, or move it somewhere more open.
+diag-next-check-wifi-channel = Look at the radio environment in the Wi-Fi tab: another channel or band may be less busy.
 
 ## Evidence ("Why do we think so?")
 # $value is the fact's value: a number, a formatted share or p-value, or "true"/"false".
@@ -246,3 +261,19 @@ diag-fact-direction-replies-lost = No replies reach the interface; requests reac
 diag-fact-direction-path-ends-after = No replies reach the interface; the dead flow stops after hop { $value }
 diag-fact-direction-before-this-computer = No replies reach the network interface
 diag-fact-direction-undetermined = The loss direction could not be measured
+diag-fact-on-wifi =
+    { $value ->
+        [true] Connected over Wi-Fi
+       *[false] Not connected over Wi-Fi
+    }
+diag-fact-wifi-rssi = Wi-Fi signal (RSSI): { $value } dBm
+diag-fact-wifi-snr = Signal above the noise (SNR): { $value } dB
+diag-fact-wifi-roamed =
+    { $value ->
+        [true] Another access point during the scan
+       *[false] The same access point for the whole scan
+    }
+diag-fact-gateway-rtt-min = Fastest ping to the router: { $value } ms
+diag-fact-gateway-rtt-median = Median ping to the router: { $value } ms
+diag-fact-gateway-rtt-max = Slowest ping to the router: { $value } ms
+diag-fact-gateway-slow-share = Pings to the router taking 20 ms or more: { $value }

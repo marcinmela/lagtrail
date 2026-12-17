@@ -113,6 +113,10 @@ use Segment as S;
 
 const NONE: &[Segment] = &[];
 
+/// The weak-signal thresholds of `mynetdiag_core::wifi` (DESIGN §7 B2), as the rules compare.
+const WEAK_RSSI: f64 = mynetdiag_core::wifi::WEAK_RSSI_DBM as f64;
+const WEAK_SNR: f64 = mynetdiag_core::wifi::WEAK_SNR_DB as f64;
+
 /// A rule with no suspects, cleared segments, next steps or extra evidence.
 const fn rule(finding: FindingId, when: &'static [Cond], level: Level) -> Rule {
     Rule {
@@ -592,6 +596,94 @@ pub static RULES: &[Rule] = &[
             Strong,
         )
     },
+    // --- Radio (B2, B3, B5, B6; S20) -------------------------------------------------------------
+    // After the path stages, so a weak signal is the main finding only when nothing else is wrong.
+    // RSSI and noise need no Location, so these rules work in the CLI too.
+    // Weak: both the RSSI and the SNR is strong; either alone is circumstantial.
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::MoveCloser, N::CheckWifiChannel, N::TryCable],
+        ..rule(
+            F::WeakWifiSignal,
+            &[
+                True(OnWifi),
+                Below(WifiRssi, WEAK_RSSI),
+                Below(WifiSnr, WEAK_SNR),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::MoveCloser, N::CheckWifiChannel, N::TryCable],
+        show: &[WifiSnr],
+        ..rule(
+            F::WeakWifiSignal,
+            &[True(OnWifi), Below(WifiRssi, WEAK_RSSI)],
+            Circumstantial,
+        )
+    },
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::MoveCloser, N::CheckWifiChannel, N::TryCable],
+        show: &[WifiRssi],
+        ..rule(
+            F::WeakWifiSignal,
+            &[True(OnWifi), Below(WifiSnr, WEAK_SNR)],
+            Circumstantial,
+        )
+    },
+    // Loss on the way to the router over a weak signal: the radio is the likely place (§8.2,
+    // "Wi-Fi? weak signal → radio segment"). A cable decides it.
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::TryCable, N::MoveCloser],
+        show: &[GatewayLoss, WifiRssi, WifiSnr],
+        ..rule(
+            F::LossOnWifiLink,
+            &[
+                Found(F::GatewayLoss),
+                Found(F::WeakWifiSignal),
+                AtLeast(GatewayLoss, 0.3),
+            ],
+            Strong,
+        )
+    },
+    // B5: even the fastest ping to the router is slow over Wi-Fi. The router itself can be slow
+    // to answer pings too, so it stays a suspect until a cable is tried.
+    Rule {
+        suspects: &[S::LocalLink, S::RouterLan],
+        next: &[N::TryCable, N::CheckWifiChannel],
+        show: &[GatewayRttMax],
+        ..rule(
+            F::SlowWifiLink,
+            &[
+                True(OnWifi),
+                AtLeast(GatewayRttMin, 10.0),
+                AtLeast(GatewayRttMedian, 30.0),
+            ],
+            Circumstantial,
+        )
+    },
+    // B6: the router answers fast, but many pings wait up to about a beacon interval (DTIM 3 is
+    // about 300 ms): the computer's Wi-Fi power save. Ten pings are a small sample, so never
+    // more than circumstantial.
+    Rule {
+        show: &[GatewayRttMedian],
+        ..rule(
+            F::WifiPowerSave,
+            &[
+                True(OnWifi),
+                Below(GatewayRttMin, 5.0),
+                AtLeast(GatewaySlowShare, 0.3),
+                AtMost(GatewayRttMax, 320.0),
+                AtMost(GatewayLoss, 0.1),
+            ],
+            Circumstantial,
+        )
+    },
+    // B3: another access point during the run; seen, so certain.
+    rule(F::WifiRoamedDuringRun, &[True(WifiRoamed)], Certain),
     // --- Verdict ---------------------------------------------------------------------------------
     Rule {
         next: &[N::EnableMonitoring],

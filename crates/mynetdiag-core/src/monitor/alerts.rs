@@ -2,7 +2,8 @@
 //!
 //! A rule watches one metric of one monitor, minute by minute: the share of probes that timed
 //! out or failed, or the median or 95th percentile of latency. A minute is "bad" when its value is
-//! above the threshold.
+//! above the threshold. The Wi-Fi signal (S20, ADR 025) is the exception: its minute is bad when
+//! the median RSSI is **below** the threshold (DESIGN §10.3, "RSSI < −75 dBm").
 //!
 //! - **Raise** after `trigger` bad minutes in a row; one bad minute among good ones never raises
 //!   (a single spike does not alert, PLAN S17).
@@ -43,6 +44,8 @@ pub enum Metric {
     LatencyP50,
     /// 95th percentile of latency, ms.
     LatencyP95,
+    /// Median Wi-Fi signal (RSSI) of the minute, dBm; bad when **below** the threshold (S20).
+    SignalP50,
 }
 
 impl Metric {
@@ -51,6 +54,7 @@ impl Metric {
             Metric::Failures => "failures",
             Metric::LatencyP50 => "latency-p50",
             Metric::LatencyP95 => "latency-p95",
+            Metric::SignalP50 => "signal-p50",
         }
     }
 
@@ -59,6 +63,7 @@ impl Metric {
             "failures" => Metric::Failures,
             "latency-p50" => Metric::LatencyP50,
             "latency-p95" => Metric::LatencyP95,
+            "signal-p50" => Metric::SignalP50,
             _ => return None,
         })
     }
@@ -74,21 +79,47 @@ impl Metric {
                     .count();
                 (measured > 0).then(|| failed as f64 * 100.0 / measured as f64)
             }
-            Metric::LatencyP50 | Metric::LatencyP95 => {
+            Metric::LatencyP50 | Metric::LatencyP95 | Metric::SignalP50 => {
                 let mut values: Vec<f64> = samples
                     .iter()
                     .filter(|s| s.status == SampleStatus::Ok && !s.stalled())
                     .filter_map(|s| s.value_ms)
                     .collect();
                 values.sort_by(f64::total_cmp);
-                let q = if self == Metric::LatencyP50 {
-                    0.5
-                } else {
+                let q = if self == Metric::LatencyP95 {
                     0.95
+                } else {
+                    0.5
                 };
                 quantile(&values, q)
             }
         }
+    }
+}
+
+impl Metric {
+    /// A minute with `value` is bad: above the threshold, or below it for the signal.
+    pub fn is_bad(self, value: f64, threshold: f64) -> bool {
+        if self == Metric::SignalP50 {
+            value < threshold
+        } else {
+            value > threshold
+        }
+    }
+
+    /// The worse of two values: the higher, or the lower for the signal.
+    fn worse(self, a: Option<f64>, b: f64) -> f64 {
+        match a {
+            None => b,
+            Some(a) if self == Metric::SignalP50 => a.min(b),
+            Some(a) => a.max(b),
+        }
+    }
+
+    /// Whether a rule on this metric makes sense for a monitor of `kind` (`MonitorConfig::kind`):
+    /// the signal only for Wi-Fi monitors, which have neither latency nor failures.
+    pub fn fits(self, kind: &str) -> bool {
+        (self == Metric::SignalP50) == (kind == "wifi")
     }
 }
 
@@ -115,12 +146,12 @@ pub enum RuleError {
 impl Rule {
     pub fn new(metric: &str, threshold: f64, trigger: u32, clear: u32) -> Result<Rule, RuleError> {
         let metric = Metric::parse(metric).ok_or(RuleError::Metric)?;
-        let max = if metric == Metric::Failures {
-            100.0
-        } else {
-            60_000.0
+        let (min, max) = match metric {
+            Metric::Failures => (0.0, 100.0),
+            Metric::LatencyP50 | Metric::LatencyP95 => (0.0, 60_000.0),
+            Metric::SignalP50 => (-120.0, 0.0),
         };
-        if !threshold.is_finite() || threshold < 0.0 || threshold >= max {
+        if !threshold.is_finite() || threshold < min || threshold >= max {
             return Err(RuleError::Threshold);
         }
         if !(1..=MAX_MINUTES).contains(&trigger) || !(1..=MAX_MINUTES).contains(&clear) {
@@ -206,16 +237,13 @@ pub enum Transition {
     },
 }
 
-fn worse(a: Option<f64>, b: f64) -> f64 {
-    a.map_or(b, |a| a.max(b))
-}
-
 impl AlertState {
     /// Moves the state by the minute starting at `t` whose metric is `value` (`None`: nothing
     /// measured, the state stays).
     pub fn step(&mut self, rule: &Rule, t: i64, value: Option<f64>) -> Option<Transition> {
         let value = value?;
-        let bad = value > rule.threshold;
+        let bad = rule.metric.is_bad(value, rule.threshold);
+        let worse = |a: Option<f64>, b: f64| rule.metric.worse(a, b);
         let end = t + MINUTE_MS;
         match (self.phase, bad) {
             (Phase::Ok, false) => None,

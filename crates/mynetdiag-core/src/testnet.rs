@@ -276,6 +276,8 @@ pub fn local(local_network: PermissionState) -> LocalFingerprint {
         }),
         proxy: Some(false),
         local_network,
+        ssids: Vec::new(),
+        bssid: None,
     }
 }
 
@@ -284,6 +286,8 @@ pub fn local(local_network: PermissionState) -> LocalFingerprint {
 #[derive(Clone)]
 pub struct FakeEnv {
     fingerprints: Arc<Mutex<Vec<LocalFingerprint>>>,
+    /// Wi-Fi readings, in turn like the fingerprints; empty: no Wi-Fi.
+    pub wifi: Arc<Mutex<Vec<crate::wifi::WifiRead>>>,
     unreadable: bool,
     pub reads: Arc<AtomicU64>,
     received: Arc<AtomicU64>,
@@ -293,6 +297,7 @@ impl FakeEnv {
     pub fn new(net: &FakeNet, fingerprints: Vec<LocalFingerprint>) -> Self {
         FakeEnv {
             fingerprints: Arc::new(Mutex::new(fingerprints)),
+            wifi: Arc::default(),
             unreadable: net.model.local_unreadable,
             reads: Arc::default(),
             received: net.received.clone(),
@@ -325,5 +330,14 @@ impl ScanEnv for FakeEnv {
 
     fn rx_counter(&self, _interface: &str) -> Option<Box<dyn RxCounter>> {
         Some(Box::new(FakeCounter(self.received.clone())))
+    }
+
+    fn wifi(&self) -> crate::wifi::WifiRead {
+        let mut list = self.wifi.lock().unwrap();
+        match list.len() {
+            0 => crate::wifi::WifiRead::NoInterface,
+            1 => list[0].clone(),
+            _ => list.remove(0),
+        }
     }
 }

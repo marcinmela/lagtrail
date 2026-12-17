@@ -13,6 +13,8 @@
 //!   hysteresis (S17, ADR 022).
 //! - [`export`] (S17): CSV, NDJSON and JSON export of samples, aggregates, runs and the timeline
 //!   (ADR 022).
+//! - [`wifi`] (S20): the Wi-Fi connection, the Wi-Fi monitor's samples, roaming and disconnects,
+//!   the radio environment (ADR 025).
 //!
 //! Results are measurements and statuses (enums and numbers); findings and evidence levels are
 //! the diagnosis engine's job (`mynetdiag-diagnosis`, ADR 014).
@@ -24,6 +26,7 @@ pub mod monitor;
 pub mod network;
 pub mod scan;
 pub mod suite;
+pub mod wifi;
 
 #[cfg(test)]
 mod testnet;
