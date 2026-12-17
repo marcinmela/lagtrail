@@ -125,14 +125,18 @@ fn next_view(next: Next) -> NextView {
 /// The order of next steps in "Suggested next steps": the most information for the least
 /// effort first (DESIGN §9.2). Fixing the measurement comes before experiments; changing two
 /// things at once (a router restart) and leaving the router out come late; reporting to the
-/// ISP and long-term monitoring come last.
-const EFFORT: [Next; 17] = [
+/// ISP and long-term monitoring come last. Moving closer to the access point is the cheapest
+/// radio experiment; checking the Wi-Fi channel needs the router's settings, so it follows the
+/// cable.
+const EFFORT: [Next; 19] = [
     Next::GrantLocalNetwork,
     Next::AllowIcmp,
     Next::RepeatScan,
     Next::CheckConnection,
     Next::LogInToNetwork,
+    Next::MoveCloser,
     Next::TryCable,
+    Next::CheckWifiChannel,
     Next::CheckThisComputer,
     Next::ChangeDnsServer,
     Next::UseEncryptedDns,
