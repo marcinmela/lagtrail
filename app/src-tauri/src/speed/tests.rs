@@ -154,6 +154,7 @@ fn consents_settings_and_tests_are_stored() {
     );
     // The used data counts against the policy.
     let settings = SpeedSettings {
+        server: ServerChoice::Mlab,
         daily_limit_mb: 10,
         ..SpeedSettings::default()
     };

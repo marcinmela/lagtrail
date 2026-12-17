@@ -189,7 +189,11 @@ fn consented() -> Consent {
 
 fn context(consent: Consent, metered: Option<bool>) -> Context {
     Context {
-        settings: SpeedSettings::default(),
+        // The M-Lab path (with its server lookup) unless a test names another server.
+        settings: SpeedSettings {
+            server: ServerChoice::Mlab,
+            ..SpeedSettings::default()
+        },
         consent,
         metered,
         used_today: 0,

@@ -176,7 +176,9 @@ pub struct SpeedSettings {
 impl Default for SpeedSettings {
     fn default() -> Self {
         SpeedSettings {
-            server: ServerChoice::Mlab,
+            // Cloudflare publishes nothing and needs no setup; M-Lab publishes the client's
+            // address with every result (ADR 027 §1).
+            server: ServerChoice::Cloudflare,
             max_mb_per_test: 500,
             daily_limit_mb: 2_000,
             latency_target: "1.1.1.1".into(),
@@ -544,6 +546,7 @@ mod tests {
     #[test]
     fn settings_are_checked_and_fall_back_to_defaults() {
         assert!(SpeedSettings::default().validate().is_ok());
+        assert_eq!(SpeedSettings::default().server, ServerChoice::Cloudflare);
         let bad = SpeedSettings {
             max_mb_per_test: 1,
             ..SpeedSettings::default()

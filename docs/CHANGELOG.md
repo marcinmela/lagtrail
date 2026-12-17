@@ -7,9 +7,9 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 ### S22: Speed test and bufferbloat (2026-12-17)
 
 - **Speed test in the Tools tab** (DESIGN §7 F2–F4, ADR 027). It measures:
-  - download and upload, against M-Lab's nearest ndt7 server (Locate API v2), Cloudflare's
-    speed test endpoints (speed.cloudflare.com, nothing published), an own ndt7 server or an
-    own HTTP server (parallel connections, set in Settings);
+  - download and upload, against Cloudflare's speed test endpoints (speed.cloudflare.com,
+    nothing published; the default), M-Lab's nearest ndt7 server (Locate API v2), an own ndt7
+    server or an own HTTP server (parallel connections, set in Settings);
   - latency idle and under load (ICMP, or TCP 443 when ICMP is filtered), with an **A–F
     bufferbloat grade** (A < 30 ms … F ≥ 400 ms added).
 

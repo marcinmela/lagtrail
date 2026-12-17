@@ -18,13 +18,16 @@ the servers for speed and responsiveness tests are available and on what terms.
 
 ### 1. Four kinds of server
 
-| Server             | How it is found                                                 | Published?                         | Consent                       |
-| ------------------ | --------------------------------------------------------------- | ---------------------------------- | ----------------------------- |
-| M-Lab (default)    | Locate API v2, `/v2/nearest/ndt/ndt7`; first result             | Yes, with the client's address     | M-Lab's (text version 1)      |
-| Cloudflare         | Fixed: `speed.cloudflare.com/__down?bytes=25000000` and `/__up` | No: the app sends no results (§1a) | Cloudflare's (text version 1) |
-| Own ndt7 server    | Its base URL (`ws://` or `wss://`), e.g. an ndt-server          | No                                 | "Own server" (text version 1) |
-| Own HTTP(S) server | A download URL and an optional upload URL                       | No                                 | "Own server" (text version 1) |
+| Server               | How it is found                                                 | Published?                         | Consent                       |
+| -------------------- | --------------------------------------------------------------- | ---------------------------------- | ----------------------------- |
+| M-Lab                | Locate API v2, `/v2/nearest/ndt/ndt7`; first result             | Yes, with the client's address     | M-Lab's (text version 1)      |
+| Cloudflare (default) | Fixed: `speed.cloudflare.com/__down?bytes=25000000` and `/__up` | No: the app sends no results (§1a) | Cloudflare's (text version 1) |
+| Own ndt7 server      | Its base URL (`ws://` or `wss://`), e.g. an ndt-server          | No                                 | "Own server" (text version 1) |
+| Own HTTP(S) server   | A download URL and an optional upload URL                       | No                                 | "Own server" (text version 1) |
 
+- **The default server is Cloudflare** (the user's decision, 2026-12-17): it publishes nothing
+  and needs no setup. M-Lab publishes the client's address with every result, so it is a choice
+  the user makes in Settings, behind its own consent.
 - The settings (`kv` key `speed.settings`) hold the server, the data limits and the latency
   target; the Settings tab edits them.
 - M-Lab URLs carry access tokens. `Ndt7Server`'s `Debug` leaves them out, and they are never
@@ -490,11 +493,9 @@ references.
    speed-over-time chart would be a separate chart type.
 7. **A monitor's own server** (`server` in its configuration, with the 1 h minimum interval) is
    accepted by the core but not offered in the editor: monitors use the Settings' server.
-8. **The default M-Lab path has not been checked against an independent ndt7 implementation.**
+8. **The M-Lab path has not been checked against an independent ndt7 implementation.**
    Both servers it talked to here were written from the same reading of the spec (the loopback
    test server and `speedsrv.py`). Pulling M-Lab's reference `ndt-server` image was not allowed
    in this session, and it is amd64-only. **Open, optional:** one short real M-Lab run with the
    user's consent (M-Lab publishes the public address with the result), or a run against a
    reference ndt-server built for arm64.
-9. **The default server** is M-Lab, behind its consent. Cloudflare publishes nothing and needs no
-   setup, so it could be the default instead.

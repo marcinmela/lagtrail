@@ -228,7 +228,7 @@ tools-speed-consent-mlab-what = Test korzysta z Measurement Lab (M-Lab), publicz
 tools-speed-consent-mlab-published = M-Lab publikuje każdy test jako otwarte dane, razem z Twoim publicznym adresem IP, czasem i wynikiem. Opublikowane dane są przechowywane bezterminowo.
 # $limit – MB na test
 tools-speed-consent-mlab-data = Test zużywa do { $limit } MB danych; na szybkim łączu kończy się wcześniej, po osiągnięciu limitu.
-tools-speed-consent-mlab-alternative = Jeśli nie chcesz, aby Twój adres był publikowany, ustaw w Ustawieniach własny serwer: wtedy nic nie jest publikowane.
+tools-speed-consent-mlab-alternative = Jeśli nie chcesz, aby Twój adres był publikowany, wybierz w Ustawieniach Cloudflare albo własny serwer: wtedy nic nie jest publikowane.
 tools-speed-consent-privacy = Polityka prywatności M-Lab
 tools-speed-consent-aup = Zasady korzystania z M-Lab
 tools-speed-consent-accept-mlab = Zgadzam się: testy na M-Lab
