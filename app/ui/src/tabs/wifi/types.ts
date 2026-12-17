@@ -5,7 +5,7 @@ import type { PermissionState } from '../../api';
 export type Band = '2.4 GHz' | '5 GHz' | '6 GHz';
 export type Standard = 'legacy' | 'wifi4' | 'wifi5' | 'wifi6' | 'wifi7';
 export type Security =
-  'open' | 'owe' | 'wep' | 'wpa' | 'wpa2' | 'wpa3' | 'wpa3-transition' | 'enterprise';
+  'open' | 'owe' | 'wep' | 'wpa' | 'wpa-wpa2' | 'wpa2' | 'wpa3' | 'wpa3-transition' | 'enterprise';
 export type Quality = 'good' | 'fair' | 'weak';
 export type WifiState =
   'associated' | 'not-associated' | 'off' | 'no-wifi' | 'read-failed' | 'not-supported';

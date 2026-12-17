@@ -72,6 +72,8 @@ export function securityText(t: T, security: Security): string {
       return t('wifi-security-wep');
     case 'wpa':
       return t('wifi-security-wpa');
+    case 'wpa-wpa2':
+      return t('wifi-security-wpa-wpa2');
     case 'wpa2':
       return t('wifi-security-wpa2');
     case 'wpa3':

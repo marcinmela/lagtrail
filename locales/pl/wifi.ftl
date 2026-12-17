@@ -42,6 +42,7 @@ wifi-security-open = Otwarta, bez szyfrowania
 wifi-security-owe = Enhanced Open (szyfrowana, bez hasła)
 wifi-security-wep = WEP (niebezpieczne)
 wifi-security-wpa = WPA (przestarzałe)
+wifi-security-wpa-wpa2 = WPA/WPA2 (nadal dopuszcza przestarzałe WPA)
 wifi-security-wpa2 = WPA2
 wifi-security-wpa3 = WPA3
 wifi-security-wpa3-transition = WPA3 z dopuszczonym WPA2

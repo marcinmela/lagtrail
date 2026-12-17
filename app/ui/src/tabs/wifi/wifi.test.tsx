@@ -269,6 +269,14 @@ describe('Wi-Fi charts', () => {
     expect(option.series).toHaveLength(2);
     expect(option.series.every((s) => s.name === '•••')).toBe(true);
     expect(option.series[0]!.data[1]).toEqual([35, -58]);
+    // The axis covers a 160 MHz network's whole block (channel 100: 100–128).
+    const wide = channelOption([neighbour({ channel: 100, channelWidthMhz: 160 })], '5 GHz', {
+      hidden: '(hidden)',
+      unit: 'dBm',
+      channel: 'Channel',
+      mask: null,
+    }) as { xAxis: { max: number } };
+    expect(wide.xAxis.max).toBeGreaterThanOrEqual(130);
   });
 
   it('summarises a range', () => {

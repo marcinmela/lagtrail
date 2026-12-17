@@ -76,6 +76,8 @@ pub enum Security {
     Owe,
     Wep,
     Wpa,
+    /// WPA and WPA2 both allowed ("WPA/WPA2 Personal").
+    WpaWpa2,
     Wpa2,
     Wpa3,
     /// WPA3 with WPA2 allowed for older devices.

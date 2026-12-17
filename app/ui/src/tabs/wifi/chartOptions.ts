@@ -160,10 +160,11 @@ export function channelOption(
       ...(n.current ? { color: COLORS.current, z: 5 } : {}),
     };
   });
-  const channels = own.map((n) => n.channel!);
-  const lo = channels.length ? Math.min(...channels) : 1;
-  const hi = channels.length ? Math.max(...channels) : 14;
-  const pad = band === '2.4 GHz' ? 3 : 8;
+  // The axis covers every network's whole span (a 160 MHz network reaches far past its primary).
+  const spans = own.map((n) => channelSpan(band, n.channel!, n.channelWidthMhz ?? 20));
+  const lo = spans.length ? Math.min(...spans.map((s) => s[0])) : 1;
+  const hi = spans.length ? Math.max(...spans.map((s) => s[1])) : 14;
+  const pad = band === '2.4 GHz' ? 3 : 4;
   return {
     animation: false,
     grid: { left: 52, right: 20, top: 16, bottom: 36 },
