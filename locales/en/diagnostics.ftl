@@ -6,6 +6,8 @@ diagnostics-description = Step-by-step wizard, path segments with evidence level
 diagnostics-scan-title = Quick scan
 diagnostics-scan-help = Takes 1–3 minutes. Tests this computer, the router, the internet provider and DNS, and explains what it found.
 diagnostics-scan-start = Run quick scan
+diagnostics-scan-start-full = Run full diagnostics
+diagnostics-scan-full-help = The full diagnostics also test DNS: protocols (TCP, DNS over TLS, HTTPS and QUIC), caching, late answers, interception, rewritten errors, DNSSEC and large answers. About one minute more.
 diagnostics-scan-stop = Stop
 diagnostics-scan-finished-saved = The scan has finished and its results are saved.
 diagnostics-scan-finished-not-saved = The scan has finished, but its results could not be saved.
@@ -150,3 +152,37 @@ diagnostics-next-experiment = An experiment: the app will guide you and compare 
 diagnostics-next-start = Start
 diagnostics-other-problems = Other problems
 diagnostics-notes-title = Also seen (not faults)
+
+## DNS tests (Full diagnostics, S21)
+
+diagnostics-dns-title = DNS tests
+diagnostics-dns-server = DNS server
+diagnostics-dns-role-system = this computer's
+diagnostics-dns-role-public = public
+diagnostics-dns-udp = UDP
+diagnostics-dns-tcp = TCP
+diagnostics-dns-dot = DoT
+diagnostics-dns-doh = DoH
+diagnostics-dns-doq = DoQ
+diagnostics-dns-not-tested = –
+diagnostics-dns-works = works
+# $ms – the median time to the answer, in milliseconds
+diagnostics-dns-works-ms = { $ms } ms
+diagnostics-dns-fails = no answer
+# $answered, $attempts – numbers
+diagnostics-dns-mixed = { $answered } of { $attempts }
+# $cached, $uncached – milliseconds
+diagnostics-dns-cache = Names in the cache: { $cached } ms; new names: { $uncached } ms
+# $late, $sent – numbers
+diagnostics-dns-late = Answers after the time limit: { $late } of { $sent }
+diagnostics-dns-identity-same = Plain and encrypted queries reached the same server
+diagnostics-dns-identity-different = Plain queries were answered by another server
+diagnostics-dns-identity-plain-failed = Only encrypted queries were answered
+diagnostics-dns-nxdomain-kept = Nonexistent names: answered correctly
+# $rewritten, $queries – numbers
+diagnostics-dns-nxdomain-rewritten = Nonexistent names given an address: { $rewritten } of { $queries }
+diagnostics-dns-dnssec-validating = Checks DNSSEC signatures
+diagnostics-dns-dnssec-not-validating = Does not check DNSSEC signatures
+diagnostics-dns-large-ok = Large answers arrive
+diagnostics-dns-large-udp-lost = Large answers are lost over UDP
+diagnostics-dns-large-tcp-broken = Shortened answers cannot be fetched over TCP

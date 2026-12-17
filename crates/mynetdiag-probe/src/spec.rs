@@ -88,6 +88,8 @@ pub enum DnsRecordType {
     Ptr,
     Soa,
     Txt,
+    /// A zone's keys: with DNSSEC signatures a large answer (the root's is about 1.1 kB, E8).
+    Dnskey,
 }
 
 /// The protocol of a probe, without parameters (for the watchdog and logs).

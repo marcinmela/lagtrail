@@ -1,11 +1,22 @@
-//! A DNS query that keeps the whole answer, over UDP or TCP: the DNS tool of the Tools tab
-//! (S14, ADR 018; DESIGN §7 H).
+//! A DNS query that keeps the whole answer, over UDP, TCP, TLS (DoT), HTTPS (DoH) or QUIC
+//! (DoQ): the DNS tool of the Tools tab (S14, ADR 018; DESIGN §7 H) and the extended DNS tests
+//! (S21, ADR 026; DESIGN §7 E2–E8).
 //!
 //! The probe engine's DNS probe ([`crate::ProbeSpec::dns`]) keeps what a diagnosis needs
 //! (rcode, flags, addresses, TXT) and runs over UDP from a fixed source port. A person asking a
 //! server by hand wants to see every record (MX, NS, SOA, …) and to choose the transport, so
 //! this module sends its own query. It still takes its packet from the prober's budget, has a
 //! hard timeout and stops when cancelled.
+//!
+//! - **Encrypted transports** use the crate's one TLS configuration (the system's certificate
+//!   verifier, [`crate::tls`]) and run on a thread of their own with a small runtime, because
+//!   the verifier may block (ADR 018) and the engine's thread must not. The packet is still
+//!   taken from the shared budget before the thread starts.
+//! - **DoH** is one `POST` of `application/dns-message` over HTTP/1.1 (RFC 8484) to the server's
+//!   address, with the TLS name as SNI and `Host`. HTTP/2 is not offered (ADR 026).
+//! - **DoQ** is one query on one bidirectional QUIC stream with message id 0 (RFC 9250).
+
+mod secure;
 
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
@@ -13,7 +24,7 @@ use std::time::Duration;
 use hickory_proto::op::{Message, MessageType};
 use hickory_proto::rr::Record;
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -22,6 +33,8 @@ use crate::engine::Prober;
 use crate::result::{ErrorCode, ProbeStatus, SkipReason};
 use crate::spec::{DnsClass, DnsRecordType, MAX_TIMEOUT, SpecError};
 
+pub use crate::http_timing::TlsInfo;
+
 /// How the query travels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -29,6 +42,50 @@ pub enum Transport {
     Udp,
     /// RFC 7766: a two-byte length before the message, one query per connection.
     Tcp,
+    /// DNS over TLS (RFC 7858): TCP framing inside TLS, port 853.
+    Dot,
+    /// DNS over HTTPS (RFC 8484), port 443.
+    Doh,
+    /// DNS over QUIC (RFC 9250), UDP port 853.
+    Doq,
+}
+
+impl Transport {
+    /// Every transport, in the order the tests and the UI list them.
+    pub const ALL: [Transport; 5] = [
+        Transport::Udp,
+        Transport::Tcp,
+        Transport::Dot,
+        Transport::Doh,
+        Transport::Doq,
+    ];
+
+    /// The port a server listens on for this transport.
+    pub fn default_port(self) -> u16 {
+        match self {
+            Transport::Udp | Transport::Tcp => 53,
+            Transport::Dot | Transport::Doq => 853,
+            Transport::Doh => 443,
+        }
+    }
+
+    /// Whether the query is encrypted (and the server's certificate checked).
+    pub fn encrypted(self) -> bool {
+        matches!(self, Transport::Dot | Transport::Doh | Transport::Doq)
+    }
+}
+
+/// The path DoH queries go to when none is given (RFC 8484's example, used by the public
+/// resolvers).
+pub const DEFAULT_DOH_PATH: &str = "/dns-query";
+
+/// An EDNS(0) record in the query (RFC 6891).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Edns {
+    /// The largest UDP answer the client accepts (at least 512).
+    pub udp_size: u16,
+    /// DNSSEC OK (RFC 3225): ask for signatures, and for the AD bit of a validating resolver.
+    pub dnssec_ok: bool,
 }
 
 /// One query.
@@ -40,8 +97,18 @@ pub struct DigQuery {
     pub name: String,
     pub record_type: DnsRecordType,
     pub class: DnsClass,
-    /// For the whole exchange (TCP: connect, send and answer).
+    /// For the whole exchange (TCP: connect, send and answer; encrypted: with the handshake).
     pub timeout: Duration,
+    /// Encrypted transports: the name the certificate must carry, also sent as SNI (DoH: and
+    /// as `Host`). Without it the server's address is checked against the certificate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls_name: Option<String>,
+    /// DoH: the path of the query (default [`DEFAULT_DOH_PATH`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doh_path: Option<String>,
+    /// An EDNS(0) record; none by default (as `dig +noedns`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edns: Option<Edns>,
 }
 
 impl DigQuery {
@@ -54,7 +121,17 @@ impl DigQuery {
             record_type,
             class: DnsClass::In,
             timeout: crate::DEFAULT_TIMEOUT,
+            tls_name: None,
+            doh_path: None,
+            edns: None,
         }
+    }
+
+    /// The same query over `transport`, on that transport's default port.
+    pub fn over(mut self, transport: Transport) -> Self {
+        self.transport = transport;
+        self.port = transport.default_port();
+        self
     }
 
     pub fn validate(&self) -> Result<(), SpecError> {
@@ -65,6 +142,16 @@ impl DigQuery {
             return Err(SpecError::Port);
         }
         if hickory_proto::rr::Name::from_ascii(&self.name).is_err() {
+            return Err(SpecError::DnsName);
+        }
+        if let Some(name) = &self.tls_name
+            && rustls::pki_types::ServerName::try_from(name.as_str()).is_err()
+        {
+            return Err(SpecError::DnsName);
+        }
+        if let Some(path) = &self.doh_path
+            && (!path.starts_with('/') || path.parse::<http::uri::PathAndQuery>().is_err())
+        {
             return Err(SpecError::DnsName);
         }
         Ok(())
@@ -98,9 +185,9 @@ pub struct DigResult {
     /// `ok` when an answer arrived (whatever its rcode); otherwise why not.
     pub status: ProbeStatus,
     pub transport: Transport,
-    /// From sending the query (TCP: from the start of the connect) to the answer.
+    /// From sending the query (TCP and encrypted: from the start of the connect) to the answer.
     pub rtt: Option<Duration>,
-    /// TCP only: the handshake.
+    /// TCP and encrypted transports: the TCP handshake (DoQ: none).
     pub connect: Option<Duration>,
     /// Response code (0 NOERROR, 2 SERVFAIL, 3 NXDOMAIN, …) and its name.
     pub rcode: Option<u16>,
@@ -113,10 +200,21 @@ pub struct DigResult {
     pub bytes: usize,
     /// Datagrams with another id or question, ignored (UDP).
     pub stale: u16,
+    /// Encrypted transports: the TLS (or QUIC) handshake.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handshake: Option<Duration>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls: Option<TlsInfo>,
+    /// The EDNS record of the answer, if it had one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edns: Option<Edns>,
+    /// A technical detail of a failure (not translated).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
 }
 
 impl DigResult {
-    fn new(transport: Transport, status: ProbeStatus) -> Self {
+    pub fn new(transport: Transport, status: ProbeStatus) -> Self {
         DigResult {
             status,
             transport,
@@ -130,12 +228,32 @@ impl DigResult {
             additional: Vec::new(),
             bytes: 0,
             stale: 0,
+            handshake: None,
+            tls: None,
+            edns: None,
+            detail: None,
         }
+    }
+
+    /// A query that was not sent because `reason`.
+    pub fn skipped(transport: Transport, reason: SkipReason) -> Self {
+        DigResult::new(transport, ProbeStatus::Skipped(reason))
+    }
+
+    /// Whether an answer arrived.
+    pub fn answered(&self) -> bool {
+        self.status == ProbeStatus::Ok
+    }
+
+    fn failed(transport: Transport, status: ProbeStatus, detail: Option<String>) -> Self {
+        let mut result = DigResult::new(transport, status);
+        result.detail = detail;
+        result
     }
 }
 
-/// The largest UDP answer read (EDNS is not offered, so 512 bytes are expected).
-const MAX_UDP: usize = 4096;
+/// The largest answer read over UDP.
+const MAX_UDP: usize = 65_535;
 
 /// Sends `query` and waits for its answer, at most `query.timeout`.
 pub async fn query(prober: &Prober, query: &DigQuery, cancel: &CancellationToken) -> DigResult {
@@ -145,10 +263,17 @@ pub async fn query(prober: &Prober, query: &DigQuery, cancel: &CancellationToken
             ProbeStatus::Error(ErrorCode::InvalidSpec(err)),
         );
     }
+    if query.transport.encrypted() {
+        return secure::off_thread(prober, query, cancel).await;
+    }
     let id = next_id();
-    let Ok((question, wire)) =
-        crate::probes::query_message(id, &query.name, query.record_type, query.class)
-    else {
+    let Ok((question, wire)) = crate::probes::query_message_with(
+        id,
+        &query.name,
+        query.record_type,
+        query.class,
+        query.edns,
+    ) else {
         return DigResult::new(
             query.transport,
             ProbeStatus::Error(ErrorCode::InvalidSpec(SpecError::DnsName)),
@@ -161,7 +286,7 @@ pub async fn query(prober: &Prober, query: &DigQuery, cancel: &CancellationToken
         let body = async {
             match query.transport {
                 Transport::Udp => udp(target, id, &question, &wire).await,
-                Transport::Tcp => tcp(target, id, &wire).await,
+                _ => tcp(target, id, &wire).await,
             }
         };
         match tokio::time::timeout_at(deadline, body).await {
@@ -240,17 +365,29 @@ async fn udp(
 }
 
 async fn tcp(target: SocketAddr, id: u16, wire: &[u8]) -> DigResult {
-    let failed =
-        |err: std::io::Error| DigResult::new(Transport::Tcp, crate::net::classify(&err, false));
     let started = Instant::now();
-    let mut stream = match TcpStream::connect(target).await {
+    let stream = match TcpStream::connect(target).await {
         Ok(stream) => stream,
-        Err(err) => return failed(err),
+        Err(err) => {
+            return DigResult::new(Transport::Tcp, crate::net::classify(&err, false));
+        }
     };
     let connect = started.elapsed();
+    let mut result = framed_exchange(Transport::Tcp, stream, id, wire).await;
+    result.rtt = result.rtt.map(|_| started.elapsed());
+    result.connect = Some(connect);
+    result
+}
+
+/// One length-prefixed query and its answer over an open stream (TCP, TLS or a QUIC stream;
+/// RFC 7766 §8). `rtt` is set to a placeholder the caller replaces.
+async fn framed_exchange<S>(transport: Transport, mut stream: S, id: u16, wire: &[u8]) -> DigResult
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     let Ok(len) = u16::try_from(wire.len()) else {
         return DigResult::new(
-            Transport::Tcp,
+            transport,
             ProbeStatus::Error(ErrorCode::InvalidSpec(SpecError::DnsName)),
         );
     };
@@ -258,9 +395,7 @@ async fn tcp(target: SocketAddr, id: u16, wire: &[u8]) -> DigResult {
     framed.extend_from_slice(&len.to_be_bytes());
     framed.extend_from_slice(wire);
     if let Err(err) = stream.write_all(&framed).await {
-        let mut result = failed(err);
-        result.connect = Some(connect);
-        return result;
+        return io_failure(transport, &err);
     }
     let mut len = [0u8; 2];
     let read = async {
@@ -271,33 +406,41 @@ async fn tcp(target: SocketAddr, id: u16, wire: &[u8]) -> DigResult {
     };
     let data = match read.await {
         Ok(data) => data,
-        Err(err) => {
-            let mut result = if err.kind() == std::io::ErrorKind::UnexpectedEof {
-                DigResult::new(
-                    Transport::Tcp,
-                    ProbeStatus::Error(ErrorCode::MalformedReply),
-                )
-            } else {
-                failed(err)
-            };
-            result.connect = Some(connect);
-            return result;
-        }
+        Err(err) => return io_failure(transport, &err),
     };
-    let rtt = started.elapsed();
-    let parsed = Message::from_vec(&data)
+    let mut result = parse_answer(transport, id, &data);
+    result.rtt = Some(Duration::ZERO);
+    result
+}
+
+/// A failed read or write on a stream: an early end is a malformed answer, a TLS error keeps
+/// its kind, the rest is the socket's error.
+fn io_failure(transport: Transport, err: &std::io::Error) -> DigResult {
+    if err.kind() == std::io::ErrorKind::UnexpectedEof {
+        return DigResult::failed(
+            transport,
+            ProbeStatus::Error(ErrorCode::MalformedReply),
+            Some(err.to_string()),
+        );
+    }
+    let (failure, detail) = crate::tls::classify(err);
+    let status = match failure {
+        crate::tls::TlsFailure::Certificate => ProbeStatus::Error(ErrorCode::Certificate),
+        crate::tls::TlsFailure::Tls => ProbeStatus::Error(ErrorCode::Tls),
+        crate::tls::TlsFailure::Io => crate::net::classify(err, false),
+    };
+    DigResult::failed(transport, status, Some(detail))
+}
+
+/// An answer read in one piece (TCP framing, an HTTP body): it must carry the query's id.
+fn parse_answer(transport: Transport, id: u16, data: &[u8]) -> DigResult {
+    let parsed = Message::from_vec(data)
         .ok()
         .filter(|m| m.metadata.id == id && m.metadata.message_type == MessageType::Response);
-    let mut result = match parsed {
-        Some(message) => from_message(Transport::Tcp, &message, data.len()),
-        None => DigResult::new(
-            Transport::Tcp,
-            ProbeStatus::Error(ErrorCode::MalformedReply),
-        ),
-    };
-    result.rtt = Some(rtt);
-    result.connect = Some(connect);
-    result
+    match parsed {
+        Some(message) => from_message(transport, &message, data.len()),
+        None => DigResult::new(transport, ProbeStatus::Error(ErrorCode::MalformedReply)),
+    }
 }
 
 fn record(r: &Record) -> DigRecord {
@@ -328,6 +471,10 @@ fn from_message(transport: Transport, message: &Message, bytes: usize) -> DigRes
     result.authority = message.authorities.iter().map(record).collect();
     result.additional = message.additionals.iter().map(record).collect();
     result.bytes = bytes;
+    result.edns = message.edns.as_ref().map(|e| Edns {
+        udp_size: e.max_payload(),
+        dnssec_ok: e.flags().dnssec_ok,
+    });
     result
 }
 
@@ -342,160 +489,4 @@ fn next_id() -> u16 {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::net::Ipv4Addr;
-
-    use hickory_proto::op::{OpCode, ResponseCode};
-    use hickory_proto::rr::rdata::{A, MX};
-    use hickory_proto::rr::{Name, RData, RecordData};
-    use tokio::net::TcpListener;
-
-    use super::*;
-
-    const ADDR: Ipv4Addr = Ipv4Addr::new(192, 0, 2, 80);
-    const LOOPBACK: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
-
-    /// An answer to `data` (a query) with one A and one MX record.
-    fn answer_to(data: &[u8]) -> Vec<u8> {
-        let query = Message::from_vec(data).unwrap();
-        let q = query.queries[0].clone();
-        let mut message = Message::response(query.metadata.id, OpCode::Query);
-        message.metadata.recursion_available = true;
-        message.metadata.response_code = ResponseCode::NoError;
-        message.add_query(q.clone());
-        message.answers.push(Record::from_rdata(
-            q.name.clone(),
-            300,
-            A(ADDR).into_rdata(),
-        ));
-        let exchange = Name::from_ascii("mail.example.com.").unwrap();
-        message.answers.push(Record::from_rdata(
-            q.name.clone(),
-            300,
-            RData::MX(MX::new(10, exchange)),
-        ));
-        message.to_vec().unwrap()
-    }
-
-    fn quick(server: IpAddr, port: u16, transport: Transport) -> DigQuery {
-        DigQuery {
-            port,
-            transport,
-            timeout: Duration::from_secs(2),
-            ..DigQuery::new(server, "example.com", DnsRecordType::Mx)
-        }
-    }
-
-    #[tokio::test]
-    async fn udp_answers_keep_every_record_and_skip_stale_datagrams() {
-        let server = UdpSocket::bind((LOOPBACK, 0)).await.unwrap();
-        let port = server.local_addr().unwrap().port();
-        tokio::spawn(async move {
-            let mut buf = [0u8; 512];
-            let (n, from) = server.recv_from(&mut buf).await.unwrap();
-            // A reply to an earlier query (other id) first.
-            let mut stale = answer_to(&buf[..n]);
-            stale[0] ^= 0xff;
-            server.send_to(&stale, from).await.unwrap();
-            server.send_to(&answer_to(&buf[..n]), from).await.unwrap();
-        });
-        let result = query(
-            &Prober::default(),
-            &quick(LOOPBACK, port, Transport::Udp),
-            &CancellationToken::new(),
-        )
-        .await;
-        assert_eq!(result.status, ProbeStatus::Ok, "{result:?}");
-        assert_eq!(result.rcode, Some(0));
-        assert_eq!(result.rcode_name.as_deref(), Some("No Error"));
-        assert_eq!(result.stale, 1);
-        assert!(result.flags.recursion_available);
-        assert_eq!(result.answers.len(), 2);
-        assert_eq!(result.answers[0].data, "192.0.2.80");
-        assert_eq!(result.answers[1].record_type, "MX");
-        assert_eq!(result.answers[1].data, "10 mail.example.com.");
-        assert_eq!(result.answers[1].name, "example.com.");
-        assert!(result.rtt.is_some());
-    }
-
-    #[tokio::test]
-    async fn tcp_answers_are_length_prefixed() {
-        let listener = TcpListener::bind((LOOPBACK, 0)).await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        tokio::spawn(async move {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            let mut len = [0u8; 2];
-            stream.read_exact(&mut len).await.unwrap();
-            let mut data = vec![0u8; usize::from(u16::from_be_bytes(len))];
-            stream.read_exact(&mut data).await.unwrap();
-            let answer = answer_to(&data);
-            let mut framed = (answer.len() as u16).to_be_bytes().to_vec();
-            framed.extend_from_slice(&answer);
-            stream.write_all(&framed).await.unwrap();
-        });
-        let result = query(
-            &Prober::default(),
-            &quick(LOOPBACK, port, Transport::Tcp),
-            &CancellationToken::new(),
-        )
-        .await;
-        assert_eq!(result.status, ProbeStatus::Ok, "{result:?}");
-        assert_eq!(result.transport, Transport::Tcp);
-        assert_eq!(result.answers.len(), 2);
-        assert!(result.connect.is_some());
-    }
-
-    #[tokio::test]
-    async fn a_refused_tcp_connect_is_an_error() {
-        // Bind and drop: nothing listens on the port.
-        let port = TcpListener::bind((LOOPBACK, 0))
-            .await
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        // Windows reports a refused loopback connect only after its SYN retries (1–2 s).
-        let mut q = quick(LOOPBACK, port, Transport::Tcp);
-        q.timeout = Duration::from_secs(10);
-        let result = query(&Prober::default(), &q, &CancellationToken::new()).await;
-        assert_eq!(
-            result.status,
-            ProbeStatus::Error(ErrorCode::ConnectionRefused)
-        );
-    }
-
-    #[tokio::test]
-    async fn a_silent_server_times_out_and_a_cancel_stops_at_once() {
-        let server = UdpSocket::bind((LOOPBACK, 0)).await.unwrap();
-        let port = server.local_addr().unwrap().port();
-        let mut q = quick(LOOPBACK, port, Transport::Udp);
-        q.timeout = Duration::from_millis(200);
-        let result = query(&Prober::default(), &q, &CancellationToken::new()).await;
-        assert_eq!(result.status, ProbeStatus::Timeout);
-
-        q.timeout = Duration::from_secs(30);
-        let cancel = CancellationToken::new();
-        let stop = cancel.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(50)).await;
-            stop.cancel();
-        });
-        let begun = std::time::Instant::now();
-        let result = query(&Prober::default(), &q, &cancel).await;
-        assert_eq!(result.status, ProbeStatus::Skipped(SkipReason::Cancelled));
-        assert!(begun.elapsed() < Duration::from_secs(5));
-        drop(server);
-    }
-
-    #[test]
-    fn invalid_queries_are_refused_before_sending() {
-        let mut q = DigQuery::new(LOOPBACK, "bad name..example", DnsRecordType::A);
-        assert_eq!(q.validate(), Err(SpecError::DnsName));
-        q.name = "example.com".into();
-        q.timeout = Duration::ZERO;
-        assert_eq!(q.validate(), Err(SpecError::Timeout));
-        q.timeout = Duration::from_secs(1);
-        q.port = 0;
-        assert_eq!(q.validate(), Err(SpecError::Port));
-    }
-}
+mod tests;

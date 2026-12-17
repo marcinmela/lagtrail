@@ -91,6 +91,12 @@ pub enum ErrorCode {
     NetworkDown,
     /// The answer matched the probe but could not be parsed.
     MalformedReply,
+    /// The server's TLS certificate was not accepted (DNS over TLS, HTTPS or QUIC).
+    Certificate,
+    /// Another TLS or QUIC handshake failure (no common protocol, an alert from the server).
+    Tls,
+    /// DNS over HTTPS: the server answered with this HTTP status instead of 200.
+    HttpStatus(u16),
     /// The spec was rejected before anything was sent.
     InvalidSpec(SpecError),
     /// Another OS error (raw `errno` / `WSAGetLastError` / IP Helper status).
@@ -117,6 +123,8 @@ pub enum Feature {
     IcmpEcho,
     /// A TTL on ICMP echo requests on this OS.
     IcmpTtl,
+    /// Whole-message DNS queries ([`crate::dig`]): a runner that only sends probes.
+    DnsMessage,
 }
 
 /// The permission that was missing.

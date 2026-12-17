@@ -6,7 +6,7 @@ mod icmp;
 mod tcp;
 mod udp;
 
-pub(crate) use dns::query_message;
+pub(crate) use dns::query_message_with;
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};

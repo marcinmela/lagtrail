@@ -421,6 +421,155 @@ fn dns_answered_by_the_first_hop_is_intercepted_by_the_router() {
     assert!(!has(&d, FindingId::DnsIntercepted));
 }
 
+// --- The Full diagnostics' DNS tests (E2–E8, S21) ---------------------------------------------
+
+/// A healthy Full diagnostics: the Quick scan's facts and DNS tests that found nothing.
+fn healthy_full() -> Facts {
+    healthy()
+        .with(DnsPlainBlocked, Count(0))
+        .with(DnsEncryptedBlocked, Count(0))
+        .with(DnsTcpFailing, Count(0))
+        .with(SystemDnsCachedMs, Millis(4))
+        .with(SystemDnsUncachedMs, Millis(40))
+        .with(SystemDnsUncachedExtraMs, Millis(36))
+        .with(SystemDnsLate, Count(0))
+        .with(SystemDnsLateShare, Share(0.0))
+        .with(DnsRedirected, Count(0))
+        .with(DnsIdentityPlainFailed, Count(0))
+        .with(SystemDnsNxdomainRewritten, Count(0))
+        .with(PublicDnsNxdomainKept, Count(4))
+        .with(SystemDnsNotValidating, Count(0))
+        .with(PublicDnsValidating, Count(2))
+        .with(DnsLargeUdpLost, Count(0))
+        .with(DnsTcpFallbackBroken, Count(0))
+}
+
+#[test]
+fn a_healthy_full_diagnostics_has_no_problem() {
+    let d = evaluate_builtin(&healthy_full());
+    assert_eq!(ids(&d), [FindingId::NoProblemFound]);
+}
+
+#[test]
+fn plain_dns_blocked_with_encrypted_dns_working() {
+    let d = evaluate_builtin(&healthy_full().with(DnsPlainBlocked, Count(2)));
+    let f = d.finding(FindingId::DnsPlainBlocked).unwrap();
+    assert_eq!(f.level, Level::Certain);
+    assert_eq!(f.suspects, [Segment::RouterWanNat, Segment::Isp]);
+    assert!(f.next.contains(&Next::UseEncryptedDns));
+    let d = evaluate_builtin(&healthy_full().with(DnsPlainBlocked, Count(1)));
+    assert_eq!(
+        d.finding(FindingId::DnsPlainBlocked).unwrap().level,
+        Level::Strong
+    );
+}
+
+#[test]
+fn blocked_encrypted_dns_and_no_dnssec_are_notes() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(DnsEncryptedBlocked, Count(1))
+            .with(SystemDnsNotValidating, Count(1)),
+    );
+    assert_eq!(
+        ids(&d),
+        [
+            FindingId::DnsEncryptedBlocked,
+            FindingId::DnssecNotValidated,
+            FindingId::NoProblemFound
+        ]
+    );
+    assert_eq!(FindingId::DnssecNotValidated.kind(), Kind::Note);
+}
+
+#[test]
+fn an_identity_that_differs_or_fails_only_over_port_53_is_redirection() {
+    let d = evaluate_builtin(&healthy_full().with(DnsRedirected, Count(1)));
+    let f = d.finding(FindingId::DnsRedirected).unwrap();
+    // Strong, not certain: an answer naming the asker can differ between flows (pooled NAT).
+    assert_eq!(f.level, Level::Strong);
+    assert_eq!(d.main_finding().unwrap().id, FindingId::DnsRedirected);
+    let d = evaluate_builtin(&healthy_full().with(DnsIdentityPlainFailed, Count(1)));
+    assert_eq!(
+        d.finding(FindingId::DnsRedirected).map(|f| f.level),
+        Some(Level::Strong)
+    );
+}
+
+#[test]
+fn nxdomain_rewriting_is_certain_only_against_an_honest_public_resolver() {
+    let d = evaluate_builtin(&healthy_full().with(SystemDnsNxdomainRewritten, Count(4)));
+    assert_eq!(
+        d.finding(FindingId::NxdomainRewritten).unwrap().level,
+        Level::Certain
+    );
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsNxdomainRewritten, Count(4))
+            .without(PublicDnsNxdomainKept),
+    );
+    assert_eq!(
+        d.finding(FindingId::NxdomainRewritten).unwrap().level,
+        Level::Strong
+    );
+}
+
+#[test]
+fn late_and_slow_uncached_answers() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsLate, Count(5))
+            .with(SystemDnsLateShare, Share(0.5)),
+    );
+    assert_eq!(
+        d.finding(FindingId::DnsAnswersLate).unwrap().level,
+        Level::Strong
+    );
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsLate, Count(2))
+            .with(SystemDnsLateShare, Share(0.2)),
+    );
+    assert_eq!(
+        d.finding(FindingId::DnsAnswersLate).unwrap().level,
+        Level::Circumstantial
+    );
+    // One late answer in ten is not a finding (§8.4).
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsLate, Count(1))
+            .with(SystemDnsLateShare, Share(0.1)),
+    );
+    assert!(!has(&d, FindingId::DnsAnswersLate));
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(SystemDnsUncachedMs, Millis(450))
+            .with(SystemDnsUncachedExtraMs, Millis(446)),
+    );
+    assert!(has(&d, FindingId::DnsUncachedSlow));
+    // 250 ms more for a new name is ordinary recursion.
+    let d = evaluate_builtin(&healthy_full().with(SystemDnsUncachedExtraMs, Millis(250)));
+    assert!(!has(&d, FindingId::DnsUncachedSlow));
+}
+
+#[test]
+fn large_answers_lost_and_a_broken_tcp_fallback() {
+    let d = evaluate_builtin(
+        &healthy_full()
+            .with(DnsLargeUdpLost, Count(2))
+            .with(DnsTcpFallbackBroken, Count(1)),
+    );
+    assert!(has(&d, FindingId::DnsLargeAnswersLost));
+    assert!(has(&d, FindingId::DnsTcpFallbackBroken));
+    assert!(!has(&d, FindingId::NoProblemFound));
+}
+
+#[test]
+fn a_quick_scan_makes_no_extended_dns_finding() {
+    let d = evaluate_builtin(&healthy());
+    assert_eq!(ids(&d), [FindingId::NoProblemFound]);
+}
+
 // --- Safeguards against false alarms (§8.4) ---------------------------------------------------
 
 #[test]

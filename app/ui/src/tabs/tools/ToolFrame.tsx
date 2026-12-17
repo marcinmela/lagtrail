@@ -27,8 +27,6 @@ function toolErrorText(t: ReturnType<typeof useT>, error: unknown): string {
     if (error.code === 'tools-busy') return t('tools-error-busy');
     if (error.code === 'tools-monitor-unsupported') {
       switch (error.detail) {
-        case 'dns-protocol':
-          return t('tools-monitor-dns-protocol');
         case 'dns-server':
           return t('tools-monitor-dns-server');
         case 'http-method':

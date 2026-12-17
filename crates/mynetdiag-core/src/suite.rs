@@ -7,13 +7,16 @@
 //! run at the same time; stages run one after another. Every step has its own time limit, and
 //! [`Suite::worst_case_duration`] bounds a whole run.
 //!
-//! [`quick_scan`] is the "Quick scan" suite (≤ 3 min). The diagnosis (S10) reads the results;
-//! a suite only measures.
+//! [`quick_scan`] is the "Quick scan" suite (≤ 3 min). [`full_diagnostics`] (S21, ADR 026) adds
+//! a stage of extended tests to it: for now the DNS tests E2–E8. The diagnosis (S10) reads the
+//! results; a suite only measures.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
+use mynetdiag_probe::dig::Transport;
 use mynetdiag_probe::direction::DirectionConfig;
+use mynetdiag_probe::dns_checks::{DnsCheckConfig, DnsCheckNames, IdentityQuery, ServerRole};
 use mynetdiag_probe::trace::TraceConfig;
 use mynetdiag_probe::{DnsRecordType, ProbeSpec};
 use serde::{Deserialize, Serialize};
@@ -37,6 +40,8 @@ pub const FINAL_CHECK_LIMIT: Duration = Duration::from_secs(5);
 #[serde(rename_all = "snake_case")]
 pub enum SuiteId {
     QuickScan,
+    /// The Quick scan and the extended tests (DESIGN §5.2 "Full diagnostics"; S21).
+    FullDiagnostics,
 }
 
 /// Where a step sends its probes.
@@ -127,6 +132,28 @@ pub enum StepKind {
     DeadFlowPath { max_hops: u8 },
     /// Loss direction from receive counters (D5). Same condition as [`StepKind::DeadFlowPath`].
     LossDirection,
+    /// The extended DNS tests E2–E8 on each server (S21, ADR 026; `dns_checks`).
+    DnsChecks {
+        servers: Vec<DnsServerDecl>,
+        names: DnsCheckNames,
+    },
+}
+
+/// A server of the DNS tests, with a symbolic target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsServerDecl {
+    /// [`Target::SystemDns`] or an address.
+    pub server: Target,
+    pub role: ServerRole,
+    pub transports: Vec<Transport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doh_path: Option<String>,
+    /// E5's question. [`DnsCheckTargets::without_identity`] drops it when the public lookups
+    /// are off (ADR 013's opt-out: `whoami.cloudflare` is one of them).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<IdentityQuery>,
 }
 
 /// A step and its time limit. When the limit passes, the step is cancelled and keeps what it
@@ -185,6 +212,20 @@ impl Step {
                 2 * u64::from(TraceConfig::default().rounds) * u64::from(*max_hops)
             }
             StepKind::LossDirection => direction_packets(),
+            StepKind::DnsChecks { servers, names } => {
+                let config = DnsCheckConfig::new(Vec::new(), names.clone());
+                servers
+                    .iter()
+                    .map(|s| {
+                        let n = if s.server == Target::SystemDns {
+                            MAX_SYSTEM_DNS as u64
+                        } else {
+                            1
+                        };
+                        n * config.queries_per_server(s.transports.len())
+                    })
+                    .sum()
+            }
         }
     }
 }
@@ -381,9 +422,112 @@ pub fn quick_scan_for(targets: &QuickScanTargets, icmp_flows: bool) -> Suite {
     }
 }
 
+/// The servers and names of the DNS tests. [`DnsCheckTargets::public`] is what the app uses; the
+/// fault lab passes its own (S21).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DnsCheckTargets {
+    pub servers: Vec<DnsServerDecl>,
+    pub names: DnsCheckNames,
+}
+
+impl DnsCheckTargets {
+    /// The system's resolvers over UDP and TCP; 1.1.1.1 and 8.8.8.8, the Quick scan's own
+    /// resolvers, over every transport they offer to HTTP/1.1 clients (ADR 026: no DoQ, and
+    /// Quad9 answers DoH only over HTTP/2); `whoami.cloudflare` as 1.1.1.1's identity (ADR 013).
+    pub fn public() -> Self {
+        let public = |address: IpAddr, tls_name: &str| DnsServerDecl {
+            server: Target::Address { address },
+            role: ServerRole::Public,
+            transports: vec![
+                Transport::Udp,
+                Transport::Tcp,
+                Transport::Dot,
+                Transport::Doh,
+            ],
+            tls_name: Some(tls_name.into()),
+            doh_path: None,
+            identity: None,
+        };
+        let mut cloudflare = public(CLOUDFLARE, "cloudflare-dns.com");
+        cloudflare.identity = Some(IdentityQuery {
+            name: "whoami.cloudflare".into(),
+            record_type: DnsRecordType::Txt,
+            class: mynetdiag_probe::DnsClass::Ch,
+        });
+        DnsCheckTargets {
+            servers: vec![
+                DnsServerDecl {
+                    server: Target::SystemDns,
+                    role: ServerRole::System,
+                    transports: vec![Transport::Udp, Transport::Tcp],
+                    tls_name: None,
+                    doh_path: None,
+                    identity: None,
+                },
+                cloudflare,
+                public(GOOGLE, "dns.google"),
+            ],
+            names: DnsCheckNames::public(),
+        }
+    }
+}
+
+impl DnsCheckTargets {
+    /// The same targets without E5's identity questions.
+    pub fn without_identity(mut self) -> Self {
+        for server in &mut self.servers {
+            server.identity = None;
+        }
+        self
+    }
+}
+
+/// The "Full diagnostics" suite (DESIGN §5.2; S21): the Quick scan, then the extended tests.
+pub fn full_diagnostics() -> Suite {
+    full_diagnostics_with(&QuickScanTargets::public(), &DnsCheckTargets::public())
+}
+
+/// The extended tests' time limit: one server's worst case (servers run at the same time).
+pub const DNS_CHECKS_LIMIT: Duration = Duration::from_secs(60);
+
+/// [`full_diagnostics`] against other targets (the fault lab's).
+pub fn full_diagnostics_with(quick: &QuickScanTargets, dns: &DnsCheckTargets) -> Suite {
+    let mut suite = quick_scan_with(quick);
+    suite.id = SuiteId::FullDiagnostics;
+    suite.stages.push(Stage {
+        steps: vec![Step {
+            kind: StepKind::DnsChecks {
+                servers: dns.servers.clone(),
+                names: dns.names.clone(),
+            },
+            time_limit: DNS_CHECKS_LIMIT,
+        }],
+    });
+    suite.time_limit += DNS_CHECKS_LIMIT;
+    suite
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_diagnostics_adds_the_dns_tests_after_the_quick_scan() {
+        let full = full_diagnostics();
+        let quick = quick_scan();
+        assert_eq!(full.id, SuiteId::FullDiagnostics);
+        assert_eq!(full.stages[..quick.stages.len()], quick.stages[..]);
+        assert_eq!(full.stages.len(), quick.stages.len() + 1);
+        assert!(full.worst_case_duration() <= Duration::from_secs(240));
+        let config = DnsCheckConfig::new(Vec::new(), DnsCheckNames::public());
+        assert!(config.worst_case_per_server() <= DNS_CHECKS_LIMIT);
+        // A few dozen queries per server on top of the Quick scan.
+        let extra = full.max_packets() - quick.max_packets();
+        assert!((50..=200).contains(&extra), "{extra}");
+        let json = serde_json::to_string(&full).unwrap();
+        assert!(json.contains(r#""step":"dns_checks""#), "{json}");
+        assert_eq!(serde_json::from_str::<Suite>(&json).unwrap(), full);
+    }
 
     #[test]
     fn quick_scan_fits_three_minutes() {

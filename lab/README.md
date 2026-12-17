@@ -17,12 +17,21 @@ GitHub runner and runs one integration test per scenario.
 - Hops from the computer: the router (TTL 1), the ISP (TTL 2), the server (TTL 3).
 - IPv4 leaves the router through NAT (masquerade); IPv6 is routed.
 - The internet runs `servers/labsrv.py` (Python standard library):
-  - UDP and TCP echo on port 7, a TCP port that accepts and closes (443; also on the
-    resolver's addresses);
-  - HTTP on port 80: `/small`, `/big` (256 KiB) and `POST /upload`;
-  - DNS (on the resolver's addresses, and on `192.0.2.10` for the diagnosis tests) with the
-    zone `www.lab.example` (A and AAAA) and `resolver.lab.example`, whose A record
-    is the address of the DNS server that answered.
+  - UDP and TCP echo on port 7;
+  - HTTP on port 80: `/small`, `/big` (256 KiB) and `POST /upload`; on port 443 HTTPS with the
+    same paths and DNS over HTTPS on `/dns-query` (web addresses), or a TCP port that accepts
+    and closes (resolver addresses);
+  - DNS over UDP and TCP on the resolver's addresses (the computer's resolver) and on the web
+    addresses (a public resolver, which also speaks DNS over TLS on 853, and DNS over QUIC on
+    UDP 853 through `lab-doq`). The zone: `www.lab.example` (A and AAAA);
+    `resolver.lab.example`, whose A record is the address of the DNS server that answered;
+    `signed.lab.example` (the AD bit from a validating resolver); `bogus.lab.example` (a broken
+    signature: SERVFAIL when validated); `big.lab.example` (TXT, about 3.2 kB); `whoami.lab.example` (TXT in class CH, the
+    asker's address, as `whoami.cloudflare`; scenario resolvers refuse it). The servers honour
+    EDNS buffer sizes and truncate (TC) larger UDP answers.
+- `lab.sh up` makes a throwaway certificate authority and a certificate for `dns.lab.example`,
+  `www.lab.example` and the web and resolver addresses. `run-host` sets `SSL_CERT_FILE` to it,
+  so programs on the computer trust the lab's TLS servers, and only them. `down` removes both.
 - Nothing else answers: `192.0.2.99` is a silent address, UDP port 9 is closed.
 - Every address is from a documentation range or the synthetic LAN placeholder in
   `.privacy-allowlist`. The namespaces have no link to the machine's network.
@@ -31,15 +40,20 @@ GitHub runner and runs one integration test per scenario.
 
 ## Scenarios
 
-| Scenario         | What it does                                                                                                                                                  | Options                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `netem`          | Delay, jitter and random loss on the router–ISP link (`tc netem`).                                                                                            | `--delay MS --jitter MS --loss PERCENT --direction up/down/both` |
-| `dead-flows`     | The ISP drops a fixed subset of TCP/UDP flows: those whose 5-tuple hashes (nftables `jhash`, after NAT) into the first `PERCENT` of 100 buckets. ICMP passes. | `--percent N --seed N --direction up/down/both`                  |
-| `icmp-block`     | The ISP drops all ICMP: through it, to it and from it (echo, Time Exceeded, unreachables).                                                                    | —                                                                |
-| `icmp-ratelimit` | The ISP limits the ICMP it sends itself (Time Exceeded, unreachables, echo replies). Traffic through it is untouched.                                         | `--rate N --per second/minute --burst N`                         |
-| `mtu-blackhole`  | The router–ISP link gets a smaller MTU, and the "fragmentation needed" / "packet too big" messages are dropped: a path MTU discovery black hole.              | `--mtu N --allow-icmp` (control)                                 |
-| `dns-intercept`  | The router redirects every IPv4 DNS query from the LAN to its own resolver, whatever server it was sent to.                                                   | —                                                                |
-| `captive-portal` | The router lets only DNS through, redirects plain HTTP to its login page, resets other TCP and drops the rest, until `lab.sh portal-login`.                   | —                                                                |
+| Scenario          | What it does                                                                                                                                                  | Options                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `netem`           | Delay, jitter and random loss on the router–ISP link (`tc netem`).                                                                                            | `--delay MS --jitter MS --loss PERCENT --direction up/down/both` |
+| `dead-flows`      | The ISP drops a fixed subset of TCP/UDP flows: those whose 5-tuple hashes (nftables `jhash`, after NAT) into the first `PERCENT` of 100 buckets. ICMP passes. | `--percent N --seed N --direction up/down/both`                  |
+| `icmp-block`      | The ISP drops all ICMP: through it, to it and from it (echo, Time Exceeded, unreachables).                                                                    | —                                                                |
+| `icmp-ratelimit`  | The ISP limits the ICMP it sends itself (Time Exceeded, unreachables, echo replies). Traffic through it is untouched.                                         | `--rate N --per second/minute --burst N`                         |
+| `mtu-blackhole`   | The router–ISP link gets a smaller MTU, and the "fragmentation needed" / "packet too big" messages are dropped: a path MTU discovery black hole.              | `--mtu N --allow-icmp` (control)                                 |
+| `dns-intercept`   | The router redirects every IPv4 DNS query from the LAN to its own resolver, whatever server it was sent to.                                                   | —                                                                |
+| `captive-portal`  | The router lets only DNS through, redirects plain HTTP to its login page, resets other TCP and drops the rest, until `lab.sh portal-login`.                   | —                                                                |
+| `dns-block`       | The ISP drops DNS on chosen transports: port 53 to any address, or DoT, DoH and DoQ to the public resolver.                                                   | `--protocols udp,tcp,dot,doh,doq` (default `udp,tcp`)            |
+| `dns-slow`        | The computer's resolver answers late, and names it has not seen yet later still.                                                                              | `--delay MS --uncached-delay MS`                                 |
+| `nxdomain-hijack` | The computer's resolver gives an address for names that do not exist.                                                                                         | `--address A` (default 203.0.113.80)                             |
+| `dnssec-off`      | The computer's resolver does not validate DNSSEC.                                                                                                             | —                                                                |
+| `dns-fragments`   | The ISP drops IP fragments, so large UDP DNS answers never arrive.                                                                                            | —                                                                |
 
 `lab.sh usage <scenario>` lists the options and defaults. Scenarios name their nftables counters
 (for example `dead_up` and `dead_down`), which `lab.sh counter <node> <name>` reads. `dead-flows`
@@ -48,11 +62,12 @@ also lists every dead flow it has seen in the sets `dead4` and `dead6` on the IS
 
 ## Running it
 
-On Linux, as root, with iproute2, nftables, conntrack, python3, curl and util-linux:
+On Linux, as root, with iproute2, nftables, conntrack, python3, openssl, curl and util-linux:
 
 ```sh
 sudo lab/lab.sh preflight                 # tools and kernel features (netem, nftables)
 sudo lab/lab.sh up                        # build the lab (removes an old one first)
+sudo lab/lab.sh up --doq target/debug/lab-doq   # also DNS over QUIC (the tests pass it)
 sudo lab/lab.sh apply dead-flows --percent 30 --direction down
 sudo lab/lab.sh run-host -- ping -c 3 192.0.2.10    # as you, on the computer
 sudo lab/lab.sh counter isp dead_down
@@ -89,11 +104,14 @@ let report = lab.scan(env!("CARGO_BIN_EXE_lab-scan"), &quick_scan_with(&lab_targ
   MTUs) leaks between tests. Only one lab exists at a time: `start` waits for the previous one to
   be dropped.
 - `Lab::probe` runs `mynetdiag-probe` probes on the computer through the crate's `lab-probe`
-  binary.
+  binary, and `Lab::dig` whole DNS queries (UDP, TCP, DoT, DoH, DoQ) through `lab-dig`.
+- `Lab::start` passes the crate's `lab-doq` binary (DNS over QUIC, forwarding to TCP 53 on the
+  same address) to `lab.sh up --doq`. Python's standard library has no QUIC.
 - `Lab::scan` runs a scan suite there through the `lab-scan` binary and returns the
   `ScanReport`. `lab_targets()` points the Quick scan at the lab's servers, because the lab has
   no route to the public resolvers. `tests/diagnosis.rs` runs it for every scenario and checks
-  the diagnosis engine's findings (S10, ADR 014).
+  the diagnosis engine's findings (S10, ADR 014). `lab_dns_targets()` does the same for the
+  Full diagnostics' DNS tests (S21, ADR 026), and `tests/dns.rs` checks the DNS scenarios.
 - `Lab::run_in_host` runs any program there as the calling user.
 - Lab tests are `#[ignore]`d, so `cargo test --workspace` skips them on every OS.
 

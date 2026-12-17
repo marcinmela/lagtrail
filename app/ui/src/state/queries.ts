@@ -46,11 +46,15 @@ export function useRun(id: RunId | null) {
   });
 }
 
+/** `mynetdiag_core::suite::SuiteId`: the Quick scan, or the Full diagnostics (S21). */
+export type SuiteId = 'quick_scan' | 'full_diagnostics';
+
 export function useStartScan() {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => backend.invoke<RunId>('scan_start'),
+    mutationFn: (suite?: SuiteId) =>
+      backend.invoke<RunId>('scan_start', suite ? { suite } : undefined),
     onSettled: () => client.invalidateQueries({ queryKey: keys.runs }),
   });
 }

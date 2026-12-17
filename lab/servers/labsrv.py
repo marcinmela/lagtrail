@@ -2,9 +2,15 @@
 """Servers for the MyNetDiag fault lab (lab/README.md, ADR 012). Standard library only.
 
   inet    the internet's services (in mnd-inet):
-            UDP and TCP echo on port 7, TCP 443 (accepts and closes), HTTP on port 80
-            (/small, /big, POST /upload) on the web addresses, and DNS on the resolver addresses
-  dns     a DNS server with the lab zone (the dns-intercept scenario's resolver on the router)
+            on the web addresses: UDP and TCP echo on port 7, HTTP on port 80 (/small, /big,
+            POST /upload), TCP 443 (accepts and closes; with --cert/--key HTTPS instead, with
+            the same paths and DNS over HTTPS on /dns-query), and DNS (UDP and TCP on port 53,
+            with --cert/--key also DNS over TLS on 853): a public resolver;
+            on the resolver addresses: DNS (UDP and TCP on port 53) and TCP 443 (accepts and
+            closes): the computer's resolver
+  dns     a DNS server with the lab zone (UDP and TCP), for the DNS scenarios: the
+            dns-intercept resolver on the router, and resolvers that are slow, rewrite NXDOMAIN
+            or do not validate DNSSEC
   portal  the captive portal's HTTP server (captive-portal scenario)
 
 Every server binds its sockets, then creates the file given with --ready, then serves until it
@@ -12,12 +18,16 @@ is killed. Every client connection has a timeout, so a stuck client cannot pin a
 """
 
 import argparse
+import base64
 import http.server
 import socket
 import socketserver
+import ssl
 import struct
 import sys
 import threading
+import time
+import urllib.parse
 
 WEB4 = "192.0.2.10"
 WEB6 = "2001:db8:f::10"
@@ -158,20 +168,126 @@ def http_server(address, port, handler):
 
 
 # --- DNS -----------------------------------------------------------------------------------
+# A small authoritative-and-recursive stand-in: it answers the lab zone itself. It models what
+# the extended DNS tests (S21, ADR 026) look at: TCP, EDNS buffer sizes and truncation, a
+# validating resolver's AD bit and SERVFAIL, NXDOMAIN rewriting, and slow or uncached answers.
 
 TYPE_A = 1
+TYPE_TXT = 16
+CLASS_CH = 3
+RCODE_REFUSED = 5
 TYPE_AAAA = 28
+TYPE_OPT = 41
 CLASS_IN = 1
+RCODE_SERVFAIL = 2
 RCODE_NXDOMAIN = 3
+FLAG_TC = 0x0200
+FLAG_AD = 0x0020
+EDNS_DO = 0x8000
+SERVER_UDP_SIZE = 4096
+
+SIGNED_NAME = "signed.lab.example"
+BOGUS_NAME = "bogus.lab.example"
+BIG_NAME = "big.lab.example"
+# Like Cloudflare's whoami.cloudflare (TXT, class CH): the asker's address. Only the internet's
+# own servers answer it; a scenario resolver refuses it, as a router's forwarder does.
+WHOAMI_NAME = "whoami.lab.example"
+BOGUS4 = "192.0.2.66"
+# 12 TXT records of 250 bytes: an answer of about 3.2 kB, fragmented over a 1500-byte link.
+BIG_TXT = [bytes([97 + i]) * 250 for i in range(12)]
 
 
-def zone(identity):
-    """The lab zone. `resolver.lab.example` names the server that answered (A record)."""
-    return {
-        "www.lab.example": {TYPE_A: [WEB4], TYPE_AAAA: [WEB6]},
-        "resolver.lab.example": {TYPE_A: [identity]},
-        PORTAL_HOST: {TYPE_A: [PORTAL4]},
-    }
+class Resolver:
+    """What a DNS server answers, and how."""
+
+    def __init__(
+        self,
+        identity,
+        validating=True,
+        hijack=None,
+        delay_ms=0,
+        uncached_delay_ms=0,
+        whoami=False,
+    ):
+        self.records = {
+            "www.lab.example": {TYPE_A: [WEB4], TYPE_AAAA: [WEB6]},
+            "resolver.lab.example": {TYPE_A: [identity]},
+            PORTAL_HOST: {TYPE_A: [PORTAL4]},
+            SIGNED_NAME: {TYPE_A: [WEB4]},
+            BOGUS_NAME: {TYPE_A: [BOGUS4]},
+            BIG_NAME: {},
+        }
+        self.validating = validating
+        self.whoami = whoami
+        self.hijack = hijack
+        self.delay_s = delay_ms / 1000
+        self.uncached_delay_s = uncached_delay_ms / 1000
+        self.seen = set()
+        self.lock = threading.Lock()
+
+    def delay(self, name):
+        """Seconds to wait before answering `name` (asked for the first time: uncached)."""
+        with self.lock:
+            first = name not in self.seen
+            self.seen.add(name)
+        return self.delay_s + (self.uncached_delay_s if first else 0)
+
+    def answer(self, packet, udp, peer=None):
+        """The answer to `packet` from `peer` (an address), or None if it is not a query. Over
+        UDP, an answer larger than the client's buffer (512 bytes without EDNS) is truncated (TC,
+        no records)."""
+        parsed = parse_question(packet)
+        if parsed is None:
+            return None, 0
+        qid, flags, name, qtype, qclass, end = parsed
+        edns = parse_edns(packet, end)
+        answers = []
+        rcode = 0
+        authentic = False
+        if qclass == CLASS_CH:
+            if self.whoami and name == WHOAMI_NAME and qtype == TYPE_TXT and peer:
+                text = peer.encode()
+                answers.append(rr(TYPE_TXT, bytes([len(text)]) + text, CLASS_CH))
+            else:
+                rcode = RCODE_REFUSED
+        elif name == BOGUS_NAME and self.validating:
+            rcode = RCODE_SERVFAIL
+        elif name not in self.records:
+            if self.hijack and qclass == CLASS_IN and qtype == TYPE_A:
+                answers.append(rr_address(TYPE_A, self.hijack))
+            elif not self.hijack:
+                rcode = RCODE_NXDOMAIN
+        elif qclass == CLASS_IN:
+            if name == BIG_NAME and qtype == TYPE_TXT:
+                answers = [rr(TYPE_TXT, bytes([len(t)]) + t) for t in BIG_TXT]
+            for value in self.records[name].get(qtype, []):
+                answers.append(rr_address(qtype, value))
+            asked_dnssec = (edns is not None and edns[1] & EDNS_DO) or flags & FLAG_AD
+            authentic = self.validating and name == SIGNED_NAME and bool(asked_dnssec)
+        # QR, AA and RA set; opcode and RD copied from the query.
+        out_flags = 0x8000 | (flags & 0x7900) | 0x0400 | 0x0080 | rcode
+        if authentic:
+            out_flags |= FLAG_AD
+        opt = b""
+        if edns is not None:
+            opt = b"\x00" + struct.pack("!HHIH", TYPE_OPT, SERVER_UDP_SIZE, edns[1] & EDNS_DO, 0)
+        question = packet[12:end]
+        body = b"".join(answers)
+        limit = (max(512, edns[0]) if edns is not None else 512) if udp else 65535
+        if 12 + len(question) + len(body) + len(opt) > limit:
+            out_flags |= FLAG_TC
+            answers, body = [], b""
+        header = struct.pack("!HHHHHH", qid, out_flags, 1, len(answers), 0, 1 if opt else 0)
+        return header + question + body + opt, self.delay(name)
+
+
+def rr(rtype, rdata, rclass=CLASS_IN):
+    ttl = 0 if rclass == CLASS_CH else 60
+    return struct.pack("!HHHIH", 0xC00C, rtype, rclass, ttl, len(rdata)) + rdata
+
+
+def rr_address(rtype, value):
+    return rr(rtype, socket.inet_pton(family(value), value))
 
 
 def parse_question(packet):
@@ -199,40 +315,176 @@ def parse_question(packet):
     return qid, flags, ".".join(labels), qtype, qclass, pos + 4
 
 
-def dns_answer(packet, records):
-    parsed = parse_question(packet)
-    if parsed is None:
+def parse_edns(packet, end):
+    """(UDP size, EDNS flags) of the query's OPT record (the only additional record a client
+    sends), or None."""
+    arcount = struct.unpack("!H", packet[10:12])[0]
+    if arcount < 1 or end + 11 > len(packet) or packet[end] != 0:
         return None
-    qid, flags, name, qtype, qclass, end = parsed
-    answers = []
-    rcode = 0
-    if name not in records:
-        rcode = RCODE_NXDOMAIN
-    elif qclass == CLASS_IN:
-        for value in records[name].get(qtype, []):
-            rdata = socket.inet_pton(family(value), value)
-            answers.append(
-                struct.pack("!HHHIH", 0xC00C, qtype, CLASS_IN, 60, len(rdata)) + rdata
-            )
-    # QR, AA and RA set; opcode and RD copied from the query.
-    out_flags = 0x8000 | (flags & 0x7900) | 0x0400 | 0x0080 | rcode
-    header = struct.pack("!HHHHHH", qid, out_flags, 1, len(answers), 0, 0)
-    return header + packet[12:end] + b"".join(answers)
+    rtype, size, ttl = struct.unpack("!HHI", packet[end + 1 : end + 9])
+    if rtype != TYPE_OPT:
+        return None
+    return size, ttl & 0xFFFF
 
 
-def dns_server(address, identity):
+def dns_udp_server(address, resolver, port=53):
     sock = socket.socket(family(address), socket.SOCK_DGRAM)
-    sock.bind((address, 53))
-    records = zone(identity)
+    sock.bind((address, port))
+
+    def reply(answer, peer, wait):
+        time.sleep(wait)
+        sock.sendto(answer, peer)
 
     def serve():
         while True:
             packet, peer = sock.recvfrom(4096)
-            answer = dns_answer(packet, records)
-            if answer is not None:
+            answer, wait = resolver.answer(packet, udp=True, peer=peer[0])
+            if answer is None:
+                continue
+            if wait:
+                threading.Thread(target=reply, args=(answer, peer, wait), daemon=True).start()
+            else:
                 sock.sendto(answer, peer)
 
     return serve
+
+
+def read_exact(sock, n):
+    data = b""
+    while len(data) < n:
+        chunk = sock.recv(n - len(data))
+        if not chunk:
+            return None
+        data += chunk
+    return data
+
+
+def stream_handler(resolver, tls=None):
+    """DNS over TCP (RFC 7766), or over TLS (RFC 7858) with `tls`: length-prefixed messages,
+    several per connection."""
+
+    class Handler(socketserver.BaseRequestHandler):
+        def handle(self):
+            conn = self.request
+            conn.settimeout(CLIENT_TIMEOUT_S)
+            try:
+                if tls is not None:
+                    conn = tls.wrap_socket(conn, server_side=True)
+                while (length := read_exact(conn, 2)) is not None:
+                    packet = read_exact(conn, struct.unpack("!H", length)[0])
+                    if packet is None:
+                        return
+                    answer, wait = resolver.answer(packet, udp=False, peer=self.client_address[0])
+                    if answer is None:
+                        return
+                    time.sleep(wait)
+                    conn.sendall(struct.pack("!H", len(answer)) + answer)
+            except (OSError, ssl.SSLError):
+                pass
+
+    return Handler
+
+
+def doh_handler(resolver):
+    """DNS over HTTPS (RFC 8484): POST or GET ?dns= on /dns-query."""
+
+    class Handler(QuietHandler):
+        def query(self, packet):
+            answer, wait = resolver.answer(packet, udp=False, peer=self.client_address[0])
+            if answer is None:
+                self.reply(400, b"not a DNS query\n")
+                return
+            time.sleep(wait)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/dns-message")
+            self.send_header("Content-Length", str(len(answer)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(answer)
+
+        def do_POST(self):
+            if self.path != "/dns-query":
+                self.reply(404, b"not found\n")
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 65535:
+                self.reply(400, b"bad length\n")
+                return
+            self.query(self.rfile.read(length))
+
+        def do_GET(self):
+            url = urllib.parse.urlsplit(self.path)
+            values = urllib.parse.parse_qs(url.query).get("dns")
+            if url.path != "/dns-query" or not values:
+                self.reply(404, b"not found\n")
+                return
+            data = values[0]
+            self.query(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)))
+
+    return Handler
+
+
+def web_doh_handler(resolver):
+    """The web server's paths, and DNS over HTTPS on /dns-query (the HTTPS server)."""
+    doh = doh_handler(resolver)
+
+    class Handler(doh, WebHandler):
+        def do_GET(self):
+            if self.path.startswith("/dns-query"):
+                doh.do_GET(self)
+            else:
+                WebHandler.do_GET(self)
+
+        def do_POST(self):
+            if self.path == "/dns-query":
+                doh.do_POST(self)
+            else:
+                WebHandler.do_POST(self)
+
+    return Handler
+
+
+def tls_context(cert, key):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert, key)
+    return context
+
+
+def https_server(address, port, handler, tls):
+    """HTTP over TLS. The handshake runs in the connection's thread, so a client that connects
+    and leaves (a TCP connect probe) holds nothing up."""
+
+    class Server(http.server.ThreadingHTTPServer):
+        address_family = family(address)
+        allow_reuse_address = True
+        daemon_threads = True
+
+        def server_bind(self):
+            socketserver.TCPServer.server_bind(self)
+            self.server_name = address
+            self.server_port = port
+
+        def finish_request(self, request, client_address):
+            request.settimeout(CLIENT_TIMEOUT_S)
+            try:
+                request = tls.wrap_socket(request, server_side=True)
+            except (OSError, ssl.SSLError):
+                return
+            super().finish_request(request, client_address)
+
+    return Server((address, port), handler).serve_forever
+
+
+def dns_servers(address, resolver, port=53, tls=None):
+    """UDP and TCP on `port`, and with `tls` DNS over TLS (853)."""
+    servers = [
+        dns_udp_server(address, resolver, port),
+        tcp_server(address, port, stream_handler(resolver)),
+    ]
+    if tls is not None:
+        servers.append(tcp_server(address, 853, stream_handler(resolver, tls)))
+    return servers
 
 
 # --- main ----------------------------------------------------------------------------------
@@ -251,29 +503,49 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("role", choices=["inet", "dns", "portal"])
     parser.add_argument("--listen", help="dns/portal: address to listen on")
-    parser.add_argument("--port", type=int, default=8080, help="portal: port")
+    parser.add_argument("--port", type=int, help="dns: port (53); portal: port (8080)")
     parser.add_argument("--identity", help="dns: the address resolver.lab.example names")
+    parser.add_argument("--cert", help="inet: TLS certificate chain (PEM) for DoT and DoH")
+    parser.add_argument("--key", help="inet: the certificate's private key (PEM)")
+    parser.add_argument("--no-dnssec", action="store_true", help="dns: do not validate")
+    parser.add_argument("--hijack", help="dns: answer nonexistent names with this address")
+    parser.add_argument("--delay", type=int, default=0, help="dns: delay every answer (ms)")
+    parser.add_argument(
+        "--uncached-delay", type=int, default=0, help="dns: extra delay for a new name (ms)"
+    )
     parser.add_argument("--ready", required=True, help="file to create once listening")
     args = parser.parse_args()
 
     servers = []
     if args.role == "inet":
+        tls = tls_context(args.cert, args.key) if args.cert and args.key else None
+        # The web server is also a public resolver (UDP, TCP, DoT, DoH; DoQ comes from lab-doq),
+        # like the public resolvers the Quick scan and the DNS tests probe.
+        public = Resolver(WEB4, whoami=True)
         for web in (WEB4, WEB6):
             servers.append(udp_echo(web, 7))
             servers.append(tcp_server(web, 7, EchoHandler))
-            servers.append(tcp_server(web, 443, CloseHandler))
             servers.append(http_server(web, 80, WebHandler))
-        servers.append(dns_server(RESOLVER4, RESOLVER4))
-        servers.append(dns_server(RESOLVER6, RESOLVER4))
-        # For the diagnosis tests (S10): the resolver also accepts TCP 443, and the web server
-        # also answers DNS, like the public resolvers the Quick scan probes.
+            if tls is None:
+                servers.append(tcp_server(web, 443, CloseHandler))
+            else:
+                servers.append(https_server(web, 443, web_doh_handler(public), tls))
+            servers.extend(dns_servers(web, public, tls=tls))
         for resolver in (RESOLVER4, RESOLVER6):
+            servers.extend(dns_servers(resolver, Resolver(RESOLVER4, whoami=True)))
+            # For the diagnosis tests (S10): the resolver also accepts TCP 443.
             servers.append(tcp_server(resolver, 443, CloseHandler))
-        servers.append(dns_server(WEB4, WEB4))
     elif args.role == "dns":
-        servers.append(dns_server(args.listen, args.identity or args.listen))
+        resolver = Resolver(
+            args.identity or args.listen,
+            validating=not args.no_dnssec,
+            hijack=args.hijack,
+            delay_ms=args.delay,
+            uncached_delay_ms=args.uncached_delay,
+        )
+        servers.extend(dns_servers(args.listen, resolver, args.port or 53))
     else:
-        servers.append(http_server(args.listen, args.port, PortalHandler))
+        servers.append(http_server(args.listen, args.port or 8080, PortalHandler))
     run(servers, args.ready)
 
 

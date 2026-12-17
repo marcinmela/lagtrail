@@ -1,6 +1,7 @@
 //! Commands of scans, shared by Overview ("Full diagnostics"), Diagnostics and the tray
 //! (ADR 015). Progress arrives as `scanProgress` / `scanFinished` events.
 
+use mynetdiag_core::suite::SuiteId;
 use mynetdiag_store::RunId;
 use tauri::State;
 
@@ -11,14 +12,17 @@ use crate::state::AppState;
 /// The most runs `scan_runs` returns.
 const MAX_RUNS: u32 = 500;
 
-/// Starts a Quick scan. Fails with `scan-already-running` while one runs.
+/// Starts a Quick scan, or with `suite` = `full_diagnostics` the Full diagnostics (S21). Fails
+/// with `scan-already-running` while one runs.
 #[tauri::command]
-pub fn scan_start(state: State<'_, AppState>) -> CommandResult<RunId> {
-    state.start_scan().map_err(|e| match e {
-        StartError::AlreadyRunning(id) => CommandError::with_detail("scan-already-running", id),
-        StartError::Database => CommandError::new("storage-failed"),
-        StartError::EngineStopped => CommandError::new("engine-stopped"),
-    })
+pub fn scan_start(state: State<'_, AppState>, suite: Option<SuiteId>) -> CommandResult<RunId> {
+    state
+        .start_suite(suite.unwrap_or(SuiteId::QuickScan))
+        .map_err(|e| match e {
+            StartError::AlreadyRunning(id) => CommandError::with_detail("scan-already-running", id),
+            StartError::Database => CommandError::new("storage-failed"),
+            StartError::EngineStopped => CommandError::new("engine-stopped"),
+        })
 }
 
 /// Stops the running scan; it ends with what it measured. `false` if none runs.

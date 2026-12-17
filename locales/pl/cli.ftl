@@ -16,8 +16,10 @@ cli-usage =
       --json           Wypisz JSON zamiast tekstu.
       --no-lan-check   Pomiń sprawdzanie uprawnienia „Sieć lokalna” w macOS.
       --no-public-lookup   Nie pytaj Cloudflare i Team Cymru o adres publiczny i jego operatora sieci.
+      --full           Uruchom pełną diagnostykę: szybki skan, a potem testy DNS (protokoły, w tym DNS przez TLS, HTTPS i QUIC, pamięć podręczna, spóźnione odpowiedzi, przechwytywanie, podmienione błędy, DNSSEC, duże odpowiedzi), około minuty dłużej.
 
     Skan pyta Cloudflare (1.1.1.1) o adres publiczny, a Team Cymru (przez DNS) o jego operatora sieci, chyba że podano --no-public-lookup.
+    Z --full testy DNS pytają też serwery DNS systemu, 1.1.1.1 i 8.8.8.8 przez TLS i HTTPS o example.com, losowe nazwy w .invalid i .com, klucze strefy głównej i dnssec-failed.org (domenę testową z uszkodzonym podpisem), a 1.1.1.1 o whoami.cloudflare, chyba że podano --no-public-lookup.
     Jeśli sieć zmieni się w trakcie skanu, wyniki są odrzucane (kod wyjścia 3).
     Kod wyjścia: 0 gotowe, 1 przekroczony limit czasu, 3 zmiana sieci, 4 nie udało się odczytać sieci, 130 przerwano.
 cli-error-unknown-command = Nieznane polecenie: { $command }
@@ -170,6 +172,7 @@ cli-status-unsupported = nieobsługiwane w tym systemie ({ $feature })
 cli-feature-icmp-v6-echo = ping przez IPv6
 cli-feature-icmp-echo = ping
 cli-feature-icmp-ttl = ping z limitem przeskoków
+cli-feature-dns-message = pełne wiadomości DNS
 cli-status-blocked-icmp-socket = zablokowane: ten użytkownik nie może wysyłać pingów (ping_group_range w Linuksie)
 cli-status-blocked-os = zablokowane przez system (błąd { $code })
 cli-error-connection-refused = połączenie odrzucone
@@ -183,6 +186,9 @@ cli-error-addr-in-use = port źródłowy jest już zajęty
 cli-error-addr-not-available = adres źródłowy jest niedostępny
 cli-error-network-down = sieć nie działa
 cli-error-malformed-reply = uszkodzona odpowiedź
+cli-error-certificate = certyfikat nie został przyjęty
+cli-error-tls = nieudane uzgodnienie TLS lub QUIC
+cli-error-http-status = status HTTP { $code }
 cli-error-invalid-spec = nieprawidłowe ustawienia sondy
 cli-error-os = błąd systemu { $code }
 

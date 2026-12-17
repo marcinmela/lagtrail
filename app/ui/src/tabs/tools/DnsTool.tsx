@@ -17,7 +17,18 @@ import { useToolsStore } from './store';
 import { ToolFrame } from './ToolFrame';
 import type { DnsProtocol, DnsRecordType, DnsResult, RecordView } from './types';
 
-const RECORD_TYPES: DnsRecordType[] = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'PTR', 'SOA', 'TXT'];
+const RECORD_TYPES: DnsRecordType[] = [
+  'A',
+  'AAAA',
+  'CNAME',
+  'MX',
+  'NS',
+  'PTR',
+  'SOA',
+  'TXT',
+  'DNSKEY',
+];
+const ENCRYPTED: DnsProtocol[] = ['dot', 'doh', 'doq'];
 /** Public resolvers offered next to the system's (the same as the Quick scan's, ADR 013). */
 const PUBLIC_SERVERS = ['1.1.1.1', '8.8.8.8', '9.9.9.9'];
 
@@ -58,7 +69,14 @@ function DnsAnswer({ result }: { result: DnsResult }) {
   if (result.status !== 'ok') {
     return (
       <Alert color="orange" variant="light">
-        {statusText(t, result)}
+        <Stack gap={4}>
+          <Text size="sm">{statusText(t, result)}</Text>
+          {result.errorDetail && (
+            <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>
+              {result.errorDetail}
+            </Text>
+          )}
+        </Stack>
       </Alert>
     );
   }
@@ -97,6 +115,26 @@ function DnsAnswer({ result }: { result: DnsResult }) {
             </Text>
             <Text size="sm" fw={500}>
               {ms(t, result.connectMs)}
+            </Text>
+          </div>
+        )}
+        {result.handshakeMs !== null && (
+          <div>
+            <Text size="xs" c="dimmed">
+              {t('tools-dns-handshake')}
+            </Text>
+            <Text size="sm" fw={500}>
+              {ms(t, result.handshakeMs)}
+            </Text>
+          </div>
+        )}
+        {result.tlsVersion !== null && (
+          <div>
+            <Text size="xs" c="dimmed">
+              {t('tools-dns-tls')}
+            </Text>
+            <Text size="sm" fw={500}>
+              {[result.tlsVersion, result.tlsCipher].filter(Boolean).join(' · ')}
             </Text>
           </div>
         )}
@@ -185,11 +223,33 @@ export function DnsTool() {
         data={[
           { value: 'udp', label: t('tools-protocol-udp') },
           { value: 'tcp', label: t('tools-protocol-tcp') },
+          { value: 'dot', label: t('tools-protocol-dot') },
+          { value: 'doh', label: t('tools-protocol-doh') },
+          { value: 'doq', label: t('tools-protocol-doq') },
         ]}
         onChange={(v) => v && edit('dns', { protocol: v as DnsProtocol })}
         allowDeselect={false}
-        w={90}
+        w={150}
       />
+      {ENCRYPTED.includes(form.protocol) && (
+        <TextInput
+          label={t('tools-field-tls-name')}
+          description={t('tools-field-tls-name-help')}
+          placeholder="dns.example.com"
+          value={form.tlsName ?? ''}
+          onChange={(e) => edit('dns', { tlsName: e.currentTarget.value })}
+          w={220}
+        />
+      )}
+      {form.protocol === 'doh' && (
+        <TextInput
+          label={t('tools-field-doh-path')}
+          placeholder="/dns-query"
+          value={form.dohPath ?? ''}
+          onChange={(e) => edit('dns', { dohPath: e.currentTarget.value })}
+          w={150}
+        />
+      )}
       <NumberInput
         label={t('tools-field-timeout')}
         value={form.timeoutMs}

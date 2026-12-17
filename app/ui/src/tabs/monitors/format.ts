@@ -37,10 +37,17 @@ export function autoName(t: T, config: MonitorConfig): string {
       return target(config.target);
     case 'tcp':
       return `${target(config.target)}:${config.port}`;
-    case 'dns':
-      if (config.server === 'system') return t('monitors-name-dns-system');
-      if (config.server === 'gateway') return t('monitors-name-dns-gateway');
-      return t('monitors-name-dns', { server: config.server });
+    case 'dns': {
+      const name =
+        config.server === 'system'
+          ? t('monitors-name-dns-system')
+          : config.server === 'gateway'
+            ? t('monitors-name-dns-gateway')
+            : t('monitors-name-dns', { server: config.server });
+      return config.protocol && config.protocol !== 'udp'
+        ? t('monitors-name-dns-protocol', { name, protocol: config.protocol.toUpperCase() })
+        : name;
+    }
     case 'http':
       return hostOfUrl(config.url);
     case 'publicIp':
@@ -172,6 +179,8 @@ export function templateName(t: T, id: TemplateId): string {
       return t('monitors-template-remote-work');
     case 'ispComplaint':
       return t('monitors-template-isp-complaint');
+    case 'dnsProtocols':
+      return t('monitors-template-dns-protocols');
   }
 }
 
@@ -185,6 +194,8 @@ export function templateDescription(t: T, id: TemplateId): string {
       return t('monitors-template-remote-work-description');
     case 'ispComplaint':
       return t('monitors-template-isp-complaint-description');
+    case 'dnsProtocols':
+      return t('monitors-template-dns-protocols-description');
   }
 }
 
