@@ -1,4 +1,4 @@
-import { Alert, Loader, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Loader, Stack, Text } from '@mantine/core';
 import { errorText } from '../../api';
 import { useT } from '../../i18n';
 import { ConnectionCard } from './ConnectionCard';
@@ -29,11 +29,9 @@ export function WifiPage() {
   }
   return (
     <Stack gap="md">
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
-        <ConnectionCard status={s} />
-        <EnvironmentCard status={s} />
-      </SimpleGrid>
+      <ConnectionCard status={s} />
       <SignalCard status={s} />
+      <EnvironmentCard status={s} />
     </Stack>
   );
 }

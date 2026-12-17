@@ -171,8 +171,8 @@ export function channelOption(
       nameGap: 24,
       min: band === '2.4 GHz' ? -1 : lo - pad,
       max: band === '2.4 GHz' ? 15 : hi + pad,
-      interval: band === '2.4 GHz' ? 1 : 4,
-      minInterval: 1,
+      // 2.4 GHz: every channel; 5 and 6 GHz: ECharts picks, in steps of whole 20 MHz channels.
+      ...(band === '2.4 GHz' ? { interval: 1 } : { minInterval: 4 }),
     },
     yAxis: { type: 'value', min: FLOOR, max: -20, name: labels.unit, nameGap: 10 },
     series,

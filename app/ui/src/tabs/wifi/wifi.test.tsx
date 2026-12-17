@@ -182,7 +182,7 @@ describe('Wi-Fi', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Scan' }));
     expect(
       await screen.findByText(
-        'Your channel 36 is shared with 2 networks. Channel 149 has 1. The channel is set on the router.',
+        'Channel 36 is shared with 2 networks, together as busy as 1.8 strong neighbours. Channel 149 has 1, as busy as 0.7. The channel is set on the router.',
       ),
     ).toBeTruthy();
     const table = screen.getByRole('table', { name: 'Nearby networks' });
@@ -193,6 +193,19 @@ describe('Wi-Fi', () => {
     fireEvent.click(screen.getByText('2.4 GHz'));
     expect(within(table).getByText('(hidden network)')).toBeTruthy();
     expect(called(backend, 'wifi_scan')).toHaveLength(1);
+  });
+
+  it('does not offer a scan or an empty chart while Wi-Fi is off', async () => {
+    const backend = fakeBackend({
+      wifi_status: () => ({ ...status, state: 'off', connection: null }),
+      wifi_history: () => ({ monitorId: 11, points: [], events: [] }),
+    });
+    open(backend);
+    expect(await screen.findByText('Wi-Fi is switched off.')).toBeTruthy();
+    expect(await screen.findByText('No Wi-Fi measurements in this range yet.')).toBeTruthy();
+    expect(screen.getByText('Scanning needs Wi-Fi switched on.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Scan' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('img', { name: 'Signal over time' })).toBeNull();
   });
 
   it('says when Wi-Fi is not supported, in Polish too', async () => {

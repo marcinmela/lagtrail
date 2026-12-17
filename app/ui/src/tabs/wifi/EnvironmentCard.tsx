@@ -40,6 +40,8 @@ export function EnvironmentCard({ status }: { status: WifiStatus }) {
   const scan = useScan();
   const masking = useCaptureStore((s) => s.masking);
   const data = scan.data;
+  // A scan needs the radio on (connected or not).
+  const canScan = status.state === 'associated' || status.state === 'not-associated';
   const preferred = status.connection?.band ?? '5 GHz';
   const [chosen, setChosen] = useState<Band | null>(null);
   const bands = BANDS.filter((b) => data?.networks.some((n) => n.band === b));
@@ -66,14 +68,14 @@ export function EnvironmentCard({ status }: { status: WifiStatus }) {
           size="xs"
           variant="default"
           loading={scan.isPending}
-          disabled={status.state === 'not-supported'}
+          disabled={!canScan}
           onClick={() => scan.mutate()}
         >
           {data ? t('wifi-scan-again') : t('wifi-scan')}
         </Button>
       </Group>
       <Text size="sm" c="dimmed" mb="xs">
-        {t('wifi-scan-hint')}
+        {canScan ? t('wifi-scan-hint') : t('wifi-scan-unavailable')}
       </Text>
       {scan.isError && (
         <Text size="sm" c="red">
@@ -90,8 +92,10 @@ export function EnvironmentCard({ status }: { status: WifiStatus }) {
               {t('wifi-suggestion', {
                 current: data.current.channel,
                 currentNetworks: data.current.networks,
+                currentLoad: Math.round(data.current.load * 10) / 10,
                 channel: data.suggestion.channel,
                 networks: data.suggestion.networks,
+                load: Math.round(data.suggestion.load * 10) / 10,
               })}
             </Alert>
           )}
@@ -100,6 +104,7 @@ export function EnvironmentCard({ status }: { status: WifiStatus }) {
               {t('wifi-suggestion-none', {
                 current: data.current.channel,
                 currentNetworks: data.current.networks,
+                currentLoad: Math.round(data.current.load * 10) / 10,
               })}
             </Text>
           )}

@@ -93,7 +93,7 @@ export function SignalCard({ status }: { status: WifiStatus }) {
           {t('wifi-signal-empty')}
         </Text>
       )}
-      <EChart option={option} height={240} label={t('wifi-signal-title')} />
+      {points.length > 0 && <EChart option={option} height={240} label={t('wifi-signal-title')} />}
       <Title order={4} size="h5" mt="md" mb={4}>
         {t('wifi-events-title', { roams, drops })}
       </Title>
