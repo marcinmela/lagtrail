@@ -40,6 +40,16 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   WPA, and the channel chart cutting off a 160 MHz network. Roaming and the "Don't allow" answer
   were not observed live.
 
+### Leaner AI assistant setup (2026-12-17)
+
+- The assistant's project settings (`.claude/settings.json`) compact its context near 350k tokens,
+  and a start hook gives the stage notes back after a compaction (`.claude/hooks/after-compact.sh`).
+- `CLAUDE.md`: a Working economy section (stage notes in the untracked `.claude/stage-notes.md`,
+  fewer tool rounds, large docs read by section, Edit over Write, quiet checks, screenshots checked
+  separately).
+- A read-only Explore helper on a smaller model for questions about the code
+  (`.claude/agents/Explore.md`).
+
 ### S21, part 1: extended DNS tests (2026-12-17)
 
 - DNS over TLS, HTTPS and QUIC in `mynetdiag_probe::dig` (ADR 026), on the one TLS stack of the
