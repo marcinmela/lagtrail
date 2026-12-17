@@ -8,7 +8,7 @@ import type { CatalogSource } from '../../i18n';
 import { Root } from '../../Root';
 import demoJson from './demo-view.json';
 import { useDiagnosticsStore } from './store';
-import type { DiagnosticsView } from './types';
+import type { DiagnosticsView, DnsTests } from './types';
 
 const demoView = demoJson as DiagnosticsView;
 
@@ -224,6 +224,87 @@ describe('stored runs', () => {
     await openDiagnostics();
     expect(await screen.findByText(/^No scan to show yet\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Run quick scan' })).toBeTruthy();
+  });
+});
+
+describe('Full diagnostics (S21)', () => {
+  const dnsTests: DnsTests = {
+    servers: [
+      {
+        address: '192.0.2.53',
+        role: 'system',
+        transports: [
+          { transport: 'udp', works: false, answered: 0, attempts: 2, rttMs: null },
+          { transport: 'tcp', works: false, answered: 0, attempts: 2, rttMs: null },
+        ],
+        cachedMs: null,
+        uncachedMs: null,
+        late: 0,
+        lateSent: 5,
+        identity: null,
+        nxdomainRewritten: null,
+        nxdomainQueries: null,
+        dnssec: null,
+        large: null,
+      },
+      {
+        address: '1.1.1.1',
+        role: 'public',
+        transports: [
+          { transport: 'udp', works: false, answered: 0, attempts: 2, rttMs: null },
+          { transport: 'tcp', works: false, answered: 0, attempts: 2, rttMs: null },
+          { transport: 'dot', works: true, answered: 2, attempts: 2, rttMs: 31 },
+          { transport: 'doh', works: true, answered: 2, attempts: 2, rttMs: 35 },
+        ],
+        cachedMs: null,
+        uncachedMs: null,
+        late: null,
+        lateSent: null,
+        identity: 'plain_failed',
+        nxdomainRewritten: null,
+        nxdomainQueries: null,
+        dnssec: null,
+        large: null,
+      },
+    ],
+  };
+
+  it('starts the Full diagnostics from the scan panel', async () => {
+    const backend = fakeBackend({ scan_runs: () => [], scan_start: () => 13 });
+    render(<Root source={source()} backend={backend} />);
+    await openDiagnostics();
+    fireEvent.click(await screen.findByRole('button', { name: 'Run full diagnostics' }));
+    await waitFor(() =>
+      expect(called(backend, 'scan_start')[0]?.args).toEqual({ suite: 'full_diagnostics' }),
+    );
+  });
+
+  it('shows the DNS tests of each server, a dash for what was not tested', async () => {
+    const backend = fakeBackend({
+      scan_runs: () => [{ ...storedRun, suite: 'full_diagnostics' }],
+      diagnostics_run: ({ id }) => ({ ...demoView, runId: id, demo: false, dnsTests }),
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openDiagnostics();
+    const table = await screen.findByRole('table', { name: 'DNS tests' });
+    const rows = within(table).getAllByRole('row');
+    expect(within(rows[1]!).getByText("this computer's")).toBeTruthy();
+    expect(within(rows[1]!).getAllByText('no answer')).toHaveLength(2);
+    expect(within(rows[1]!).getAllByText('–')).toHaveLength(3);
+    expect(within(rows[2]!).getByText('31 ms')).toBeTruthy();
+    expect(screen.getByText('Only encrypted queries were answered')).toBeTruthy();
+    expect(screen.getByText('Answers after the time limit: 0 of 5')).toBeTruthy();
+  });
+
+  it('has no DNS card for a Quick scan', async () => {
+    const backend = fakeBackend({
+      scan_runs: () => [storedRun],
+      diagnostics_run: ({ id }) => ({ ...demoView, runId: id, demo: false }),
+    });
+    render(<Root source={source()} backend={backend} />);
+    await openDiagnostics();
+    await screen.findByText(/^Run #12/);
+    expect(screen.queryByRole('table', { name: 'DNS tests' })).toBeNull();
   });
 });
 

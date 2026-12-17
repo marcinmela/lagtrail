@@ -5,10 +5,10 @@
 export type ToolId = 'ping' | 'trace' | 'dns' | 'tcp' | 'http' | 'whoami';
 
 /** `DnsRecordType` (mynetdiag-probe). */
-export type DnsRecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'NS' | 'PTR' | 'SOA' | 'TXT';
+export type DnsRecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'NS' | 'PTR' | 'SOA' | 'TXT' | 'DNSKEY';
 
 export type TraceProtocol = 'icmp' | 'udp' | 'tcp';
-export type DnsProtocol = 'udp' | 'tcp';
+export type DnsProtocol = 'udp' | 'tcp' | 'dot' | 'doh' | 'doq';
 export type HttpMethod = 'get' | 'head';
 
 /** `request::ToolRequest`; also the `config` of the monitor it becomes. */
@@ -37,6 +37,10 @@ export type ToolRequest =
       name: string;
       recordType: DnsRecordType;
       timeoutMs: number;
+      /** Encrypted protocols: the certificate's name (empty: the server's name). */
+      tlsName?: string;
+      /** DoH: the query's path (empty: /dns-query). */
+      dohPath?: string;
     }
   | { tool: 'tcp'; target: string; port: number; count: number; timeoutMs: number }
   | { tool: 'http'; url: string; method: HttpMethod; timeoutMs: number }
@@ -55,9 +59,12 @@ export type ErrorCode =
         | 'addr_in_use'
         | 'addr_not_available'
         | 'network_down'
-        | 'malformed_reply';
+        | 'malformed_reply'
+        | 'certificate'
+        | 'tls';
     }
   | { code: 'unreachable'; value: number }
+  | { code: 'http_status'; value: number }
   | { code: 'invalid_spec'; value: string }
   | { code: 'os'; value: number };
 
@@ -177,6 +184,12 @@ export type DnsResult = ProbeStatus & {
   authority: RecordView[];
   additional: RecordView[];
   bytes: number;
+  /** Encrypted protocols: the TLS or QUIC handshake, and the session. */
+  handshakeMs: number | null;
+  tlsVersion: string | null;
+  tlsCipher: string | null;
+  /** A technical detail of a failure (not translated). */
+  errorDetail: string | null;
 };
 
 /** `HttpPhase`, `HttpErrorKind` (mynetdiag-probe::http). */

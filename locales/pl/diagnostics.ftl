@@ -6,6 +6,8 @@ diagnostics-description = Kreator krok po kroku, odcinki ścieżki z poziomami d
 diagnostics-scan-title = Szybki skan
 diagnostics-scan-help = Trwa 1–3 minuty. Sprawdza ten komputer, router, dostawcę internetu i DNS, a potem wyjaśnia, co znalazł.
 diagnostics-scan-start = Uruchom szybki skan
+diagnostics-scan-start-full = Uruchom pełną diagnostykę
+diagnostics-scan-full-help = Pełna diagnostyka sprawdza też DNS: protokoły (TCP, DNS przez TLS, HTTPS i QUIC), pamięć podręczną, spóźnione odpowiedzi, przechwytywanie, podmienione błędy, DNSSEC i duże odpowiedzi. Około minuty dłużej.
 diagnostics-scan-stop = Zatrzymaj
 diagnostics-scan-finished-saved = Skan się zakończył, a jego wyniki są zapisane.
 diagnostics-scan-finished-not-saved = Skan się zakończył, ale nie udało się zapisać jego wyników.
@@ -150,3 +152,37 @@ diagnostics-next-experiment = Eksperyment: aplikacja poprowadzi Cię przez niego
 diagnostics-next-start = Zacznij
 diagnostics-other-problems = Inne problemy
 diagnostics-notes-title = Zauważone też (nie są usterkami)
+
+## Testy DNS (pełna diagnostyka, S21)
+
+diagnostics-dns-title = Testy DNS
+diagnostics-dns-server = Serwer DNS
+diagnostics-dns-role-system = tego komputera
+diagnostics-dns-role-public = publiczny
+diagnostics-dns-udp = UDP
+diagnostics-dns-tcp = TCP
+diagnostics-dns-dot = DoT
+diagnostics-dns-doh = DoH
+diagnostics-dns-doq = DoQ
+diagnostics-dns-not-tested = –
+diagnostics-dns-works = działa
+# $ms – mediana czasu do odpowiedzi w milisekundach
+diagnostics-dns-works-ms = { $ms } ms
+diagnostics-dns-fails = brak odpowiedzi
+# $answered, $attempts – liczby
+diagnostics-dns-mixed = { $answered } z { $attempts }
+# $cached, $uncached – milisekundy
+diagnostics-dns-cache = Nazwy w pamięci podręcznej: { $cached } ms; nowe nazwy: { $uncached } ms
+# $late, $sent – liczby
+diagnostics-dns-late = Odpowiedzi po limicie czasu: { $late } z { $sent }
+diagnostics-dns-identity-same = Zapytania zwykłe i szyfrowane trafiły do tego samego serwera
+diagnostics-dns-identity-different = Na zwykłe zapytania odpowiedział inny serwer
+diagnostics-dns-identity-plain-failed = Odpowiedź przyszła tylko na zapytania szyfrowane
+diagnostics-dns-nxdomain-kept = Nieistniejące nazwy: odpowiedź poprawna
+# $rewritten, $queries – liczby
+diagnostics-dns-nxdomain-rewritten = Nieistniejące nazwy z podanym adresem: { $rewritten } z { $queries }
+diagnostics-dns-dnssec-validating = Sprawdza podpisy DNSSEC
+diagnostics-dns-dnssec-not-validating = Nie sprawdza podpisów DNSSEC
+diagnostics-dns-large-ok = Duże odpowiedzi docierają
+diagnostics-dns-large-udp-lost = Duże odpowiedzi giną przez UDP
+diagnostics-dns-large-tcp-broken = Skróconych odpowiedzi nie da się pobrać przez TCP

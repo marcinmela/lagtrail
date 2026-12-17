@@ -325,6 +325,8 @@ pub struct DiagnosticsView {
     pub wizard: Vec<WizardStep>,
     pub segments: Vec<SegmentRow>,
     pub flow_test: Option<FlowTestView>,
+    /// The DNS tests of the Full diagnostics (S21); `None` for a Quick scan.
+    pub dns_tests: Option<super::dns_tests::DnsTestsView>,
     pub main: Option<FindingView>,
     /// Other problems, in the order of the decision tree.
     pub problems: Vec<FindingView>,
@@ -423,6 +425,7 @@ fn build(
         wizard: wizard(outcome, report, !next_steps.is_empty()),
         segments: segments(&diagnosis),
         flow_test: report.and_then(flow_test),
+        dns_tests: report.and_then(super::dns_tests::of),
         main,
         problems,
         locations,

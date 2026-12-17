@@ -42,13 +42,18 @@ pub enum ToolRequest {
         rounds: u16,
         timeout_ms: u64,
     },
-    /// One DNS query to `server`.
+    /// One DNS query to `server` (a port after it overrides the protocol's). Encrypted
+    /// protocols (S21) check the certificate against `tls_name`, or the server's name.
     Dns {
         server: String,
         protocol: Transport,
         name: String,
         record_type: DnsRecordType,
         timeout_ms: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tls_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doh_path: Option<String>,
     },
     /// TCP connect to `target:port`, `count` times.
     Tcp {
@@ -142,10 +147,20 @@ impl ToolRequest {
                 server,
                 name,
                 timeout_ms,
+                tls_name,
+                doh_path,
                 ..
             } => {
                 host(server, "server")?;
                 host(name, "name")?;
+                if let Some(tls_name) = tls_name {
+                    host(tls_name, "tlsName")?;
+                }
+                if let Some(path) = doh_path
+                    && (!path.starts_with('/') || path.contains(char::is_whitespace))
+                {
+                    return Err(Invalid("dohPath"));
+                }
                 within(*timeout_ms, PROBE_TIMEOUT_MS, "timeout")
             }
             ToolRequest::Tcp {
@@ -210,9 +225,22 @@ impl ToolRequest {
             ToolRequest::Ping { target, .. }
             | ToolRequest::Trace { target, .. }
             | ToolRequest::Tcp { target, .. } => *target = target.trim().to_owned(),
-            ToolRequest::Dns { server, name, .. } => {
+            ToolRequest::Dns {
+                server,
+                name,
+                tls_name,
+                doh_path,
+                ..
+            } => {
                 *server = server.trim().to_owned();
                 *name = name.trim().to_owned();
+                for field in [tls_name, doh_path] {
+                    *field = field
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|v| !v.is_empty())
+                        .map(str::to_owned);
+                }
             }
             ToolRequest::Http { url, .. } => *url = normalize_url(url),
             ToolRequest::Whoami => {}

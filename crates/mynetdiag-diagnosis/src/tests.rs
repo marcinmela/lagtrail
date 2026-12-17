@@ -455,7 +455,7 @@ fn plain_dns_blocked_with_encrypted_dns_working() {
     let f = d.finding(FindingId::DnsPlainBlocked).unwrap();
     assert_eq!(f.level, Level::Certain);
     assert_eq!(f.suspects, [Segment::RouterWanNat, Segment::Isp]);
-    assert!(f.next.iter().any(|n| *n == Next::UseEncryptedDns));
+    assert!(f.next.contains(&Next::UseEncryptedDns));
     let d = evaluate_builtin(&healthy_full().with(DnsPlainBlocked, Count(1)));
     assert_eq!(
         d.finding(FindingId::DnsPlainBlocked).unwrap().level,

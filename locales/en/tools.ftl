@@ -26,6 +26,9 @@ tools-field-interval = Interval (ms)
 tools-field-timeout = Timeout (ms)
 tools-field-payload = Payload (bytes)
 tools-field-protocol = Protocol
+tools-field-tls-name = TLS name
+tools-field-tls-name-help = The name the server's certificate must carry. Empty: the server's name or address.
+tools-field-doh-path = Path
 tools-field-port = Port
 tools-field-max-hops = Max hops
 tools-field-mode = Mode
@@ -45,6 +48,9 @@ tools-field-method = Method
 tools-protocol-icmp = ICMP
 tools-protocol-udp = UDP
 tools-protocol-tcp = TCP
+tools-protocol-dot = DNS over TLS (DoT)
+tools-protocol-doh = DNS over HTTPS (DoH)
+tools-protocol-doq = DNS over QUIC (DoQ)
 
 ## Running
 
@@ -88,6 +94,10 @@ tools-status-network-unreachable = network unreachable
 tools-status-prohibited = blocked by a router (administratively prohibited)
 tools-status-network-down = network is down
 tools-status-malformed = malformed answer
+tools-status-certificate = certificate not accepted
+tools-status-tls = encrypted connection failed
+# $code – the HTTP status code
+tools-status-http = the server answered HTTP { $code }
 # $code – technical error code
 tools-status-error = error ({ $code })
 tools-status-cancelled = stopped
@@ -154,6 +164,8 @@ tools-verdict-beyond-reach = beyond the last answer
 tools-dns-rcode = Response code
 tools-dns-time = Time
 tools-dns-connect = TCP connection
+tools-dns-handshake = TLS/QUIC handshake
+tools-dns-tls = Encryption
 tools-dns-flags = Flags
 tools-dns-size = Size
 # $bytes – size in bytes

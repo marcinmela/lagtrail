@@ -7,6 +7,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use mynetdiag_probe::DnsRecordType;
+use mynetdiag_probe::dig::Transport;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 const SECOND: u64 = 1_000;
@@ -121,7 +122,9 @@ pub enum MonitorConfig {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         timeout_ms: Option<u32>,
     },
-    /// One DNS query over UDP. `random_subdomain` asks `<random>.<name>`, which no cache holds.
+    /// One DNS query, over UDP unless `protocol` says otherwise (S21: TCP, DoT, DoH, DoQ).
+    /// `random_subdomain` asks `<random>.<name>`, which no cache holds. Encrypted transports
+    /// check the server's certificate against `tls_name` (or the address without one).
     Dns {
         server: Target,
         name: String,
@@ -131,6 +134,12 @@ pub enum MonitorConfig {
         random_subdomain: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         timeout_ms: Option<u32>,
+        #[serde(default = "udp", skip_serializing_if = "is_udp")]
+        protocol: Transport,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tls_name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doh_path: Option<String>,
     },
     /// HTTP(S) GET with a timing breakdown. `expect_status`: the status that counts as ok
     /// (any 2xx or 3xx when unset).
@@ -179,6 +188,12 @@ fn thirty() -> u8 {
 }
 fn record_a() -> DnsRecordType {
     DnsRecordType::A
+}
+fn udp() -> Transport {
+    Transport::Udp
+}
+fn is_udp(t: &Transport) -> bool {
+    *t == Transport::Udp
 }
 
 /// Why a monitor is refused. Codes are for the UI (`monitors-invalid-<code>`).
@@ -272,14 +287,22 @@ impl MonitorConfig {
                 server,
                 name,
                 timeout_ms,
+                tls_name,
+                doh_path,
                 ..
             } => {
                 // A resolver is an address, the gateway (a router's forwarder) or the system's.
                 if matches!(server, Target::Host(_)) {
                     return Err(ConfigError::Target);
                 }
-                if !is_host_name(name) {
+                if !is_host_name(name) || tls_name.as_deref().is_some_and(|n| !is_host_name(n)) {
                     return Err(ConfigError::Name);
+                }
+                if doh_path
+                    .as_deref()
+                    .is_some_and(|p| !p.starts_with('/') || p.contains(char::is_whitespace))
+                {
+                    return Err(ConfigError::Url);
                 }
                 if !timeout_ok(timeout_ms) {
                     return Err(ConfigError::Timeout);
@@ -451,6 +474,9 @@ mod tests {
             r#"{"kind":"tcp","target":"example.com","port":443}"#,
             r#"{"kind":"dns","server":"system","name":"example.com","recordType":"AAAA","randomSubdomain":true}"#,
             r#"{"kind":"dns","server":"192.0.2.53","name":"example.com"}"#,
+            r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"tcp"}"#,
+            r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"dot","tlsName":"dns.example.com"}"#,
+            r#"{"kind":"dns","server":"system","name":"example.com","protocol":"doh","dohPath":"/dns-query"}"#,
             r#"{"kind":"http","url":"https://example.com/","expectStatus":200}"#,
             r#"{"kind":"mtr","target":"198.51.100.1"}"#,
             r#"{"kind":"flowTest","target":"203.0.113.7","flows":8,"repetitions":5}"#,
@@ -460,6 +486,21 @@ mod tests {
             let c = MonitorConfig::from_json(json).unwrap();
             assert_eq!(MonitorConfig::from_json(&c.to_json()).unwrap(), c, "{json}");
         }
+    }
+
+    #[test]
+    fn a_dns_monitor_without_a_protocol_is_udp_and_stays_so() {
+        // Rows written before S21 have no protocol.
+        let old = r#"{"kind":"dns","server":"192.0.2.53","name":"example.com"}"#;
+        let c = MonitorConfig::from_json(old).unwrap();
+        assert!(matches!(
+            c,
+            MonitorConfig::Dns {
+                protocol: Transport::Udp,
+                ..
+            }
+        ));
+        assert!(!c.to_json().contains("protocol"), "{}", c.to_json());
     }
 
     #[test]
@@ -493,6 +534,18 @@ mod tests {
         assert_eq!(
             e(r#"{"kind":"dns","server":"system","name":"a..b"}"#),
             ConfigError::Name
+        );
+        assert_eq!(
+            e(
+                r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"dot","tlsName":"bad name"}"#
+            ),
+            ConfigError::Name
+        );
+        assert_eq!(
+            e(
+                r#"{"kind":"dns","server":"192.0.2.53","name":"example.com","protocol":"doh","dohPath":"dns-query"}"#
+            ),
+            ConfigError::Url
         );
         assert_eq!(
             e(r#"{"kind":"http","url":"ftp://example.com/"}"#),
