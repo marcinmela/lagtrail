@@ -149,6 +149,7 @@ fn report() -> ScanReport {
     let mut steps = Vec::new();
     for step in suite.stages.iter().flat_map(|s| s.steps.clone()) {
         let (status, result) = match &step.kind {
+            StepKind::DnsChecks { .. } => unreachable!("not in the Quick scan"),
             StepKind::Series { target, .. } => {
                 let address = match target {
                     Target::Address { address } => *address,

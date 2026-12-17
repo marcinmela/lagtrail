@@ -82,7 +82,7 @@ pub enum Stage {
     Internet,
     /// Partly: flow-dependent or random loss (D3, D4, D5, D2)?
     Loss,
-    /// DNS (E1, E5).
+    /// DNS (E1, E5; with the Full diagnostics E2–E8).
     Dns,
     /// The radio segment (B2, B3, B5, B6; S20). After the path stages, so a weak signal is the
     /// main finding only when nothing else is wrong.
@@ -152,12 +152,22 @@ pub enum FindingId {
     SlowWifiLink,
     WifiPowerSave,
     WifiRoamedDuringRun,
+    // DNS: the extended tests of the Full diagnostics (E2–E8, S21)
+    DnsPlainBlocked,
+    DnsEncryptedBlocked,
+    DnsRedirected,
+    NxdomainRewritten,
+    DnsAnswersLate,
+    DnsUncachedSlow,
+    DnsLargeAnswersLost,
+    DnsTcpFallbackBroken,
+    DnssecNotValidated,
     // Verdict
     NoProblemFound,
 }
 
 impl FindingId {
-    pub const ALL: [FindingId; 36] = [
+    pub const ALL: [FindingId; 45] = [
         FindingId::RunInvalidated,
         FindingId::NoMeasurements,
         FindingId::RunIncomplete,
@@ -193,6 +203,15 @@ impl FindingId {
         FindingId::SlowWifiLink,
         FindingId::WifiPowerSave,
         FindingId::WifiRoamedDuringRun,
+        FindingId::DnsPlainBlocked,
+        FindingId::DnsEncryptedBlocked,
+        FindingId::DnsRedirected,
+        FindingId::NxdomainRewritten,
+        FindingId::DnsAnswersLate,
+        FindingId::DnsUncachedSlow,
+        FindingId::DnsLargeAnswersLost,
+        FindingId::DnsTcpFallbackBroken,
+        FindingId::DnssecNotValidated,
         FindingId::NoProblemFound,
     ];
 
@@ -217,7 +236,10 @@ impl FindingId {
             | LossStartsAtHop
             | HopRateLimited
             | SilentHops => Stage::Loss,
-            SystemDnsFailing | OneDnsServerFailing | DnsBlocked | DnsIntercepted => Stage::Dns,
+            SystemDnsFailing | OneDnsServerFailing | DnsBlocked | DnsIntercepted
+            | DnsPlainBlocked | DnsEncryptedBlocked | DnsRedirected | NxdomainRewritten
+            | DnsAnswersLate | DnsUncachedSlow | DnsLargeAnswersLost | DnsTcpFallbackBroken
+            | DnssecNotValidated => Stage::Dns,
             WeakWifiSignal | LossOnWifiLink | SlowWifiLink | WifiPowerSave
             | WifiRoamedDuringRun => Stage::Radio,
             NoProblemFound => Stage::Verdict,
@@ -235,9 +257,8 @@ impl FindingId {
             | ProbesBlocked
             | DirectionUndetermined => Kind::Warning,
             ThroughVpn | GatewayIgnoresPing | IcmpFiltered | IcmpSplitIntoFlows
-            | HopRateLimited | SilentHops | WifiPowerSave | WifiRoamedDuringRun | SlowWifiLink => {
-                Kind::Note
-            }
+            | HopRateLimited | SilentHops | DnsEncryptedBlocked | DnssecNotValidated
+            | WifiPowerSave | WifiRoamedDuringRun | SlowWifiLink => Kind::Note,
             LossOnThisComputer
             | RepliesLost
             | PathEndsAfterHop
@@ -247,7 +268,9 @@ impl FindingId {
             | LossOnWifiLink => Kind::Location,
             NoConnection | GatewayUnreachable | GatewayLoss | InternetUnreachable
             | TrafficRestricted | FlowDependentLoss | RandomLoss | SystemDnsFailing
-            | OneDnsServerFailing | DnsBlocked | DnsIntercepted | WeakWifiSignal => Kind::Problem,
+            | OneDnsServerFailing | DnsBlocked | DnsIntercepted | DnsPlainBlocked
+            | DnsRedirected | NxdomainRewritten | DnsAnswersLate | DnsUncachedSlow
+            | DnsLargeAnswersLost | DnsTcpFallbackBroken | WeakWifiSignal => Kind::Problem,
             NoProblemFound => Kind::Healthy,
         }
     }
@@ -304,6 +327,8 @@ pub enum Next {
     LogInToNetwork,
     /// Use another DNS server.
     ChangeDnsServer,
+    /// Use encrypted DNS (DNS over HTTPS or TLS) in the system or the browser (S21).
+    UseEncryptedDns,
     /// Measure latency under load (F3, not part of the Quick scan).
     CheckBufferbloat,
     /// Keep watching with monitors.
@@ -315,7 +340,7 @@ pub enum Next {
 }
 
 impl Next {
-    pub const ALL: [Next; 16] = [
+    pub const ALL: [Next; 17] = [
         Next::RepeatScan,
         Next::GrantLocalNetwork,
         Next::AllowIcmp,
@@ -328,6 +353,7 @@ impl Next {
         Next::ContactIsp,
         Next::LogInToNetwork,
         Next::ChangeDnsServer,
+        Next::UseEncryptedDns,
         Next::CheckBufferbloat,
         Next::EnableMonitoring,
         Next::MoveCloser,

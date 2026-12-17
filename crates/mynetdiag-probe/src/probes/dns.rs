@@ -41,6 +41,7 @@ fn record_type(record_type: DnsRecordType) -> RecordType {
         DnsRecordType::Ptr => RecordType::PTR,
         DnsRecordType::Soa => RecordType::SOA,
         DnsRecordType::Txt => RecordType::TXT,
+        DnsRecordType::Dnskey => RecordType::DNSKEY,
     }
 }
 
@@ -51,6 +52,18 @@ pub(crate) fn query_message(
     name: &str,
     record: DnsRecordType,
     class: DnsClass,
+) -> Result<(Query, Vec<u8>), hickory_proto::ProtoError> {
+    query_message_with(id, name, record, class, None)
+}
+
+/// [`query_message`] with an EDNS(0) record (RFC 6891) when `edns` is set: the UDP size the
+/// client accepts and the DNSSEC OK bit (RFC 3225).
+pub(crate) fn query_message_with(
+    id: u16,
+    name: &str,
+    record: DnsRecordType,
+    class: DnsClass,
+    edns: Option<crate::dig::Edns>,
 ) -> Result<(Query, Vec<u8>), hickory_proto::ProtoError> {
     // Names in a decoded response are fully qualified; ask with the same form.
     let mut fqdn = Name::from_ascii(name)?;
@@ -64,6 +77,12 @@ pub(crate) fn query_message(
     message.metadata.id = id;
     message.metadata.recursion_desired = true;
     message.add_query(query.clone());
+    if let Some(e) = edns {
+        let mut opt = hickory_proto::op::Edns::new();
+        opt.set_max_payload(e.udp_size.max(512));
+        opt.set_dnssec_ok(e.dnssec_ok);
+        message.edns = Some(opt);
+    }
     Ok((query, message.to_vec()?))
 }
 

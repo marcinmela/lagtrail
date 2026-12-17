@@ -140,7 +140,9 @@ Only `cargo test -p mynetdiag-lab` runs, so it needs none of the Tauri system pa
 
 - **NXDOMAIN hijacking and `netem` duplicates** are in DESIGN §16, but not in S09's scope
   (PLAN.md). Both would be small additions: a `--hijack-nxdomain` option for the router's
-  resolver, and `duplicate` in `netem`.
+  resolver, and `duplicate` in `netem`. _Update (S21):_ NXDOMAIN rewriting is the
+  `nxdomain-hijack` scenario, with the other DNS scenarios, the lab's CA and DNS over TLS, HTTPS
+  and QUIC ([ADR 026](026-extended-dns-and-network-tests.md)).
 - **IPv6 DNS interception and an IPv6 portal redirect.** IPv6 is blocked by the portal before
   login but not redirected, and DNS over IPv6 is not intercepted. The tests check both, so that
   S10 does not assume otherwise.

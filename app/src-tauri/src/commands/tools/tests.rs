@@ -301,18 +301,13 @@ async fn whoami_finds_the_public_address_and_its_as() {
 
 #[test]
 fn dns_servers_may_name_a_port() {
-    assert_eq!(probes::split_server("192.0.2.53"), ("192.0.2.53", 53));
-    assert_eq!(
-        probes::split_server("192.0.2.53:5353"),
-        ("192.0.2.53", 5353)
-    );
-    assert_eq!(
-        probes::split_server("[2001:db8::53]:853"),
-        ("2001:db8::53", 853)
-    );
-    assert_eq!(probes::split_server("2001:db8::53"), ("2001:db8::53", 53));
-    assert_eq!(probes::split_server("dns.example:53"), ("dns.example", 53));
-    assert_eq!(probes::split_server("dns.example"), ("dns.example", 53));
+    use probes::split_server_port as split;
+    assert_eq!(split("192.0.2.53"), ("192.0.2.53", None));
+    assert_eq!(split("192.0.2.53:5353"), ("192.0.2.53", Some(5353)));
+    assert_eq!(split("[2001:db8::53]:853"), ("2001:db8::53", Some(853)));
+    assert_eq!(split("2001:db8::53"), ("2001:db8::53", None));
+    assert_eq!(split("dns.example:53"), ("dns.example", Some(53)));
+    assert_eq!(split("dns.example"), ("dns.example", None));
 }
 
 #[test]
@@ -561,6 +556,8 @@ fn tcp_dns_and_http_tools_run_on_the_engine_against_loopback() {
         name: "nonexistent.example".into(),
         record_type: mynetdiag_probe::DnsRecordType::A,
         timeout_ms: 2000,
+        tls_name: None,
+        doh_path: None,
     });
     assert_eq!(run.state, RunState::Completed, "{run:?}");
     let Some(ToolResult::Dns(dns)) = run.result else {

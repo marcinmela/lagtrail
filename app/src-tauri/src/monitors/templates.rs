@@ -151,6 +151,38 @@ pub fn templates() -> Vec<Template> {
             .collect(),
             missing: vec!["weeklyReport"],
         },
+        // The same resolver over every protocol it speaks (S21, ADR 020's "DNS over TCP, DoT and
+        // DoH"), next to the system's: one filtered or slow protocol stands out.
+        Template {
+            id: "dnsProtocols",
+            param: None,
+            monitors: vec![
+                m(
+                    json!({"kind": "dns", "server": "system", "name": "example.com"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com",
+                        "protocol": "tcp"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com",
+                        "protocol": "dot", "tlsName": "cloudflare-dns.com"}),
+                    30 * S,
+                ),
+                m(
+                    json!({"kind": "dns", "server": "1.1.1.1", "name": "example.com",
+                        "protocol": "doh", "tlsName": "cloudflare-dns.com"}),
+                    30 * S,
+                ),
+            ],
+            missing: vec![],
+        },
     ]
 }
 

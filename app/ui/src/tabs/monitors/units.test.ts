@@ -62,6 +62,9 @@ describe('names', () => {
     expect(autoName(t, { kind: 'dns', server: 'gateway', name: 'example.com' })).toBe(
       'monitors-name-dns-gateway',
     );
+    expect(
+      autoName(t, { kind: 'dns', server: '192.0.2.53', name: 'example.com', protocol: 'dot' }),
+    ).toBe('monitors-name-dns-protocol(monitors-name-dns(192.0.2.53),DOT)');
     expect(autoName(t, { kind: 'http', url: 'https://example.com/' })).toBe('example.com');
     expect(autoName(t, { kind: 'http', url: 'https://example.com/status' })).toBe(
       'example.com/status',
@@ -131,6 +134,32 @@ describe('editor form', () => {
     const f = formFromMonitor(flow);
     expect([f.interval, f.unit]).toEqual([15, 'min']);
     expect(inputFromForm(f).config).toEqual(flow.config);
+  });
+
+  it('sends a DNS protocol other than UDP, with its TLS name and DoH path', () => {
+    const doh = {
+      ...newForm('dns'),
+      server: '192.0.2.53',
+      dnsProtocol: 'doh' as const,
+      tlsName: ' dns.example.com ',
+      dohPath: '/resolve',
+    };
+    expect(configFromForm(doh)).toEqual({
+      kind: 'dns',
+      server: '192.0.2.53',
+      name: 'example.com',
+      recordType: 'A',
+      randomSubdomain: false,
+      protocol: 'doh',
+      tlsName: 'dns.example.com',
+      dohPath: '/resolve',
+    });
+    // TCP has no certificate: a TLS name left in the form is not sent.
+    const tcp = { ...doh, dnsProtocol: 'tcp' as const };
+    expect(configFromForm(tcp)).not.toHaveProperty('tlsName');
+    expect(configFromForm({ ...doh, dnsProtocol: 'udp' as const })).not.toHaveProperty('protocol');
+    const stored = monitor({ kind: 'dns', config: configFromForm(doh), intervalMs: 30_000 });
+    expect(inputFromForm(formFromMonitor(stored)).config).toEqual(stored.config);
   });
 
   it('points a refusal at its field', () => {

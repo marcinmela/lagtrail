@@ -63,6 +63,80 @@ fn the_fixture_survives_the_database_unchanged() {
     assert!(test_ids.contains(&"flow_test"));
 }
 
+/// A Full diagnostics run (S21): the fixture's Quick scan, then a DNS tests step that found a
+/// rewritten NXDOMAIN on the system's resolver.
+fn full_report() -> ScanReport {
+    use mynetdiag_core::scan::{StepReport, StepResult, StepStatus};
+    use mynetdiag_core::suite::{SuiteId, full_diagnostics};
+    use mynetdiag_probe::dns_checks::{DnsCheckReport, NxdomainResult, ServerReport, ServerRole};
+
+    let mut report = fixture();
+    report.suite = SuiteId::FullDiagnostics;
+    let step = full_diagnostics().stages.last().unwrap().steps[0].clone();
+    let server = ServerReport {
+        address: "192.0.2.53".parse().unwrap(),
+        role: ServerRole::System,
+        transports: Vec::new(),
+        cache: None,
+        late: None,
+        identity: None,
+        nxdomain: Some(NxdomainResult {
+            queries: 2,
+            nxdomain: 0,
+            rewritten: 2,
+            addresses: vec!["203.0.113.80".parse().unwrap()],
+        }),
+        dnssec: None,
+        large: None,
+    };
+    report.steps.push(StepReport {
+        step,
+        status: StepStatus::Done,
+        result: Some(StepResult::DnsChecks {
+            report: DnsCheckReport {
+                servers: vec![server],
+            },
+        }),
+    });
+    report
+}
+
+#[test]
+fn a_full_diagnostics_run_survives_the_database_with_its_dns_tests() {
+    let report = full_report();
+    let diagnosis = mynetdiag_diagnosis::diagnose(&report);
+    assert!(
+        diagnosis
+            .finding(mynetdiag_diagnosis::FindingId::NxdomainRewritten)
+            .is_some(),
+        "{:?}",
+        diagnosis.findings
+    );
+    let (scans, _, _) = service();
+    let begun = scans
+        .begin(&mynetdiag_core::suite::full_diagnostics())
+        .unwrap();
+    scans.finish(begun.run_id, report.clone());
+    let detail = scans.run(begun.run_id).unwrap().unwrap();
+    assert_eq!(detail.summary.suite, "full_diagnostics");
+    let mut store = Store::open_in_memory().unwrap();
+    let rows = persist::to_rows(&report, &diagnosis, SystemTime::now()).unwrap();
+    let id = store
+        .start_run(&NewRun {
+            suite: "full_diagnostics",
+            started: 0,
+            label: None,
+        })
+        .unwrap();
+    store.finish_run(id, &rows).unwrap();
+    let stored = store.run(id).unwrap().unwrap();
+    let read = persist::report(&stored).unwrap().unwrap();
+    assert_eq!(read, report);
+    assert!(stored.results.iter().any(|r| r.test_id == "dns_checks"));
+    let card = crate::commands::diagnostics::dns_tests::of(&read).expect("the DNS tests card");
+    assert_eq!(card.servers[0].nxdomain_rewritten, Some(2));
+}
+
 #[test]
 fn a_scan_reports_progress_and_is_stored_with_its_main_finding() {
     let (scans, events, permissions) = service();

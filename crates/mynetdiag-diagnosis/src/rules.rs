@@ -596,6 +596,143 @@ pub static RULES: &[Rule] = &[
             Strong,
         )
     },
+    // E2–E8: the Full diagnostics' DNS tests (S21, ADR 026). A missing fact (the Quick scan)
+    // holds no condition, so none of these can fire on a Quick scan.
+    // E2: plain DNS fails where encrypted DNS to the same server works: a filter on port 53.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::UseEncryptedDns, N::TryOtherNetwork],
+        show: &[DnsTcpFailing],
+        ..rule(
+            F::DnsPlainBlocked,
+            &[AtLeast(DnsPlainBlocked, 2.0)],
+            Certain,
+        )
+    },
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::UseEncryptedDns, N::TryOtherNetwork],
+        show: &[DnsTcpFailing],
+        ..rule(F::DnsPlainBlocked, &[AtLeast(DnsPlainBlocked, 1.0)], Strong)
+    },
+    // E5: the identity question gets another answer over port 53 than inside TLS, or an
+    // error while ordinary queries work. Only the server's key could fake the encrypted answer;
+    // strong, not certain, because an answer naming the asker can differ between two flows
+    // behind a pooled NAT or two uplinks (ADR 026).
+    Rule {
+        suspects: &[S::RouterLan, S::Isp],
+        next: &[N::UseEncryptedDns, N::TryOtherNetwork],
+        ..rule(F::DnsRedirected, &[AtLeast(DnsRedirected, 1.0)], Strong)
+    },
+    Rule {
+        suspects: &[S::RouterLan, S::Isp],
+        next: &[N::UseEncryptedDns, N::TryOtherNetwork],
+        ..rule(
+            F::DnsRedirected,
+            &[AtLeast(DnsIdentityPlainFailed, 1.0)],
+            Strong,
+        )
+    },
+    // E6: names that cannot exist resolve, while a public resolver keeps NXDOMAIN.
+    Rule {
+        suspects: &[S::Services],
+        next: &[N::ChangeDnsServer],
+        ..rule(
+            F::NxdomainRewritten,
+            &[
+                AtLeast(SystemDnsNxdomainRewritten, 2.0),
+                AtLeast(PublicDnsNxdomainKept, 1.0),
+            ],
+            Certain,
+        )
+    },
+    Rule {
+        suspects: &[S::Services],
+        next: &[N::ChangeDnsServer],
+        show: &[PublicDnsNxdomainKept],
+        ..rule(
+            F::NxdomainRewritten,
+            &[AtLeast(SystemDnsNxdomainRewritten, 1.0)],
+            Strong,
+        )
+    },
+    // E4: the system resolver answers, but after the timeout.
+    Rule {
+        suspects: &[S::Services],
+        next: &[N::ChangeDnsServer],
+        ..rule(
+            F::DnsAnswersLate,
+            &[
+                AtLeast(SystemDnsLate, 3.0),
+                AtLeast(SystemDnsLateShare, 0.5),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::Services],
+        next: &[N::ChangeDnsServer],
+        show: &[SystemDnsLateShare],
+        // Sample too small (§8.4): one late answer in a handful is not a finding.
+        ..rule(
+            F::DnsAnswersLate,
+            &[AtLeast(SystemDnsLate, 2.0)],
+            Circumstantial,
+        )
+    },
+    // E3: names not in the cache take much longer than cached ones.
+    Rule {
+        suspects: &[S::Services],
+        next: &[N::ChangeDnsServer],
+        ..rule(
+            F::DnsUncachedSlow,
+            &[
+                AtLeast(SystemDnsUncachedExtraMs, 300.0),
+                // Present with the difference; named here because the text quotes them.
+                AtLeast(SystemDnsCachedMs, 0.0),
+                AtLeast(SystemDnsUncachedMs, 0.0),
+            ],
+            Circumstantial,
+        )
+    },
+    // E8: large answers lost over UDP (fragments dropped on the way), or not fetchable over TCP.
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::TryOtherNetwork, N::ContactIsp],
+        ..rule(
+            F::DnsLargeAnswersLost,
+            &[AtLeast(DnsLargeUdpLost, 1.0)],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::Services],
+        next: &[N::ChangeDnsServer],
+        show: &[DnsTcpFailing],
+        ..rule(
+            F::DnsTcpFallbackBroken,
+            &[AtLeast(DnsTcpFallbackBroken, 1.0)],
+            Strong,
+        )
+    },
+    // Notes: encrypted DNS filtered (E2), a resolver that does not validate DNSSEC (E7).
+    Rule {
+        next: &[N::TryOtherNetwork],
+        ..rule(
+            F::DnsEncryptedBlocked,
+            &[AtLeast(DnsEncryptedBlocked, 1.0)],
+            Strong,
+        )
+    },
+    Rule {
+        next: &[N::ChangeDnsServer],
+        show: &[PublicDnsValidating],
+        ..rule(
+            F::DnssecNotValidated,
+            &[AtLeast(SystemDnsNotValidating, 1.0)],
+            Strong,
+        )
+    },
     // --- Radio (B2, B3, B5, B6; S20) -------------------------------------------------------------
     // After the path stages, so a weak signal is the main finding only when nothing else is wrong.
     // RSSI and noise need no Location, so these rules work in the CLI too.

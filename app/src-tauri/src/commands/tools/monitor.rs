@@ -19,7 +19,7 @@ use mynetdiag_probe::http_timing::HttpMethod;
 use mynetdiag_store::Store;
 use serde_json::{Value, json};
 
-use super::probes::split_server;
+use super::probes::split_server_port;
 use super::request::{ToolRequest, TraceProtocol};
 
 /// Shortest and longest monitor interval accepted (DESIGN §10.2: at most one cycle per second).
@@ -66,20 +66,28 @@ pub fn monitor_for(request: &ToolRequest) -> Result<(&'static str, Value, Durati
             name,
             record_type,
             timeout_ms,
+            tls_name,
+            doh_path,
         } => {
-            if *protocol != Transport::Udp {
-                return Err(Unsupported("dns-protocol"));
-            }
-            let (host, port) = split_server(server);
-            if port != 53 || host.parse::<std::net::IpAddr>().is_err() {
+            // The monitor asks an address on the protocol's own port (S21: any protocol).
+            let (host, port) = split_server_port(server);
+            if port.is_some_and(|p| p != protocol.default_port())
+                || host.parse::<std::net::IpAddr>().is_err()
+            {
                 return Err(Unsupported("dns-server"));
             }
-            (
-                "dns",
-                json!({"kind": "dns", "server": host, "name": name, "recordType": record_type,
-                    "timeoutMs": timeout(*timeout_ms)}),
-                s(10),
-            )
+            let mut config = json!({"kind": "dns", "server": host, "name": name,
+                "recordType": record_type, "timeoutMs": timeout(*timeout_ms)});
+            if *protocol != Transport::Udp {
+                config["protocol"] = json!(protocol);
+            }
+            if let Some(tls_name) = tls_name.as_ref().filter(|_| protocol.encrypted()) {
+                config["tlsName"] = json!(tls_name);
+            }
+            if let Some(path) = doh_path.as_ref().filter(|_| *protocol == Transport::Doh) {
+                config["dohPath"] = json!(path);
+            }
+            ("dns", config, s(10))
         }
         ToolRequest::Http {
             url,
@@ -161,6 +169,8 @@ mod tests {
             name: "example.com".into(),
             record_type: DnsRecordType::Mx,
             timeout_ms: 2000,
+            tls_name: None,
+            doh_path: None,
         }
     }
 
@@ -224,10 +234,38 @@ mod tests {
     }
 
     #[test]
+    fn dns_over_every_protocol_becomes_a_monitor() {
+        assert_eq!(
+            monitor_for(&dns("192.0.2.53", Transport::Tcp)).unwrap().1,
+            json!({"kind": "dns", "server": "192.0.2.53", "name": "example.com",
+                "recordType": "MX", "timeoutMs": 2000, "protocol": "tcp"})
+        );
+        let mut dot = dns("192.0.2.53:853", Transport::Dot);
+        if let ToolRequest::Dns { tls_name, .. } = &mut dot {
+            *tls_name = Some("dns.example.com".into());
+        }
+        let config = monitor_for(&dot).unwrap().1;
+        assert_eq!(config["protocol"], "dot");
+        assert_eq!(config["tlsName"], "dns.example.com");
+        assert!(
+            mynetdiag_core::monitor::config::MonitorConfig::from_json(&config.to_string()).is_ok()
+        );
+        let mut doh = dns("192.0.2.53", Transport::Doh);
+        if let ToolRequest::Dns { doh_path, .. } = &mut doh {
+            *doh_path = Some("/resolve".into());
+        }
+        let config = monitor_for(&doh).unwrap().1;
+        assert_eq!(config["dohPath"], "/resolve");
+        assert!(
+            mynetdiag_core::monitor::config::MonitorConfig::from_json(&config.to_string()).is_ok()
+        );
+    }
+
+    #[test]
     fn what_a_monitor_cannot_repeat_is_refused() {
         assert_eq!(
-            monitor_for(&dns("192.0.2.53", Transport::Tcp)),
-            Err(Unsupported("dns-protocol"))
+            monitor_for(&dns("192.0.2.53:53", Transport::Dot)),
+            Err(Unsupported("dns-server"))
         );
         assert_eq!(
             monitor_for(&dns("192.0.2.53:5353", Transport::Udp)),
@@ -286,7 +324,7 @@ mod tests {
                 .unwrap();
         }
         assert!(matches!(
-            save(&store, &dns("192.0.2.53", Transport::Tcp), None),
+            save(&store, &dns("dns.example", Transport::Tcp), None),
             Err(SaveError::Unsupported(_))
         ));
     }

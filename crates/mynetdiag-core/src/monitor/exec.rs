@@ -18,6 +18,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use mynetdiag_probe::dig::{self, DigQuery, DigResult, Transport};
 use mynetdiag_probe::flow::{self, FlowGroup, FlowTestConfig};
 use mynetdiag_probe::trace::{self, HopPacer, TraceConfig};
 use mynetdiag_probe::{
@@ -115,6 +116,34 @@ pub fn from_probe(result: &ProbeResult, seq: u32) -> Measurement {
     }
 }
 
+/// A DNS monitor's sample from a whole-message query (TCP, DoT, DoH, DoQ): the time to the
+/// answer (with the connect and handshake), and the same rcode rule as over UDP.
+pub fn dig_measurement(started: i64, result: &DigResult) -> Measurement {
+    let (mut status, mut meta) = match result.status {
+        ProbeStatus::Ok => (SampleStatus::Ok, None),
+        ProbeStatus::Timeout => (SampleStatus::Timeout, None),
+        ProbeStatus::Error(code) => (SampleStatus::Error, Some(json!({ "error": code }))),
+        ProbeStatus::Skipped(reason) => (SampleStatus::Skipped, Some(json!({ "skipped": reason }))),
+        ProbeStatus::Blocked(p) => (SampleStatus::Blocked, Some(json!({ "blocked": p }))),
+    };
+    if let Some(rcode) = result.rcode {
+        // NOERROR and NXDOMAIN are answers; SERVFAIL, REFUSED… are errors.
+        if !matches!(rcode, 0 | 3) {
+            status = SampleStatus::Error;
+        }
+        if rcode != 0 {
+            meta = Some(json!({ "rcode": rcode }));
+        }
+    }
+    Measurement {
+        t: started,
+        seq: 0,
+        value_ms: result.rtt.map(ms),
+        status,
+        meta: meta.map(|m| m.to_string()),
+    }
+}
+
 /// The address of `target` on `network`, or why there is none.
 pub async fn resolve(target: &Target, network: &NetworkContext) -> Result<IpAddr, &'static str> {
     match target {
@@ -200,6 +229,9 @@ impl ProbeExecutor {
                 name,
                 record_type,
                 random_subdomain,
+                protocol,
+                tls_name,
+                doh_path,
                 ..
             } => {
                 let address = match resolve(server, network).await {
@@ -211,6 +243,17 @@ impl ProbeExecutor {
                 } else {
                     name.clone()
                 };
+                if *protocol != Transport::Udp {
+                    // TCP and the encrypted transports (S21): a whole-message query, encrypted
+                    // ones on a thread of their own (`dig`).
+                    let mut query = DigQuery::new(address, name, *record_type).over(*protocol);
+                    query.timeout = timeout;
+                    query.tls_name = tls_name.clone();
+                    query.doh_path = doh_path.clone();
+                    let started = now_ms();
+                    let result = dig::query(&self.prober, &query, cancel).await;
+                    return vec![dig_measurement(started, &result)];
+                }
                 let spec = ProbeSpec::dns(address, name, *record_type).with_timeout(timeout);
                 let result = self.prober.run(&spec, cancel).await;
                 let mut m = from_probe(&result, 0);

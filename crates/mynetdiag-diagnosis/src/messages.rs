@@ -85,6 +85,29 @@ pub fn finding(id: FindingId) -> (&'static str, &'static str) {
             "diag-wifi-roamed-during-run",
             "diag-wifi-roamed-during-run-detail",
         ),
+        FindingId::DnsPlainBlocked => ("diag-dns-plain-blocked", "diag-dns-plain-blocked-detail"),
+        FindingId::DnsEncryptedBlocked => (
+            "diag-dns-encrypted-blocked",
+            "diag-dns-encrypted-blocked-detail",
+        ),
+        FindingId::DnsRedirected => ("diag-dns-redirected", "diag-dns-redirected-detail"),
+        FindingId::NxdomainRewritten => {
+            ("diag-nxdomain-rewritten", "diag-nxdomain-rewritten-detail")
+        }
+        FindingId::DnsAnswersLate => ("diag-dns-answers-late", "diag-dns-answers-late-detail"),
+        FindingId::DnsUncachedSlow => ("diag-dns-uncached-slow", "diag-dns-uncached-slow-detail"),
+        FindingId::DnsLargeAnswersLost => (
+            "diag-dns-large-answers-lost",
+            "diag-dns-large-answers-lost-detail",
+        ),
+        FindingId::DnsTcpFallbackBroken => (
+            "diag-dns-tcp-fallback-broken",
+            "diag-dns-tcp-fallback-broken-detail",
+        ),
+        FindingId::DnssecNotValidated => (
+            "diag-dnssec-not-validated",
+            "diag-dnssec-not-validated-detail",
+        ),
         FindingId::NoProblemFound => ("diag-no-problem-found", "diag-no-problem-found-detail"),
     }
 }
@@ -124,6 +147,7 @@ pub fn next(next: Next) -> &'static str {
         Next::ContactIsp => "diag-next-contact-isp",
         Next::LogInToNetwork => "diag-next-log-in-to-network",
         Next::ChangeDnsServer => "diag-next-change-dns-server",
+        Next::UseEncryptedDns => "diag-next-use-encrypted-dns",
         Next::CheckBufferbloat => "diag-next-check-bufferbloat",
         Next::EnableMonitoring => "diag-next-enable-monitoring",
         Next::MoveCloser => "diag-next-move-closer",
@@ -193,6 +217,22 @@ pub fn fact(fact: Fact) -> &'static str {
         Fact::GatewayRttMedian => "diag-fact-gateway-rtt-median",
         Fact::GatewayRttMax => "diag-fact-gateway-rtt-max",
         Fact::GatewaySlowShare => "diag-fact-gateway-slow-share",
+        Fact::DnsPlainBlocked => "diag-fact-dns-plain-blocked",
+        Fact::DnsEncryptedBlocked => "diag-fact-dns-encrypted-blocked",
+        Fact::DnsTcpFailing => "diag-fact-dns-tcp-failing",
+        Fact::SystemDnsCachedMs => "diag-fact-system-dns-cached-ms",
+        Fact::SystemDnsUncachedMs => "diag-fact-system-dns-uncached-ms",
+        Fact::SystemDnsUncachedExtraMs => "diag-fact-system-dns-uncached-extra-ms",
+        Fact::SystemDnsLate => "diag-fact-system-dns-late",
+        Fact::SystemDnsLateShare => "diag-fact-system-dns-late-share",
+        Fact::DnsRedirected => "diag-fact-dns-redirected",
+        Fact::DnsIdentityPlainFailed => "diag-fact-dns-identity-plain-failed",
+        Fact::SystemDnsNxdomainRewritten => "diag-fact-system-dns-nxdomain-rewritten",
+        Fact::PublicDnsNxdomainKept => "diag-fact-public-dns-nxdomain-kept",
+        Fact::SystemDnsNotValidating => "diag-fact-system-dns-not-validating",
+        Fact::PublicDnsValidating => "diag-fact-public-dns-validating",
+        Fact::DnsLargeUdpLost => "diag-fact-dns-large-udp-lost",
+        Fact::DnsTcpFallbackBroken => "diag-fact-dns-tcp-fallback-broken",
     }
 }
 
@@ -258,5 +298,21 @@ pub fn fact_arg(fact: Fact) -> &'static str {
         Fact::GatewayRttMedian => "gateway_rtt_median",
         Fact::GatewayRttMax => "gateway_rtt_max",
         Fact::GatewaySlowShare => "gateway_slow_share",
+        Fact::DnsPlainBlocked => "dns_plain_blocked",
+        Fact::DnsEncryptedBlocked => "dns_encrypted_blocked",
+        Fact::DnsTcpFailing => "dns_tcp_failing",
+        Fact::SystemDnsCachedMs => "system_dns_cached_ms",
+        Fact::SystemDnsUncachedMs => "system_dns_uncached_ms",
+        Fact::SystemDnsUncachedExtraMs => "system_dns_uncached_extra_ms",
+        Fact::SystemDnsLate => "system_dns_late",
+        Fact::SystemDnsLateShare => "system_dns_late_share",
+        Fact::DnsRedirected => "dns_redirected",
+        Fact::DnsIdentityPlainFailed => "dns_identity_plain_failed",
+        Fact::SystemDnsNxdomainRewritten => "system_dns_nxdomain_rewritten",
+        Fact::PublicDnsNxdomainKept => "public_dns_nxdomain_kept",
+        Fact::SystemDnsNotValidating => "system_dns_not_validating",
+        Fact::PublicDnsValidating => "public_dns_validating",
+        Fact::DnsLargeUdpLost => "dns_large_udp_lost",
+        Fact::DnsTcpFallbackBroken => "dns_tcp_fallback_broken",
     }
 }

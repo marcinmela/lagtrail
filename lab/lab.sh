@@ -2,7 +2,7 @@
 # MyNetDiag fault lab (DESIGN §16, ADR 012): network namespaces that model
 # "computer – router – ISP – internet" on Linux, and fault scenarios applied on top.
 #
-# Needs root, iproute2 (ip, tc), nftables, conntrack, python3 and util-linux (setpriv).
+# Needs root, iproute2 (ip, tc), nftables, conntrack, python3, openssl and util-linux (setpriv).
 # Every address is from a documentation range or the synthetic LAN placeholder in
 # .privacy-allowlist. The namespaces have no link to the machine's own network.
 #
@@ -14,6 +14,10 @@ set -euo pipefail
 LAB_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 STATE_DIR=${MYNETDIAG_LAB_STATE:-/run/mynetdiag-lab}
 SERVERS=$LAB_DIR/servers/labsrv.py
+# A throwaway certificate authority, made at `up` and removed at `down` (ADR 026): the lab's
+# DNS over TLS, HTTPS and QUIC servers use a certificate it signs, and programs run with
+# `run-host` trust it (SSL_CERT_FILE).
+TLS_DIR=$STATE_DIR/tls
 
 NS_HOST=mnd-host
 NS_ROUTER=mnd-router
@@ -99,6 +103,30 @@ need_direction() { # name value
   esac
 }
 
+# replace_resolver <labsrv dns options...>: the computer's resolver (RESOLVER4/6) answers with
+# another behaviour (slow, rewriting NXDOMAIN, not validating). A scenario resolver listens on
+# port 5353 of the same addresses, and the internet forwards UDP and TCP port 53 to it. DNS
+# from the internet's own servers is local traffic and is not redirected.
+replace_resolver() {
+  start_server inet scenario-dns4 dns --listen "$RESOLVER4" --port 5353 --identity "$RESOLVER4" "$@"
+  start_server inet scenario-dns6 dns --listen "$RESOLVER6" --port 5353 --identity "$RESOLVER4" "$@"
+  ns inet nft -f - <<NFT
+table ip mnd_scen_dns {
+  counter dns_replaced { }
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+    ip daddr $RESOLVER4 meta l4proto { udp, tcp } th dport 53 counter name dns_replaced dnat to $RESOLVER4:5353
+  }
+}
+table ip6 mnd_scen_dns6 {
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+    ip6 daddr $RESOLVER6 meta l4proto { udp, tcp } th dport 53 dnat to [$RESOLVER6]:5353
+  }
+}
+NFT
+}
+
 # --- servers -----------------------------------------------------------------------------
 
 # start_server <node> <id> <labsrv arguments...>: starts labsrv.py in a namespace and waits
@@ -109,6 +137,26 @@ start_server() {
   local ready=$STATE_DIR/$id.ready
   rm -f "$ready"
   ns "$node" python3 -u "$SERVERS" "$@" --ready "$ready" >"$STATE_DIR/$id.log" 2>&1 &
+  echo $! >"$STATE_DIR/$id.pid"
+  local deadline=$((SECONDS + READY_TIMEOUT_S))
+  until [[ -e $ready ]]; do
+    if ! kill -0 "$(cat "$STATE_DIR/$id.pid")" 2>/dev/null; then
+      cat "$STATE_DIR/$id.log" >&2
+      die "server '$id' exited during start-up"
+    fi
+    ((SECONDS < deadline)) || die "server '$id' not ready within ${READY_TIMEOUT_S}s"
+    sleep 0.05
+  done
+}
+
+# start_program <node> <id> <program> <arguments...>: as start_server, for a program that
+# takes --ready <file> itself (the lab's DNS over QUIC server, a Rust binary).
+start_program() {
+  local node=$1 id=$2 program=$3
+  shift 3
+  local ready=$STATE_DIR/$id.ready
+  rm -f "$ready"
+  ns "$node" "$program" "$@" --ready "$ready" >"$STATE_DIR/$id.log" 2>&1 &
   echo $! >"$STATE_DIR/$id.pid"
   local deadline=$((SECONDS + READY_TIMEOUT_S))
   until [[ -e $ready ]]; do
@@ -156,10 +204,46 @@ sysctl_set() { # node key=value...
   ns "$node" sysctl -q -w "$@" >/dev/null
 }
 
+# The CA and a server certificate for the resolvers' addresses and dns.lab.example (two days,
+# ECDSA P-256). Nothing here leaves the state directory.
+make_certs() {
+  mkdir -p "$TLS_DIR"
+  (
+    cd "$TLS_DIR"
+    umask 077
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
+      -subj "/CN=MyNetDiag lab CA" -keyout ca.key -out ca.pem \
+      -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign \
+      2>/dev/null
+    openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+      -subj "/CN=dns.lab.example" -keyout server.key -out server.csr 2>/dev/null
+    printf '%s\n' \
+      "basicConstraints=critical,CA:FALSE" \
+      "keyUsage=critical,digitalSignature" \
+      "extendedKeyUsage=serverAuth" \
+      "subjectAltName=DNS:dns.lab.example,DNS:www.lab.example,IP:$RESOLVER4,IP:$RESOLVER6,IP:$WEB4,IP:$WEB6" \
+      >server.ext
+    openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 2 \
+      -extfile server.ext -out server.pem 2>/dev/null
+    chmod 644 ca.pem server.pem
+  )
+}
+
 cmd_up() {
   need_root
+  local doq=
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+    --doq)
+      doq=${2:?--doq needs the path of the lab-doq binary}
+      shift 2
+      ;;
+    *) die "up: unknown option '$1'" ;;
+    esac
+  done
   cmd_down
   mkdir -p "$STATE_DIR"
+  make_certs
   local n
   for n in "${ALL_NS[@]}"; do
     ip netns add "$n"
@@ -224,7 +308,15 @@ EOF
   mkdir -p "/etc/netns/$NS_HOST"
   printf 'nameserver %s\nnameserver %s\n' "$RESOLVER4" "$RESOLVER6" >"/etc/netns/$NS_HOST/resolv.conf"
 
-  start_server inet inet inet
+  start_server inet inet inet --cert "$TLS_DIR/server.pem" --key "$TLS_DIR/server.key"
+  if [[ -n $doq ]]; then
+    [[ -x $doq ]] || die "up: $doq is not an executable"
+    local a
+    for a in "$WEB4" "$WEB6"; do
+      start_program inet "doq-${a//[.:]/-}" "$doq" --listen "$a" \
+        --cert "$TLS_DIR/server.pem" --key "$TLS_DIR/server.key"
+    done
+  fi
   wait_ipv6_ready
   echo "lab is up"
 }
@@ -342,6 +434,10 @@ cmd_run_host() {
   need_root
   [[ ${1-} == -- ]] && shift
   [[ $# -ge 1 ]] || die "usage: lab.sh run-host [--] <command> [args]"
+  # Trust the lab's certificate authority (and only it: the lab has no route to the internet).
+  if [[ -e $TLS_DIR/ca.pem ]]; then
+    export SSL_CERT_FILE=$TLS_DIR/ca.pem
+  fi
   if [[ -n ${SUDO_UID-} && $SUDO_UID != 0 ]]; then
     exec ip netns exec "$NS_HOST" setpriv --reuid="$SUDO_UID" --regid="${SUDO_GID:?}" --init-groups -- "$@"
   fi
@@ -393,7 +489,7 @@ cmd_status() {
 cmd_preflight() {
   need_root
   local tool missing=0
-  for tool in ip tc nft conntrack python3 setpriv curl awk; do
+  for tool in ip tc nft conntrack python3 openssl setpriv curl awk; do
     command -v "$tool" >/dev/null || {
       echo "missing: $tool" >&2
       missing=1
@@ -433,10 +529,24 @@ cmd_preflight() {
       meta l4proto { icmp, ipv6-icmp } drop
     }
   }
+  table inet mnd_preflight_frag {
+    chain prerouting {
+      type filter hook prerouting priority -450; policy accept;
+      ip frag-off & 0x3fff != 0 drop
+      exthdr frag exists drop
+    }
+  }
+  table ip6 mnd_preflight_nat6 {
+    chain prerouting {
+      type nat hook prerouting priority dstnat; policy accept;
+      ip6 daddr 2001:db8:f::53 meta l4proto { udp, tcp } th dport 53 dnat to [2001:db8:f::53]:5353
+    }
+  }
   table ip mnd_preflight_nat {
     chain prerouting {
       type nat hook prerouting priority dstnat; policy accept;
       udp dport 53 redirect to :53
+      ip daddr 192.0.2.53 meta l4proto { udp, tcp } th dport 53 dnat to 192.0.2.53:5353
     }
     chain postrouting {
       type nat hook postrouting priority srcnat; policy accept;
@@ -451,8 +561,9 @@ cmd_help() {
   cat <<'EOF'
   Usage: lab.sh <command> [arguments]   (as root)
 
-    up                       build the namespaces and start the internet's servers
-                             (tears down a previous lab first)
+    up [--doq <lab-doq>]     build the namespaces and start the internet's servers
+                             (tears down a previous lab first); with --doq, also DNS over
+                             QUIC on the resolvers (the lab-doq binary of mynetdiag-lab)
     down                     remove the lab
     apply <scenario> [opts]  clear the current scenario and apply another
     reset                    clear the current scenario (back to the baseline)
@@ -471,7 +582,7 @@ main() {
   local cmd=${1:-help}
   [[ $# -gt 0 ]] && shift
   case $cmd in
-  up) cmd_up ;;
+  up) cmd_up "$@" ;;
   down) cmd_down ;;
   apply) cmd_apply "$@" ;;
   reset) cmd_reset ;;

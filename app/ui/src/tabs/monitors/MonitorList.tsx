@@ -18,7 +18,13 @@ import { useMonitorsStore } from './store';
 import type { MonitorsStatus, MonitorView, TemplateId } from './types';
 
 const HOUR = 3_600_000;
-const TEMPLATE_IDS: TemplateId[] = ['basic', 'gaming', 'remoteWork', 'ispComplaint'];
+const TEMPLATE_IDS: TemplateId[] = [
+  'basic',
+  'gaming',
+  'remoteWork',
+  'ispComplaint',
+  'dnsProtocols',
+];
 
 /** The list of monitors with their state and the last hour (mockup 03, left). */
 export function MonitorList({

@@ -1,7 +1,10 @@
 // The monitor editor's form and its conversion to S15's `MonitorConfig` (ADR 019): only the
 // selected kind's fields are sent (the configuration refuses unknown fields), numbers that were
 // left empty are left out (the core's defaults apply), and `enabled` is always sent.
-import type { MonitorConfig, MonitorInput, MonitorKind, MonitorView } from './types';
+import type { DnsProtocol, MonitorConfig, MonitorInput, MonitorKind, MonitorView } from './types';
+
+/** DNS protocols with a certificate to check (S21). */
+export const ENCRYPTED_DNS: DnsProtocol[] = ['dot', 'doh', 'doq'];
 
 export type IntervalUnit = 's' | 'min' | 'h';
 
@@ -24,6 +27,10 @@ export interface EditorForm {
   dnsName: string;
   recordType: string;
   randomSubdomain: boolean;
+  /** DNS: the protocol, and for the encrypted ones the certificate's name and DoH's path. */
+  dnsProtocol: DnsProtocol;
+  tlsName: string;
+  dohPath: string;
   url: string;
   expectStatus: number | '';
   maxHops: number | '';
@@ -64,6 +71,9 @@ const blank: Omit<EditorForm, 'kind' | 'interval' | 'unit'> = {
   dnsName: '',
   recordType: 'A',
   randomSubdomain: false,
+  dnsProtocol: 'udp',
+  tlsName: '',
+  dohPath: '',
   url: '',
   expectStatus: '',
   maxHops: '',
@@ -118,6 +128,9 @@ export function formFromMonitor(m: MonitorView): EditorForm {
         recordType: c.recordType ?? 'A',
         randomSubdomain: c.randomSubdomain ?? false,
         timeoutMs: num(c.timeoutMs),
+        dnsProtocol: c.protocol ?? 'udp',
+        tlsName: c.tlsName ?? '',
+        dohPath: c.dohPath ?? '',
       };
     case 'http':
       return {
@@ -170,6 +183,12 @@ export function configFromForm(f: EditorForm): MonitorConfig {
         recordType: f.recordType,
         randomSubdomain: f.randomSubdomain,
         ...opt('timeoutMs', f.timeoutMs),
+        // UDP is the default and is left out, as the core writes it.
+        ...(f.dnsProtocol === 'udp' ? {} : { protocol: f.dnsProtocol }),
+        ...(ENCRYPTED_DNS.includes(f.dnsProtocol) && f.tlsName.trim()
+          ? { tlsName: f.tlsName.trim() }
+          : {}),
+        ...(f.dnsProtocol === 'doh' && f.dohPath.trim() ? { dohPath: f.dohPath.trim() } : {}),
       };
     case 'http':
       return {
