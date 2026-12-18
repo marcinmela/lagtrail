@@ -27,6 +27,7 @@ import {
 } from '../../i18n';
 import { PermissionsSection } from './PermissionsSection';
 import { SpeedSection } from './SpeedSection';
+import { UpdatesSection } from './UpdatesSection';
 
 function packIssueText(t: ReturnType<typeof useT>, kind: PackIssueKind): string {
   switch (kind) {
@@ -51,6 +52,7 @@ export function SettingsPage() {
       </div>
       <PermissionsSection />
       <SpeedSection />
+      <UpdatesSection />
       <AppearanceSection />
       <LanguageSection />
       <TranslationPacksSection />

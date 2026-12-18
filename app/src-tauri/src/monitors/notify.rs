@@ -65,12 +65,21 @@ const NOTIFY_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 /// database writer. macOS: `UNUserNotificationCenter` (`mynetdiag_platform::notify`); elsewhere
 /// the notification plugin.
 fn show<R: Runtime>(app: &AppHandle<R>, event_id: i64, title: String, body: String) {
+    show_with_id(app, format!("mynetdiag-alert-{event_id}"), title, body);
+}
+
+/// [`show`] with any notification id (S25: "an update is available").
+pub(crate) fn show_with_id<R: Runtime>(
+    app: &AppHandle<R>,
+    id: String,
+    title: String,
+    body: String,
+) {
     let app = app.clone();
     let spawned = std::thread::Builder::new()
         .name("alert-notification".into())
-        .spawn(move || {
-            let id = format!("mynetdiag-alert-{event_id}");
-            match mynetdiag_platform::notify::post(&id, &title, &body, NOTIFY_WAIT) {
+        .spawn(
+            move || match mynetdiag_platform::notify::post(&id, &title, &body, NOTIFY_WAIT) {
                 Ok(()) => {}
                 Err(NotifyError::Unsupported) => {
                     if let Err(e) = app.notification().builder().title(title).body(body).show() {
@@ -78,8 +87,8 @@ fn show<R: Runtime>(app: &AppHandle<R>, event_id: i64, title: String, body: Stri
                     }
                 }
                 Err(e) => eprintln!("alerts: notification: {e:?}"),
-            }
-        });
+            },
+        );
     if let Err(e) = spawned {
         eprintln!("alerts: notification thread: {e}");
     }
