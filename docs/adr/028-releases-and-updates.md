@@ -1,6 +1,7 @@
 # ADR 028: Releases, updates and the project website
 
-- **Status:** accepted (S25, 2026-12-18), without code signing (see §6)
+- **Status:** accepted (S25, 2026-12-18), without code signing (see §6). The owner confirmed the
+  installer set, the website and the update-check default on 2026-12-18.
 - **Relates to:** DESIGN §15, §17; ADR 003 (no plugin permissions in the UI), ADR 007 (privacy
   guard), ADR 008 (repository security); PLAN.md S25
 
@@ -76,7 +77,7 @@ that needs no certificate now, with signing as a step that switches on later.
 
 ### 4. Privacy
 
-- **No automatic check by default.** The user checks with "Check now" or turns on the daily check
+- **No automatic check by default** (confirmed by the owner, 2026-12-18). The user checks with "Check now" or turns on the daily check
   (an hour-long tick; at most once in 24 hours; a notification when an update appears; nothing is
   installed without a click). This follows the consent pattern of the speed test (ADR 027).
 - The update addresses carry nothing about the copy (no version, OS, architecture or identifier
@@ -119,10 +120,13 @@ Each signer switches on when its secrets exist (names in docs/RELEASING.md):
 
 ### 8. The name
 
-Research for "MyNetDiag" and alternatives was handed to the owner (not in the repository: it is
-about third parties' marks). The name is unchanged here. A rename touches the bundle identifier,
-the data folder and the update addresses, which are built into every release, so it must happen
-before the first public release, or with a bridge release (docs/RELEASING.md).
+Research for "MyNetDiag" and alternatives went to the owner, who chose **Lagtrail**
+(2026-12-18). The rename is a separate pull request, with its own ADR, so this one stays about
+releases. A rename touches the bundle identifier, the data folder and the update addresses, which
+are built into every release, so it lands before the first public release. To keep it mechanical,
+the name lives in few places here: `productName` and `identifier` in `tauri.conf.json` (the
+bundles' file names and the draft release's title follow `productName`) and the `repository!`
+macro in `app/src-tauri/src/updates.rs` (every update address).
 
 ## Consequences
 

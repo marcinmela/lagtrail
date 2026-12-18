@@ -25,8 +25,9 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - **Website:** `website/` (one static page, no scripts or third-party requests) and
   `.github/workflows/pages.yml`, which deploys only once Pages is enabled and the repository
   variable `PAGES_ENABLED` is `true`.
-- The final name was researched (conflicts for "MyNetDiag" and alternatives) and handed to the
-  owner; nothing is renamed in this stage.
+- The final name was researched (conflicts for "MyNetDiag" and alternatives); the owner chose
+  **Lagtrail**. The rename follows in its own pull request; here the name-dependent values sit in
+  `tauri.conf.json` and the `repository!` macro in `updates.rs`.
 
 ### README refresh after stage 6 (2026-12-17)
 

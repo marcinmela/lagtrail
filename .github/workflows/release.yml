@@ -327,21 +327,27 @@ jobs:
       PRERELEASE: ${{ needs.version.outputs.prerelease }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: app/src-tauri/tauri.conf.json
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-${{ env.VERSION }}
           path: dist
       - name: Create the draft release
         run: |
+          # The app's name comes from tauri.conf.json (productName), as in the bundles' file names.
+          name="$(jq -r .productName app/src-tauri/tauri.conf.json)"
           cat > notes.md <<EOF
-          ## MyNetDiag $VERSION
+          ## $name $VERSION
 
           Installation, per operating system: [docs/INSTALL.md](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/INSTALL.md).
           Check a download against \`SHA256SUMS\` (\`shasum -a 256 -c SHA256SUMS --ignore-missing\`).
 
           _The owner edits these notes before publishing; see docs/RELEASING.md._
           EOF
-          flags=(--draft --verify-tag --title "MyNetDiag $VERSION" --notes-file notes.md)
+          flags=(--draft --verify-tag --title "$name $VERSION" --notes-file notes.md)
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
           gh release create "v$VERSION" "${flags[@]}" --repo "$GITHUB_REPOSITORY" dist/*
 

@@ -25,13 +25,26 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::monitors::now_ms;
 use crate::state::AppState;
 
-/// Where releases live. A rename of the repository changes these (and needs a release that
-/// still reads the old addresses first; ADR 028).
-pub const RELEASES_PAGE: &str = "https://github.com/marcinmela/mynetdiag/releases";
-pub const STABLE_MANIFEST: &str =
-    "https://github.com/marcinmela/mynetdiag/releases/latest/download/latest.json";
-pub const BETA_MANIFEST: &str =
-    "https://github.com/marcinmela/mynetdiag/releases/download/updates/beta.json";
+/// The GitHub repository releases come from: the one place the update addresses depend on the
+/// project's name. A rename changes it, and needs a release that still reads the old addresses
+/// first (docs/RELEASING.md, "Renaming").
+macro_rules! repository {
+    () => {
+        "marcinmela/mynetdiag"
+    };
+}
+
+pub const RELEASES_PAGE: &str = concat!("https://github.com/", repository!(), "/releases");
+pub const STABLE_MANIFEST: &str = concat!(
+    "https://github.com/",
+    repository!(),
+    "/releases/latest/download/latest.json"
+);
+pub const BETA_MANIFEST: &str = concat!(
+    "https://github.com/",
+    repository!(),
+    "/releases/download/updates/beta.json"
+);
 
 const SETTINGS_KEY: &str = "updates.settings";
 const LAST_CHECK_KEY: &str = "updates.last_check";
