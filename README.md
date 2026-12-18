@@ -224,6 +224,9 @@ translations
 
 ## Building from source
 
+Releases, once published, are installed as described in [docs/INSTALL.md](docs/INSTALL.md);
+maintainers release with [docs/RELEASING.md](docs/RELEASING.md).
+
 You need:
 
 - **Rust** stable with `rustfmt` and `clippy` (the repository's `rust-toolchain.toml` selects them

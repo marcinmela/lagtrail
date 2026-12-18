@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "updates",
+  "description": "Commands of src/commands/updates.rs for the main window (one file per command module, ADR 015). No updater:* plugin permission: the UI never calls the plugin (ADR 003, ADR 028).",
+  "windows": ["main"],
+  "permissions": [
+    "allow-updates-status",
+    "allow-updates-save",
+    "allow-updates-check",
+    "allow-updates-install",
+    "allow-updates-restart",
+    "allow-updates-open-releases"
+  ]
+}

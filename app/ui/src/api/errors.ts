@@ -49,6 +49,14 @@ export function errorText(t: ReturnType<typeof useT>, error: unknown): string {
       return t('shell-error-speed-mlab-limit');
     case 'settings-invalid':
       return t('shell-error-settings-invalid');
+    case 'update-not-configured':
+      return t('shell-error-update-not-configured');
+    case 'update-check-failed':
+      return t('shell-error-update-check-failed');
+    case 'update-none-pending':
+      return t('shell-error-update-none-pending');
+    case 'update-install-failed':
+      return t('shell-error-update-install-failed');
     default:
       return t('shell-error-unknown');
   }

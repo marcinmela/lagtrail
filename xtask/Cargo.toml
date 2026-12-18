@@ -9,6 +9,10 @@ publish.workspace = true
 
 [dependencies]
 mynetdiag-i18n.workspace = true
+# Release helpers (S25, ADR 028): tag versions, the updater manifest, SHA256SUMS.
+semver = "1"
+serde_json = "1"
+sha2 = "0.11"
 
 [dev-dependencies]
 tempfile = "3"

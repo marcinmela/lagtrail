@@ -4,6 +4,31 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### S25: Releases and updates, without code signing (2026-12-18)
+
+- **Release pipeline** (`.github/workflows/release.yml`, ADR 028): a tag `v1.2.3` or
+  `v1.2.3-beta.1` builds macOS (universal `.dmg`, ad-hoc signed), Windows (NSIS, plus MSI for
+  stable versions) and Linux (AppImage on ubuntu-22.04, `.deb`, `.rpm`), writes `SHA256SUMS` and
+  the updater manifest, and creates a **draft** release; publishing stays the owner's. Pull
+  requests that change the pipeline and `workflow_dispatch` are dry runs. Code signing and
+  notarization switch on when their secrets exist (names in docs/RELEASING.md).
+- `cargo xtask release`: the tag-version check, `latest.json`, `SHA256SUMS`, and the beta channel's
+  "newer manifest" rule; `fixtures/updater/latest.json` is shared with the app's tests.
+- **Updates in the app** (Settings → Updates): stable and beta channels, "Check now", an automatic
+  daily check that is **off by default**, download, verify and install, restart. The Tauri updater
+  runs from Rust only (no plugin permission for the UI). Updates must be signed with the
+  updater's own key and carry the signed version; a build without the key (the committed
+  placeholder) never contacts the update server. `.deb`/`.rpm` installs leave installing to the
+  package manager. EN and PL texts.
+- **Docs:** docs/INSTALL.md (per OS, opening unsigned builds, checking downloads, what an update
+  check sends), docs/RELEASING.md (the owner's keypair, secrets, tagging and publishing steps).
+- **Website:** `website/` (one static page, no scripts or third-party requests) and
+  `.github/workflows/pages.yml`, which deploys only once Pages is enabled and the repository
+  variable `PAGES_ENABLED` is `true`.
+- The final name was researched (conflicts for "MyNetDiag" and alternatives); the owner chose
+  **Lagtrail**. The rename follows in its own pull request; here the name-dependent values sit in
+  `tauri.conf.json` and the `repository!` macro in `updates.rs`.
+
 ### README refresh after stage 6 (2026-12-17)
 
 - README: the status says every feature works on macOS when built from source (no release yet;

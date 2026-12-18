@@ -41,9 +41,15 @@ tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
+# S25 (ADR 028): signed updates, stable and beta channels; driven from Rust only (ADR 003).
+tauri-plugin-updater = "2.14"
+semver = "1"
+time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1.54", features = ["macros", "net", "rt", "sync", "time"] }
 
 [dev-dependencies]
+# S25: the updater plugin in a mock app (`tauri::test`).
+tauri = { version = "2.13", features = ["tray-icon", "image-png", "test"] }
 # The Tools tab's tests (S14): paused time and loopback servers.
 tokio = { version = "1.54", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
 

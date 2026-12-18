@@ -40,6 +40,10 @@
     "active": true,
     "targets": "all",
     "category": "Utility",
+    "publisher": "MyNetDiag contributors",
+    "copyright": "MyNetDiag contributors, MIT OR Apache-2.0",
+    "homepage": "https://github.com/marcinmela/mynetdiag",
+    "license": "MIT OR Apache-2.0",
     "shortDescription": "Internet connection diagnostics and monitoring",
     "icon": [
       "icons/32x32.png",
@@ -50,6 +54,15 @@
     ],
     "macOS": {
       "entitlements": "Entitlements.plist"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

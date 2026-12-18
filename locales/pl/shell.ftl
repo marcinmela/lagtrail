@@ -52,6 +52,10 @@ shell-error-speed-metered = Połączenie jest taryfowe: test prędkości jest wy
 shell-error-speed-data-limit = Dzisiejszy limit danych na testy prędkości został wykorzystany.
 shell-error-speed-mlab-limit = Dzisiejsze testy M-Lab zostały wykorzystane (4 przez monitory, 40 łącznie). Spróbuj jutro albo użyj własnego serwera.
 shell-error-settings-invalid = Ustawienie jest poza dozwolonym zakresem.
+shell-error-update-not-configured = Ta wersja nie może sprawdzać aktualizacji.
+shell-error-update-check-failed = Sprawdzenie aktualizacji nie powiodło się. Sprawdź połączenie i spróbuj ponownie.
+shell-error-update-none-pending = Żadna aktualizacja nie czeka na instalację. Najpierw sprawdź aktualizacje.
+shell-error-update-install-failed = Nie udało się pobrać lub zweryfikować aktualizacji, więc nic nie zostało zainstalowane.
 shell-error-unknown = Coś poszło nie tak.
 
 ## Eksport i zrzuty ekranu (S17, ADR 022)

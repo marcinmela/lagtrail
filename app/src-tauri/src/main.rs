@@ -24,6 +24,7 @@ mod spike;
 mod spikes;
 mod state;
 mod tray;
+mod updates;
 
 use tauri::Manager;
 
@@ -51,6 +52,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
+        // S25 (ADR 028): Rust only as well; `updates` decides when it may contact a server.
+        .plugin(updates::plugin())
         .setup(move |app| {
             commands::i18n::prepare_translations_dir(app.handle());
             let data_dir = db::data_dir(app.handle());
@@ -69,6 +72,7 @@ fn main() {
             }
             app.manage(state::AppState::new(data_dir.as_deref())?);
             commands::setup(app)?;
+            updates::setup(app.handle());
             // Without a tray (some Linux desktops), closing the window quits instead.
             if let Err(e) = tray::create(app.handle()) {
                 eprintln!("tray: {e}");

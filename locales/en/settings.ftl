@@ -84,3 +84,38 @@ settings-speed-consent-own = Tests on your own server
 settings-speed-consent-given = Given { $time }
 settings-speed-consent-none = Not given
 settings-speed-consent-withdraw = Withdraw
+
+## Updates (S25, ADR 028)
+
+settings-updates = Updates
+settings-updates-help = MyNetDiag looks for a new version only when you press "Check now", or once a day if you turn on automatic checks. A check downloads a small file from GitHub, which sees your IP address as with any download. It sends no identifier, nothing about your network and no usage data. Every update is verified with the project's signing key before it is installed.
+# $version – the version of this copy, e.g. 1.0.0
+settings-updates-current = Installed version: { $version }
+settings-updates-unavailable = Updates are available in the desktop app only.
+settings-updates-not-configured-title = This copy does not update itself
+settings-updates-not-configured = It was built without the update signing key (for example, built from source), so it never contacts the update server. New versions are on the releases page.
+settings-updates-open-releases = Open the releases page
+settings-updates-channel = Channel
+settings-updates-channel-stable = Stable
+settings-updates-channel-beta = Beta
+settings-updates-channel-help = Beta gets new versions earlier and may have more bugs. After switching back to Stable you keep the beta until a newer stable version comes out.
+settings-updates-auto = Check automatically once a day
+settings-updates-auto-help = Off by default. When an update is found you get a notification; nothing is installed without you.
+settings-updates-check = Check now
+# $time – date and time of the last check
+settings-updates-last-check = Last checked { $time }
+settings-updates-last-failed = The last check failed.
+settings-updates-up-to-date = You have the latest version.
+# $version – the new version, e.g. 1.1.0
+settings-updates-available = Version { $version } is available
+settings-updates-install-help = MyNetDiag downloads it, checks its signature and installs it. Monitors pause while the app restarts.
+settings-updates-install = Download and install
+settings-updates-package-manager = This copy was installed from a .deb or .rpm package: install the update with your package manager, or download it from the releases page.
+settings-updates-dev-build = This copy is not an installed app (for example, a development build), so it cannot install updates itself.
+# $version – the version that was installed
+settings-updates-installed = Version { $version } is installed
+settings-updates-restart-help = Restart MyNetDiag to finish the update.
+settings-updates-restart = Restart now
+# System notification when the automatic check finds an update. $version – the new version
+settings-updates-notification-title = MyNetDiag { $version } is available
+settings-updates-notification-body = Open Settings → Updates to install it.

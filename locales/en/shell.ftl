@@ -52,6 +52,10 @@ shell-error-speed-metered = The connection is metered: the speed test is off unl
 shell-error-speed-data-limit = Today's data limit for speed tests is used up.
 shell-error-speed-mlab-limit = M-Lab's tests for today are used up (4 by monitors, 40 in all). Try again tomorrow or use your own server.
 shell-error-settings-invalid = A setting is outside its limits.
+shell-error-update-not-configured = This build cannot check for updates.
+shell-error-update-check-failed = The update check failed. Check the connection and try again.
+shell-error-update-none-pending = No update is waiting to be installed. Check for updates first.
+shell-error-update-install-failed = The update could not be downloaded or verified, so nothing was installed.
 shell-error-unknown = Something went wrong.
 
 ## Export and screenshots (S17, ADR 022)

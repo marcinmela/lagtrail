@@ -4,22 +4,27 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod i18n;
+mod release;
 
 const USAGE: &str = "\
 Usage:
   cargo xtask i18n new <code>             Create locales/<code>/ from the English files
   cargo xtask i18n check [--pack <dir>]…  Check all translations (and optional translation packs)
-
+{release}
 Options:
   --locales <dir>   Use another locales folder (default: <repo>/locales)
 ";
+
+fn usage() -> String {
+    USAGE.replace("{release}", release::USAGE)
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
         Ok(code) => code,
         Err(message) => {
-            eprintln!("error: {message}\n\n{USAGE}");
+            eprintln!("error: {message}\n\n{}", usage());
             ExitCode::from(2)
         }
     }
@@ -27,6 +32,12 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<ExitCode, String> {
     let root = repo_root();
+    // Release helpers (S25, ADR 028) parse their own options.
+    if args.first().map(String::as_str) == Some("release") {
+        let rest: Vec<&str> = args[1..].iter().map(String::as_str).collect();
+        release::run(&rest, &root)?;
+        return Ok(ExitCode::SUCCESS);
+    }
     let mut locales = root.join("locales");
     let mut packs = Vec::new();
     let mut positional = Vec::new();
@@ -37,7 +48,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             "--locales" => locales = PathBuf::from(value(&mut iter, arg)?),
             "--pack" => packs.push(PathBuf::from(value(&mut iter, arg)?)),
             "-h" | "--help" => {
-                print!("{USAGE}");
+                print!("{}", usage());
                 return Ok(ExitCode::SUCCESS);
             }
             other if other.starts_with('-') => return Err(format!("unknown option {other}")),

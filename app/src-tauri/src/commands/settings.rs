@@ -117,7 +117,11 @@ impl Link {
 /// Opens one of the speed test servers' policy pages (M-Lab, Cloudflare) in the system's browser.
 #[tauri::command]
 pub fn settings_open_link(link: Link) -> CommandResult<()> {
-    let url = link.url();
+    open_url(link.url())
+}
+
+/// Opens a fixed address in the system's browser (never one the UI supplies).
+pub(crate) fn open_url(url: &'static str) -> CommandResult<()> {
     #[cfg(target_os = "macos")]
     let spawned = std::process::Command::new("open").arg(url).spawn();
     #[cfg(target_os = "linux")]

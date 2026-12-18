@@ -735,7 +735,7 @@ The report makes no accusations. It states observations and requests, e.g. "plea
 - **M-Lab (ndt7)**: M-Lab test results, including the IP address, are **published as open data**. According to their policies, the client must obtain informed consent and link to the privacy policy. So before the first test we show a consent screen with an explanation, and offer our own HTTP server as an alternative.
 - **Reasonable traffic**: a global packet budget, the flow test sends about 100–200 packets per run, no scanning of other people's addresses, and a rate limit on queries to public resolvers.
 - **App security**: a strict CSP in the WebView, Tauri commands with an allowlist (capabilities), and the privileged helper performs only a narrow, defined set of operations (no arbitrary commands).
-- **Signing and notarization** (section 17). Updates are signed.
+- **Signing and notarization** (section 17). Updates are signed with the updater's own key and verified before installing. **S25:** the update check contacts GitHub (`github.com` release downloads) only when the user presses "Check now" or turns on the daily check (off by default); the request carries no identifier (ADR 028).
 - **Evidence bundles** from other people are opened read-only, as data. Nothing in them is executed.
 
 ---
@@ -762,7 +762,7 @@ The report makes no accusations. It states observations and requests, e.g. "plea
 | Windows | `.msi` or NSIS installer | Code signing (certificate); WebView2 (bootstrapper in the installer); firewall rule for ICMP |
 | Linux | AppImage, `.deb`, `.rpm`; possibly Flatpak | WebKitGTK; sysctl or `setcap` for ICMP (harder in Flatpak: **to be verified**) |
 
-In addition, a **CLI** (`mynetdiag-cli`) as a separate, small binary for servers and scripts: the same tests, JSON output. Auto-update via the Tauri plugin, with signatures and stable/beta channels.
+In addition, a **CLI** (`mynetdiag-cli`) as a separate, small binary for servers and scripts: the same tests, JSON output. Auto-update via the Tauri plugin, with signatures and stable/beta channels. **S25:** release pipeline, channels, unsigned builds until certificates exist, and installation guide: ADR 028, docs/RELEASING.md, docs/INSTALL.md.
 
 ---
 
