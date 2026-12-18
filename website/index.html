@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyNetDiag: find out why your connection drops</title>
+    <meta
+      name="description"
+      content="MyNetDiag is a free, open-source desktop app that finds out where your internet connection breaks: your computer, Wi-Fi, router or your ISP. No telemetry."
+    />
+    <!-- No scripts, web fonts, analytics or third-party requests (ADR 028 §7). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <h1>MyNetDiag</h1>
+      <p class="tagline">
+        Your connection keeps dropping. MyNetDiag finds out why, and whose fault it is.
+      </p>
+      <p class="actions">
+        <a class="button primary" href="https://github.com/marcinmela/mynetdiag/releases"
+          >Download</a
+        >
+        <a class="button" href="https://github.com/marcinmela/mynetdiag/blob/main/docs/INSTALL.md"
+          >Installation guide</a
+        >
+        <a class="button" href="https://github.com/marcinmela/mynetdiag">Source code</a>
+      </p>
+      <p class="small">Free and open source (MIT or Apache-2.0). macOS, Windows and Linux.</p>
+    </header>
+
+    <main>
+      <figure>
+        <img
+          src="screenshots/diagnostics.png"
+          alt="Diagnostics tab showing the demo run: the connection path with evidence levels per segment and the main finding"
+          width="1200"
+          height="800"
+        />
+        <figcaption>The Diagnostics tab with the built-in demo (example data).</figcaption>
+      </figure>
+
+      <section>
+        <h2>The problem</h2>
+        <p>
+          Video calls freeze for a few seconds. Pages hang. Games lag, then everything is fine
+          again. The speed test says you have plenty of bandwidth, and support tells you to restart
+          the router. MyNetDiag measures every part of the path, from your computer over Wi-Fi or
+          cable to the router, your ISP and the services you use, and tells you where the problem
+          is, with the evidence to show your ISP.
+        </p>
+      </section>
+
+      <section class="features">
+        <h2>What it does</h2>
+        <ul>
+          <li>
+            <strong>Diagnostics</strong> in a few minutes: loss and latency per segment, DNS, Wi-Fi,
+            the router and services, with findings that carry a confidence level.
+          </li>
+          <li>
+            <strong>Monitors</strong> that run around the clock and record every outage, with alerts
+            and a timeline.
+          </li>
+          <li><strong>Speed and bufferbloat</strong> tests with an A–F grade.</li>
+          <li>
+            <strong>Guided experiments</strong>: cable against Wi-Fi, before and after a router
+            restart, compared side by side.
+          </li>
+          <li>
+            <strong>A report for your ISP</strong>, with the measurements and an anonymised evidence
+            bundle.
+          </li>
+        </ul>
+      </section>
+
+      <section class="gallery">
+        <h2>Screenshots</h2>
+        <div class="grid">
+          <figure>
+            <img
+              src="screenshots/monitors.png"
+              alt="Monitors tab with latency charts"
+              width="1200"
+              height="800"
+            />
+            <figcaption>Monitors</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="screenshots/wifi.png"
+              alt="Wi-Fi tab with signal and noise"
+              width="1200"
+              height="800"
+            />
+            <figcaption>Wi-Fi</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="screenshots/speed-test.png"
+              alt="Speed test with the bufferbloat grade"
+              width="1200"
+              height="800"
+            />
+            <figcaption>Speed and bufferbloat</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="screenshots/report.png"
+              alt="Preview of the report for the ISP"
+              width="1200"
+              height="800"
+            />
+            <figcaption>Report for your ISP</figcaption>
+          </figure>
+        </div>
+        <p class="small">All screenshots show built-in demos or synthetic data.</p>
+      </section>
+
+      <section>
+        <h2>Private by design</h2>
+        <ul>
+          <li>No telemetry. Your measurements stay in a local database on your computer.</li>
+          <li>
+            Every external service the app talks to is named, and the speed test asks for consent
+            first.
+          </li>
+          <li>
+            Updates are checked only when you ask, or once a day if you turn that on, and every
+            update is verified with the project's signing key.
+          </li>
+          <li>No root or administrator rights needed for the core tests.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Download</h2>
+        <p>
+          Installers for macOS (universal), Windows (x64) and Linux (AppImage, .deb, .rpm) are on
+          the <a href="https://github.com/marcinmela/mynetdiag/releases">releases page</a>, with a
+          <code>SHA256SUMS</code> file to check them.
+        </p>
+        <p class="note">
+          The installers are not code-signed yet, so macOS and Windows show a warning the first
+          time. The
+          <a href="https://github.com/marcinmela/mynetdiag/blob/main/docs/INSTALL.md"
+            >installation guide</a
+          >
+          explains how to open the app and how to check the download.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        MyNetDiag is open source under the MIT or Apache-2.0 license.
+        <a href="https://github.com/marcinmela/mynetdiag">Source</a> ·
+        <a href="https://github.com/marcinmela/mynetdiag/issues">Issues</a> ·
+        <a href="https://github.com/marcinmela/mynetdiag/blob/main/SECURITY.md">Security</a>
+      </p>
+      <p class="small">This site sets no cookies and loads nothing from other servers.</p>
+    </footer>
+  </body>
+</html>
