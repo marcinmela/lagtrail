@@ -41,7 +41,7 @@ Decisions made on 2026-12-12; the full table is in §20 of DESIGN.md.
 ### Session start prompt template
 
 ```text
-We are working on Lagtrail (repo: ~/dev/lagtrail). Read docs/DESIGN.md (sections: …)
+We are working on Lagtrail (repo: ~/dev/mynetdiag, the local folder keeps its old name). Read docs/DESIGN.md (sections: …)
 and docs/PLAN.md, session SNN. Implement the scope of this session and nothing beyond it.
 The acceptance criteria are in the plan. At the end: a PR describing how each criterion was verified.
 ```

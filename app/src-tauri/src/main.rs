@@ -56,16 +56,25 @@ fn main() {
         // S25 (ADR 028): Rust only as well; `updates` decides when it may contact a server.
         .plugin(updates::plugin())
         .setup(move |app| {
-            let data_dir = db::data_dir(app.handle());
-            // Data of the app's former name (ADR 029), before anything is created in the folder.
-            if let Some(dir) = data_dir.as_deref() {
-                match legacy::migrate(dir, legacy::folder(app.handle()).as_deref()) {
+            let mut data_dir = db::data_dir(app.handle());
+            // Data of the app's former name (ADR 029), before the database is created: once it
+            // exists, the old data would never move.
+            if let Some(dir) = data_dir.clone() {
+                match legacy::migrate(&dir, legacy::folder(app.handle()).as_deref()) {
                     Ok(legacy::Outcome::Moved) => eprintln!("Moved the data of MyNetDiag."),
                     Ok(legacy::Outcome::OldAppRunning) => {
-                        eprintln!("MyNetDiag is running; its data moves at the next start.")
+                        eprintln!(
+                            "MyNetDiag is running with this data; quit it, then start Lagtrail again."
+                        );
+                        std::process::exit(0);
                     }
                     Ok(legacy::Outcome::Nothing) => {}
-                    Err(e) => eprintln!("moving the data of MyNetDiag: {e}"),
+                    Err(e) => {
+                        // Results stay in memory for this session (the UI says they are not
+                        // saved), so no new database is created and the next start tries again.
+                        eprintln!("moving the data of MyNetDiag: {e}");
+                        data_dir = None;
+                    }
                 }
             }
             commands::i18n::prepare_translations_dir(app.handle());

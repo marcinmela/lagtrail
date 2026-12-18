@@ -122,4 +122,5 @@ a permission error, see the Permission status screen in the app.
 Your measurements stay in the app's data folder until you delete it: `~/Library/Application
 Support/org.lagtrail.desktop` (macOS), `%APPDATA%\org.lagtrail.desktop` (Windows),
 `~/.local/share/org.lagtrail.desktop` (Linux). Data of the app's former name, MyNetDiag
-(`org.mynetdiag.desktop`), moves there at the first start.
+(`org.mynetdiag.desktop`), moves there at the first start; quit MyNetDiag first, or Lagtrail
+closes and moves it at the next start.

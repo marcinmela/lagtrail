@@ -36,14 +36,17 @@ keeps the conclusion.
 3. **Nothing written before the rename is lost** (`app/src-tauri/src/legacy.rs`):
    - at the first start, the old app data folder (`org.mynetdiag.desktop`) moves to the new one,
      with `mynetdiag.sqlite3` (and its `-wal` and `-shm` files) renamed to `lagtrail.sqlite3`;
-     the database moves last, so a start cut short tries again. Nothing is overwritten, and
-     nothing moves while the old app holds its lock (ADR 019);
+     the database moves last, so a start cut short tries again. Nothing is overwritten. While the
+     old app holds its lock (ADR 019), Lagtrail exits without creating a database, so the data
+     moves at the next start after MyNetDiag quits. If moving fails, results stay in memory for
+     that session (the UI says they are not saved) and the next start tries again;
    - `MYNETDIAG_DATA_DIR` still works when `LAGTRAIL_DATA_DIR` is not set, and a database of the
      old name in that folder is renamed in place;
    - evidence bundles of the old format (`mynetdiag-evidence-bundle`) are still read.
-4. **Not carried over:** the UI's own preferences kept by the web view (language and colour
-   scheme), which the system stores per package identifier. They fall back to the defaults
-   (system language, system scheme) once. The privacy guard keeps matching both names.
+4. **Not carried over:** what the system keeps per package identifier. The UI's preferences kept
+   by the web view (language and colour scheme) fall back to the defaults once, and macOS asks
+   again for Local Network, Location and notification permissions. The privacy guard keeps
+   matching both names.
 5. **History keeps the old name:** CHANGELOG entries before the rename stay as written. The
    other docs (earlier ADRs, DESIGN, PLAN) describe the current app, so they use the new name
    throughout.

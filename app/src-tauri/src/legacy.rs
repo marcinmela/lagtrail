@@ -4,7 +4,8 @@
 //! app data folder moved, and the database file was renamed. At the first start under the new
 //! name, before the instance lock is taken, [`migrate`] moves the old data across: the folder's
 //! other files (translation packs) first, the database last, so a start cut short tries again.
-//! It does nothing while the old app still holds its lock on that data.
+//! It does nothing while the old app still holds its lock on that data; the app then exits, so no
+//! new database is created and the next start moves it.
 
 use std::ffi::OsStr;
 use std::io;
@@ -43,7 +44,8 @@ pub fn folder<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<PathBuf> {
 pub enum Outcome {
     /// No old data, or the new database already exists.
     Nothing,
-    /// The old app is running with that data; the next start tries again.
+    /// The old app is running with that data. The caller must not create the new database, or the
+    /// old data never moves.
     OldAppRunning,
     Moved,
 }
