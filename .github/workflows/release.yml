@@ -61,7 +61,7 @@ jobs:
       - name: Tag or dry-run version
         id: v
         env:
-          INPUT_VERSION: ${{ github.event.inputs.version || '0.1.1-beta.1' }} # TEMPORARY: beta-path dry run
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             # The tag must name the version in Cargo.toml, package.json and tauri.conf.json.
@@ -150,7 +150,7 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          DRY_RUN_VERSION: ${{ github.event.inputs.version || '0.1.1-beta.1' }} # TEMPORARY: beta-path dry run
+          DRY_RUN_VERSION: ${{ github.event.inputs.version }}
         run: |
           overlay='{}'
           add() { overlay="$(jq -c --argjson add "$1" '. * $add' <<<"$overlay")"; }
