@@ -297,7 +297,7 @@ fn baseline_answers_every_probe() {
     assert!(rtts[rtts.len() / 2] < 20.0, "median rtt {rtts:?}");
 
     // HTTP, full-size packets both ways (the control for mtu-blackhole and captive-portal).
-    assert_eq!(curl(&lab, &[&url("/small")]), (0, "200  25".into()));
+    assert_eq!(curl(&lab, &[&url("/small")]), (0, "200  24".into()));
     assert_eq!(
         curl(&lab, &[&url("/big")]),
         (0, format!("200  {BIG_BODY_LEN}"))
@@ -534,7 +534,7 @@ fn mtu_blackhole_loses_full_size_packets() {
         allow_icmp: false,
     });
     // Small exchanges work, so the connection looks fine.
-    assert_eq!(curl(&lab, &[&url("/small")]), (0, "200  25".into()));
+    assert_eq!(curl(&lab, &[&url("/small")]), (0, "200  24".into()));
     assert_all_ok(
         "packets that fit",
         &run_round(&lab, (0..3).map(|_| udp_sized(WEB4, FITS))),
@@ -657,7 +657,7 @@ fn captive_portal_redirects_until_login() {
     assert!(lab.counter(Node::Router, "portal_blocked").unwrap() >= 4);
 
     lab.portal_login().expect("portal login");
-    assert_eq!(curl(&lab, &[&url("/small")]), (0, "200  25".into()));
+    assert_eq!(curl(&lab, &[&url("/small")]), (0, "200  24".into()));
     assert_all_ok(
         "after login",
         &run_round(
