@@ -41,5 +41,18 @@ without cutting corners on quality:
   what failed, and the full set once before pushing.
 - **Screenshots in a subagent.** Check the UI in a subagent that reports in text, at `scale` 0.5;
   only screenshots meant for docs or a PR come back to the main session.
-- **Advisor** early (after orientation) and before declaring done, not in the middle of a long
-  session.
+- **Reviews.** After its checks are green, the stage session itself launches the `reviewer` agent
+  (`.claude/agents/reviewer.md`, a fresh context) with facts only: branch, base, tip, the plan
+  sections and what to check, never its own conclusions. It fixes the findings with a test each,
+  then launches the `rechecker` agent (`.claude/agents/rechecker.md`) with the review file, the
+  commit the fixes start after and the finding ids, and only then reports.
+- **No advisor**: it is switched off for this repository (`env` in `.claude/settings.json`).
+- **No polling.** `.claude/hooks/block-polling.mjs` refuses `sleep` of 5 s or more, loops around
+  `sleep` and `gh … --watch`. Long work runs in the background and its notification wakes you; CI
+  of a pull request is watched by the PR monitor, never by repeated `gh pr checks` or `gh run view`.
+
+## Compact instructions
+
+When compacting, keep: the step goal, files changed with their state, decisions with ADR numbers,
+failing checks with their messages, the maintainer's instructions from this session verbatim. Drop:
+file contents, search results, passing test output, and any real network value.
