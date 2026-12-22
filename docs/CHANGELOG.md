@@ -16,6 +16,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 - **After a compaction** `.claude/hooks/after-compact.mjs` (replacing `after-compact.sh`) gives the
   notes back within the 10 000-character limit of a hook's output: their head and newest part.
   CLAUDE.md gains compact instructions. `eslint.config.js` lints the hooks with Node globals.
+- **Step agent:** `.claude/agents/step-builder.md` builds one step of a stage with a fresh context,
+  from the step pack, and reports in a few lines; a stage run in steps uses one such agent per step.
 
 ### S25: Releases and updates, without code signing (2026-12-18)
 
