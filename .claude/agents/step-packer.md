@@ -18,4 +18,4 @@ Write `.claude/step-context.md` for the step you are given (overwrite it). Budge
    the step needs.
 6. Open questions: anything the plan does not settle. Do not answer them yourself.
 
-Write only this file. Report its size and the open questions in three lines.
+Write only this file. Report its size and the open questions, nothing else: the report stays in the stage lead's context.

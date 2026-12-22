@@ -18,6 +18,9 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   CLAUDE.md gains compact instructions. `eslint.config.js` lints the hooks with Node globals.
 - **Step agent:** `.claude/agents/step-builder.md` builds one step of a stage with a fresh context,
   from the step pack, and reports in a few lines; a stage run in steps uses one such agent per step.
+- **Prompt audit fixes:** a lookup a few searches settle is made directly; only wide questions go to
+  the Explore subagent (CLAUDE.md, reviewer, step-builder). Agent reports say what to keep short and
+  why instead of a fixed number of lines.
 
 ### S25: Releases and updates, without code signing (2026-12-18)
 

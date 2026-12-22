@@ -32,8 +32,9 @@ without cutting corners on quality:
   approaches that failed, failing checks, real network tests run and data used. The context is
   compacted near 350k tokens (`.claude/settings.json`) and a hook gives these notes back afterwards.
 - **Fewer rounds.** Read several files or ranges in one command, send independent calls in one
-  message, locate with `rg -n` before reading, and read only the ranges you need. For questions like
-  "where is X" or "how does Y work", use the Explore subagent (`.claude/agents/Explore.md`).
+  message, locate with `rg -n` before reading, and read only the ranges you need. A lookup a few
+  searches settle, make yourself; a wide question that means reading across many modules goes to
+  the Explore subagent (`.claude/agents/Explore.md`), so its file dumps stay out of this context.
 - **Large docs by section.** `docs/DESIGN.md`: `grep -n '^## ' docs/DESIGN.md`, then the sections
   you need. `docs/CHANGELOG.md`: read only the newest entries (`head -n 60`), once.
 - **Edit, don't rewrite.** Use Edit for changes to existing files, Write only for new files.
