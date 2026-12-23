@@ -4,6 +4,24 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### Assistant setup: reviews inside a stage, no polling (2026-12-22)
+
+- **No advisor, no polling** (`.claude/settings.json`): the advisor tool is switched off for this
+  repository, and `.claude/hooks/block-polling.mjs` refuses `sleep` of 5 s or more, loops around
+  `sleep` and `gh … --watch`; long work runs in the background and CI is watched by the PR monitor.
+- **Reviews inside a stage** (CLAUDE.md): after its checks are green, a stage launches the
+  `reviewer` agent with facts only, fixes the findings with a test each, then launches the
+  `rechecker` agent (single tests, `npm run typecheck`, `npm run lint`, `cargo clippy -p`).
+  New agent `step-packer` collects a step's context into `.claude/step-context.md` (ignored).
+- **After a compaction** `.claude/hooks/after-compact.mjs` (replacing `after-compact.sh`) gives the
+  notes back within the 10 000-character limit of a hook's output: their head and newest part.
+  CLAUDE.md gains compact instructions. `eslint.config.js` lints the hooks with Node globals.
+- **Step agent:** `.claude/agents/step-builder.md` builds one step of a stage with a fresh context,
+  from the step pack, and reports in a few lines; a stage run in steps uses one such agent per step.
+- **Prompt audit fixes:** a lookup a few searches settle is made directly; only wide questions go to
+  the Explore subagent (CLAUDE.md, reviewer, step-builder). Agent reports say what to keep short and
+  why instead of a fixed number of lines.
+
 ### S25: Releases and updates, without code signing (2026-12-18)
 
 - **Release pipeline** (`.github/workflows/release.yml`, ADR 028): a tag `v1.2.3` or
