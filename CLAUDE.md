@@ -32,8 +32,9 @@ without cutting corners on quality:
   approaches that failed, failing checks, real network tests run and data used. The context is
   compacted near 350k tokens (`.claude/settings.json`) and a hook gives these notes back afterwards.
 - **Fewer rounds.** Read several files or ranges in one command, send independent calls in one
-  message, locate with `rg -n` before reading, and read only the ranges you need. For questions like
-  "where is X" or "how does Y work", use the Explore subagent (`.claude/agents/Explore.md`).
+  message, locate with `rg -n` before reading, and read only the ranges you need. A lookup a few
+  searches settle, make yourself; a wide question that means reading across many modules goes to
+  the Explore subagent (`.claude/agents/Explore.md`), so its file dumps stay out of this context.
 - **Large docs by section.** `docs/DESIGN.md`: `grep -n '^## ' docs/DESIGN.md`, then the sections
   you need. `docs/CHANGELOG.md`: read only the newest entries (`head -n 60`), once.
 - **Edit, don't rewrite.** Use Edit for changes to existing files, Write only for new files.
@@ -41,5 +42,18 @@ without cutting corners on quality:
   what failed, and the full set once before pushing.
 - **Screenshots in a subagent.** Check the UI in a subagent that reports in text, at `scale` 0.5;
   only screenshots meant for docs or a PR come back to the main session.
-- **Advisor** early (after orientation) and before declaring done, not in the middle of a long
-  session.
+- **Reviews.** After its checks are green, the stage session itself launches the `reviewer` agent
+  (`.claude/agents/reviewer.md`, a fresh context) with facts only: branch, base, tip, the plan
+  sections and what to check, never its own conclusions. It fixes the findings with a test each,
+  then launches the `rechecker` agent (`.claude/agents/rechecker.md`) with the review file, the
+  commit the fixes start after and the finding ids, and only then reports.
+- **No advisor**: it is switched off for this repository (`env` in `.claude/settings.json`).
+- **No polling.** `.claude/hooks/block-polling.mjs` refuses `sleep` of 5 s or more, loops around
+  `sleep` and `gh … --watch`. Long work runs in the background and its notification wakes you; CI
+  of a pull request is watched by the PR monitor, never by repeated `gh pr checks` or `gh run view`.
+
+## Compact instructions
+
+When compacting, keep: the step goal, files changed with their state, decisions with ADR numbers,
+failing checks with their messages, the maintainer's instructions from this session verbatim. Drop:
+file contents, search results, passing test output, and any real network value.

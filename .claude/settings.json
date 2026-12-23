@@ -1,18 +1,33 @@
 {
   "autoCompactWindow": 350000,
+  "env": {
+    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1"
+  },
   "modelSettings": {
     "claude-opus-5-5": {
       "autoCompactWindow": 350000
     }
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-polling.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "matcher": "compact",
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/after-compact.sh\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/after-compact.mjs\"",
             "timeout": 10
           }
         ]
