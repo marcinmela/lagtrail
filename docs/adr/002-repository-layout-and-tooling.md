@@ -25,6 +25,8 @@ the Tauri CLI, which tool versions to pin, or how to prepare the layout for para
   requires that folder. This lets `cargo test` and `cargo clippy --workspace` run without a prior
   `npm run build`. The real app is always built through `npm run tauri build`, which builds the UI.
 - **`cargo xtask`** as an alias in `.cargo/config.toml` (an `xtask` crate in the workspace).
+  (2026-12-24: `mise.toml` is an optional menu over npm scripts and `cargo xtask`, and pins Node
+  to CI's version; ADR 030.)
 - **"One tab = one folder" layout** already in S01 (PLAN.md §4 schedules it for S11, but S02–S04 and
   later sessions are meant to run in parallel):
   - `app/ui/src/tabs/<id>/` + one line in `app/ui/src/tabs/registry.ts`;

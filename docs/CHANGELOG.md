@@ -4,6 +4,21 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### One command menu: build, install, uninstall, release (2026-12-24)
+
+- **`mise.toml`** (ADR 030): `mise run setup`, `dev`, `build`, `check`, `install`, `uninstall`,
+  `release` and `release:tag`, with Node pinned to CI's version. mise is optional: the tasks only
+  call npm, cargo, git and python3. CI does not use it. Tests keep `check` and the Node version
+  equal to the workflows.
+- **`cargo xtask install` / `uninstall`:** build the app and copy it to `~/Applications` (macOS;
+  Windows and Linux say "not supported yet" until S23 and S24). `uninstall --purge` also deletes the
+  app's data: it lists every path and needs the app's name typed at a terminal, with no option to
+  skip the question. The name and the identifier come from `tauri.conf.json`.
+- **`cargo xtask release prepare` / `tag`:** the local half of a release. `prepare` commits the
+  version (three manifests, two lock files) and the CHANGELOG entry on a branch for a pull request;
+  `tag` tags the merged commit. Both have `--dry-run`, and neither pushes. docs/RELEASING.md follows
+  them.
+
 ### Assistant setup: reviews inside a stage, no polling (2026-12-22)
 
 - **No advisor, no polling** (`.claude/settings.json`): the advisor tool is switched off for this

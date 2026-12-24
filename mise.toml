@@ -1,0 +1,55 @@
+# The project's command menu (ADR 030): `mise run <task>`, list with `mise tasks`.
+#
+# Optional: every task only calls npm, cargo or git, and the same commands work without mise.
+# Rust is pinned by rust-toolchain.toml alone. Personal settings go to mise's
+# "local" file next to this one, which git ignores.
+
+[tools]
+# The version CI uses (NODE_VERSION in .github/workflows/ci.yml; a test keeps them equal).
+node = "24"
+
+[tasks.setup]
+description = "Install the npm packages and turn on the privacy hook (once per clone)"
+run = ["npm ci", "git config core.hooksPath .githooks"]
+
+[tasks.dev]
+description = "Run the app in development mode"
+run = "npm run tauri dev"
+
+[tasks.build]
+description = "Build the app and its installers (unsigned)"
+run = "npm run tauri build"
+
+[tasks.check]
+description = "Run the checks CI runs (formatting, lints, tests, build, privacy)"
+run = [
+  "cargo fmt --all --check",
+  "cargo xtask i18n check",
+  "npm run build",
+  "cargo clippy --workspace --all-targets --locked -- -D warnings",
+  "npm run lint",
+  "npm run format:check",
+  "npm test",
+  "cargo test --workspace --locked",
+  "npm run tauri -- build --debug --no-bundle",
+  "python3 -m unittest discover -s tools/privacy-guard -p 'test_*.py' -v",
+  "python3 tools/privacy-guard/privacy_guard.py ci origin/main HEAD",
+]
+
+[tasks.install]
+description = "Build the app and copy it to your applications folder (macOS)"
+run = "cargo xtask install"
+
+[tasks.uninstall]
+description = "Remove the installed app; --purge also deletes its data, after a question (macOS)"
+run = "cargo xtask uninstall"
+# --purge asks at the terminal.
+raw = true
+
+[tasks.release]
+description = "Prepare a release branch: mise run release X.Y.Z [--dry-run]"
+run = "cargo xtask release prepare"
+
+[tasks."release:tag"]
+description = "Tag the merged release commit: mise run release:tag X.Y.Z [--dry-run]"
+run = "cargo xtask release tag"

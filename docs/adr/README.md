@@ -34,3 +34,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [027](027-speed-and-bufferbloat.md)              | Speed test, latency under load and the speed monitors      | S22     |
 | [028](028-releases-and-updates.md)               | Releases, updates and the project website                  | S25     |
 | [029](029-application-name.md)                   | The application name, Lagtrail                             | S25     |
+| [030](030-command-menu.md)                       | mise command menu, local install, local release steps      | —       |

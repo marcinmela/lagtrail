@@ -4,19 +4,26 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod i18n;
+mod install;
+#[cfg(test)]
+mod menu;
 mod release;
+mod release_local;
 
 const USAGE: &str = "\
 Usage:
   cargo xtask i18n new <code>             Create locales/<code>/ from the English files
   cargo xtask i18n check [--pack <dir>]…  Check all translations (and optional translation packs)
-{release}
+{release}{local}{install}
 Options:
   --locales <dir>   Use another locales folder (default: <repo>/locales)
 ";
 
 fn usage() -> String {
-    USAGE.replace("{release}", release::USAGE)
+    USAGE
+        .replace("{release}", release::USAGE)
+        .replace("{local}", release_local::USAGE)
+        .replace("{install}", install::USAGE)
 }
 
 fn main() -> ExitCode {
@@ -32,10 +39,29 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<ExitCode, String> {
     let root = repo_root();
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    // The commands behind `mise run` (ADR 030). Their errors say what to do, so no usage follows.
+    let result = match words.as_slice() {
+        [command @ ("install" | "uninstall"), rest @ ..] => {
+            Some(install::run(command, rest, &root))
+        }
+        ["release", command @ ("prepare" | "tag"), rest @ ..] => {
+            Some(release_local::run(command, rest, &root))
+        }
+        _ => None,
+    };
+    if let Some(result) = result {
+        return Ok(result.map_or_else(
+            |message| {
+                eprintln!("error: {message}");
+                ExitCode::FAILURE
+            },
+            |()| ExitCode::SUCCESS,
+        ));
+    }
     // Release helpers (S25, ADR 028) parse their own options.
     if args.first().map(String::as_str) == Some("release") {
-        let rest: Vec<&str> = args[1..].iter().map(String::as_str).collect();
-        release::run(&rest, &root)?;
+        release::run(&words[1..], &root)?;
         return Ok(ExitCode::SUCCESS);
     }
     let mut locales = root.join("locales");
