@@ -204,6 +204,29 @@ fn a_new_copy_replaces_the_old_one() {
     assert_eq!(left, 1);
 }
 
+#[cfg(unix)]
+#[test]
+fn an_old_copy_that_cannot_be_deleted_does_not_fail_the_install() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().unwrap();
+    let (bundle, to) = (dir.path().join("build.app"), dir.path().join("Sample.app"));
+    bundle_at(&bundle, "org.example.sample", "2");
+    bundle_at(&to, "org.example.sample", "1");
+    let mode = |path: &Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    mode(&to.join("Contents"), 0o500);
+    let result = replace(&Fake::default(), &bundle, &to);
+    // Root deletes it anyway.
+    let old = sibling(&to, PREVIOUS).join("Contents");
+    if old.exists() {
+        mode(&old, 0o755);
+    }
+    result.unwrap();
+    let version = std::fs::read_to_string(to.join("Contents/version")).unwrap();
+    assert_eq!(version, "2");
+}
+
 #[test]
 fn an_interrupted_replacement_brings_the_old_copy_back() {
     let dir = tempfile::tempdir().unwrap();

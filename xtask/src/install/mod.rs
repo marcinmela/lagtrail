@@ -299,7 +299,11 @@ fn replace(platform: &dyn Platform, bundle: &Path, to: &Path) -> Result<(), Stri
         }
         return Err(e);
     }
-    remove(&old)
+    // The new copy is in place, so this is no failure of the install.
+    if let Err(e) = remove(&old) {
+        eprintln!("Note: part of the previous copy is left: {e}");
+    }
+    Ok(())
 }
 
 fn rename(from: &Path, to: &Path) -> Result<(), String> {
