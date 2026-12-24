@@ -4,6 +4,14 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### Privacy guard: annotated tags are checked before a push (2026-12-24)
+
+- **Gap closed** (`tools/privacy-guard/privacy_guard.py`, ADR 007): the pre-push hook read only
+  commits, so the tagger name, tagger e-mail address and message of a tag made with `git tag -a`
+  were published unchecked. A tagger address that is not a GitHub noreply address now blocks a push
+  to GitHub, and the names and the message are scanned like a commit's. A tag that points to a tag
+  is followed. Lightweight tags and branches behave as before.
+
 ### Assistant setup: reviews inside a stage, no polling (2026-12-22)
 
 - **No advisor, no polling** (`.claude/settings.json`): the advisor tool is switched off for this
