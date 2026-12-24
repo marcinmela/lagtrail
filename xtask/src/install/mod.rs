@@ -136,6 +136,10 @@ fn options(command: &str, args: &[&str]) -> Result<Options, String> {
 
 /// `command` is `install` or `uninstall`.
 pub fn run(command: &str, args: &[&str], root: &Path) -> Result<(), String> {
+    if args.iter().any(|arg| matches!(*arg, "-h" | "--help")) {
+        print!("{USAGE}");
+        return Ok(());
+    }
     let options = options(command, args)?;
     let platform = platform()?;
     let app = App::read(root)?;
@@ -163,13 +167,20 @@ fn install(
     let to = platform.installed(app, home);
     // Before the build, which takes minutes.
     check_replaceable(platform, app, home, &to)?;
+    let bundle = platform.bundle(app, &target_dir(root)?);
     if !no_build {
+        // So that a build that writes elsewhere cannot leave an older bundle to be installed.
+        remove(&bundle)?;
         build(platform, root)?;
     }
-    let bundle = platform.bundle(app, &target_dir(root)?);
     if platform.identifier_of(&bundle).as_deref() != Some(app.identifier.as_str()) {
+        let hint = if no_build {
+            "run without --no-build"
+        } else {
+            "the build wrote it elsewhere; is Cargo's build.target set?"
+        };
         return Err(format!(
-            "no {} bundle at {}; run without --no-build",
+            "no {} bundle at {}; {hint}",
             app.name,
             bundle.display()
         ));
@@ -187,7 +198,7 @@ fn check_replaceable(
     home: &Path,
     installed: &Path,
 ) -> Result<(), String> {
-    if !present(installed) {
+    if !present(installed)? {
         return Ok(());
     }
     match platform.identifier_of(installed) {
@@ -245,19 +256,30 @@ fn target_dir(root: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| "cargo metadata names no target folder".into())
 }
 
+/// Hidden names next to the installed app, for the time a copy or a removal takes. One is left
+/// behind only when that was cut short; the next `install` or `uninstall` clears it.
+const INSTALLING: &str = "installing";
+const PREVIOUS: &str = "previous";
+const REMOVING: &str = "removing";
+
+fn sibling(installed: &Path, suffix: &str) -> PathBuf {
+    let name = installed.file_name().unwrap_or_default().to_string_lossy();
+    installed.with_file_name(format!(".{name}.{suffix}"))
+}
+
 /// Copies next to the destination first and then renames, so a failed copy never leaves half an
 /// app, and the previous copy comes back if the last step fails.
 fn replace(platform: &dyn Platform, bundle: &Path, to: &Path) -> Result<(), String> {
-    let (Some(parent), Some(name)) = (to.parent(), to.file_name()) else {
-        return Err(format!("{} is not a place for an app", to.display()));
-    };
-    let sibling = |suffix: &str| parent.join(format!(".{}.{suffix}", name.to_string_lossy()));
-    let (new, old) = (sibling("installing"), sibling("previous"));
+    let parent = to
+        .parent()
+        .ok_or_else(|| format!("{} is not a place for an app", to.display()))?;
+    let (new, old) = (sibling(to, INSTALLING), sibling(to, PREVIOUS));
     std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     // Left by a run that was cut short. The previous copy goes back if nothing took its place.
     remove(&new)?;
-    if present(&old) {
-        if present(to) {
+    remove(&sibling(to, REMOVING))?;
+    if present(&old)? {
+        if present(to)? {
             remove(&old)?;
         } else {
             rename(&old, to)?;
@@ -267,7 +289,7 @@ fn replace(platform: &dyn Platform, bundle: &Path, to: &Path) -> Result<(), Stri
         let _ = remove(&new);
         return Err(e);
     }
-    let replaced = present(to);
+    let replaced = present(to)?;
     if replaced {
         rename(to, &old)?;
     }
@@ -319,7 +341,7 @@ fn uninstall(
     let data_dir = platform.data_dir(app, home);
     let check = || {
         check_replaceable(platform, app, home, &installed)?;
-        if purge && in_use(&data_dir) {
+        if purge && in_use(&data_dir)? {
             return Err(format!(
                 "{} is running (its data is in use); quit it first",
                 app.name
@@ -329,15 +351,22 @@ fn uninstall(
     };
     check()?;
 
-    let mut targets = Vec::new();
-    if present(&installed) {
-        targets.push(installed.clone());
-    }
+    let leftovers = [INSTALLING, PREVIOUS, REMOVING].map(|suffix| sibling(&installed, suffix));
+    let mut targets = existing(std::iter::once(installed.clone()).chain(leftovers))?;
     let mut data = Vec::new();
     if purge {
-        data.push(data_dir.clone());
-        data.extend(platform.other_data(app, home));
-        data.retain(|path| present(path));
+        let all = std::iter::once(data_dir.clone()).chain(platform.other_data(app, home));
+        data = existing(all)?;
+    }
+    // Before the question: another copy uses the same data.
+    for other in platform.elsewhere(app) {
+        if platform.identifier_of(&other).as_deref() == Some(app.identifier.as_str()) {
+            println!(
+                "Note: another copy, in {}, stays (not installed by this command). It uses the \
+                 same data.",
+                other.display()
+            );
+        }
     }
     if !data.is_empty() {
         if !confirm.interactive() {
@@ -347,7 +376,10 @@ fn uninstall(
                     .into(),
             );
         }
-        println!("This deletes for good:");
+        println!(
+            "This deletes for good, in the home folder {}:",
+            home.display()
+        );
         for path in targets.iter().chain(&data) {
             println!("  {}", described(path, home));
         }
@@ -367,46 +399,68 @@ fn uninstall(
     targets.extend(data);
 
     for path in &targets {
-        remove(path)?;
+        if *path == installed {
+            // Renamed first: a removal cut short must not leave half an app under its name.
+            let removing = sibling(&installed, REMOVING);
+            remove(&removing)?;
+            rename(&installed, &removing)?;
+            remove(&removing)?;
+        } else {
+            remove(path)?;
+        }
         println!("Removed {}", shown(path, home));
     }
     if targets.is_empty() {
         println!("Nothing to remove: no {}", shown(&installed, home));
     }
-    if !purge && present(&data_dir) {
+    if !purge && present(&data_dir)? {
         println!(
             "Kept the app's data in {} (--purge deletes it)",
             shown(&data_dir, home)
         );
     }
-    for other in platform.elsewhere(app) {
-        if platform.identifier_of(&other).as_deref() == Some(app.identifier.as_str()) {
-            println!(
-                "Note: another copy stays in {} (not installed by this command)",
-                other.display()
-            );
+    Ok(())
+}
+
+fn existing(paths: impl Iterator<Item = PathBuf>) -> Result<Vec<PathBuf>, String> {
+    let mut found = Vec::new();
+    for path in paths {
+        if present(&path)? {
+            found.push(path);
         }
     }
-    Ok(())
+    Ok(found)
 }
 
 /// Whether a running app holds a lock in its data folder (ADR 019). This also finds copies started
 /// from elsewhere, such as `npm run tauri dev`, which share the folder.
-fn in_use(data_dir: &Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(data_dir) else {
-        return false;
-    };
-    entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|e| e == "lock"))
-        .filter_map(|path| File::open(path).ok())
-        .any(|file| matches!(file.try_lock(), Err(TryLockError::WouldBlock)))
+fn in_use(data_dir: &Path) -> Result<bool, String> {
+    if !present(data_dir)? {
+        return Ok(false);
+    }
+    let failed = |e: io::Error| format!("{}: {e}", data_dir.display());
+    for entry in std::fs::read_dir(data_dir).map_err(failed)? {
+        let path = entry.map_err(failed)?.path();
+        if path.extension().is_some_and(|e| e == "lock") {
+            let file = File::open(&path).map_err(failed)?;
+            match file.try_lock() {
+                Ok(()) => {}
+                Err(TryLockError::WouldBlock) => return Ok(true),
+                Err(TryLockError::Error(e)) => return Err(failed(e)),
+            }
+        }
+    }
+    Ok(false)
 }
 
-/// Whether there is anything at `path`, a dangling link included.
-fn present(path: &Path) -> bool {
-    path.symlink_metadata().is_ok()
+/// Whether there is anything at `path`, a dangling link included. Not being allowed to look is an
+/// error: "nothing to delete" must be true.
+fn present(path: &Path) -> Result<bool, String> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
 }
 
 /// Removes a file or a folder with its content. A link is removed itself, never what it points to.
@@ -432,29 +486,29 @@ fn shown(path: &Path, home: &Path) -> String {
 fn described(path: &Path, home: &Path) -> String {
     let what = match path.symlink_metadata() {
         Ok(meta) if meta.is_symlink() => "a link; what it points to stays".to_owned(),
-        _ => {
-            let (files, bytes) = measure(path);
-            let plural = if files == 1 { "" } else { "s" };
-            format!("{files} file{plural}, {:.1} MB", bytes as f64 / 1e6)
-        }
+        _ => match measure(path) {
+            Ok((files, bytes)) => {
+                let plural = if files == 1 { "" } else { "s" };
+                format!("{files} file{plural}, {:.1} MB", bytes as f64 / 1e6)
+            }
+            Err(e) => format!("size unknown: {e}"),
+        },
     };
     format!("{} ({what})", shown(path, home))
 }
 
 /// Files and bytes at or below `path`; links are not followed.
-fn measure(path: &Path) -> (u64, u64) {
-    let Ok(meta) = path.symlink_metadata() else {
-        return (0, 0);
-    };
+fn measure(path: &Path) -> io::Result<(u64, u64)> {
+    let meta = path.symlink_metadata()?;
     if !meta.is_dir() {
-        return (1, meta.len());
+        return Ok((1, meta.len()));
     }
-    std::fs::read_dir(path)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| measure(&entry.path()))
-        .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
+    let mut total = (0, 0);
+    for entry in std::fs::read_dir(path)? {
+        let (files, bytes) = measure(&entry?.path())?;
+        total = (total.0 + files, total.1 + bytes);
+    }
+    Ok(total)
 }
 
 #[cfg(test)]

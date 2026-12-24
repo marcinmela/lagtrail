@@ -100,11 +100,14 @@ fn plist_string(plist: &str, key: &str) -> Option<String> {
     Some(value.to_owned())
 }
 
-/// Whether a line of `ps -o comm=` (the path of each process's executable) is inside the app.
+/// Whether a line of `ps -o comm=` (the path of each process's executable) is inside the app. `ps`
+/// may show the path with links resolved, for example when `~/Applications` is a link.
 fn runs_from(processes: &str, installed: &Path) -> bool {
-    processes
-        .lines()
-        .any(|line| Path::new(line.trim()).starts_with(installed))
+    let real = installed.canonicalize().ok();
+    processes.lines().any(|line| {
+        let process = Path::new(line.trim());
+        process.starts_with(installed) || real.as_ref().is_some_and(|r| process.starts_with(r))
+    })
 }
 
 #[cfg(test)]
@@ -131,5 +134,18 @@ mod tests {
         let others = "/Applications/My App.app/Contents/MacOS/my-app\n\
                       /tmp/h/Applications/My App.app.old/Contents/MacOS/my-app\n";
         assert!(!runs_from(others, app));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_process_is_found_through_a_linked_applications_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().canonicalize().unwrap().join("elsewhere");
+        std::fs::create_dir_all(real.join("A.app")).unwrap();
+        let link = dir.path().join("Applications");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let process = format!("{}\n", real.join("A.app/Contents/MacOS/a").display());
+        assert!(runs_from(&process, &link.join("A.app")));
+        assert!(!runs_from(&process, &link.join("B.app")));
     }
 }

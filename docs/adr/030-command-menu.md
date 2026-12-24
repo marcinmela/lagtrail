@@ -34,7 +34,8 @@ simple way to build the project and to run commands such as install, uninstall a
 - `install` builds the app bundle and copies it to **`~/Applications`** on macOS: no password, and
   apart from a copy that came from a `.dmg` in `/Applications`, which `uninstall` mentions but never
   touches. The build is ad-hoc signed like the release builds (ADR 028 §5).
-- The copy is made next to the destination and then renamed, so a failed copy leaves the old app.
+- The copy is made next to the destination and then renamed, so a failed copy leaves the old app. A
+  removal renames first, too. Hidden leftovers of a run that was cut short go with the next one.
 - Both refuse when the app at that path has another identifier or is running.
 - The product name and the identifier are read from `tauri.conf.json`, and refused if they could not
   be part of a path safely.
@@ -46,7 +47,8 @@ simple way to build the project and to run commands such as install, uninstall a
 
 The database is the user's real measurement history and has no copy, so `--purge`:
 
-- lists every path it will delete, with file counts and sizes, before anything happens. On macOS
+- names the home folder and lists every path it will delete, with file counts and sizes, before
+  anything happens. A path it is not allowed to look at is an error, never "nothing to delete". On macOS
   these are the data folder and what the system and the web view keep under the identifier (caches,
   preferences, logs, saved state, web storage);
 - needs the product's name typed at a terminal. Without a terminal it refuses, and there is **no
@@ -74,7 +76,7 @@ that does not exist until the merge. Hence two commands:
   version; `tag` refuses a commit that is not on `origin/main`.
 - Both have `--dry-run`, and both **print the push command instead of running it**: pushing the tag
   starts the pipeline, which is the owner's decision.
-- Both refuse a git identity that is not a GitHub noreply address. An annotated tag publishes its
+- Both refuse a git author or committer that is not a GitHub noreply address. An annotated tag publishes its
   author's e-mail, and the pre-push guard reads only commits.
 - Any version the pipeline's tag filter takes is accepted, betas such as `1.2.3-beta.1` included.
 - The lock files are edited as text, and only the project's own packages. This needs no network and
@@ -87,6 +89,8 @@ that does not exist until the merge. Hence two commands:
 
 - A new check in a required CI job must be added to `mise run check` too; a test says so.
 - `mise install` is mise's own command (it installs Node). The app's is `mise run install`.
+- The tasks have been run on macOS only. `mise run check` on Windows is to be tried in S23
+  (mise runs tasks through `cmd` there, which treats quotes differently).
 - S23 and S24 each add a `Platform` implementation: paths, the running-app check, and how the build
   is installed there.
 - The CHANGELOG's session notes collect under `[Unreleased]`, and a release turns them into its

@@ -38,6 +38,10 @@ const JSON_FILES: [(&str, usize); 3] = [
 
 /// `command` is `prepare` or `tag`.
 pub fn run(command: &str, args: &[&str], root: &Path) -> Result<(), String> {
+    if args.iter().any(|arg| matches!(*arg, "-h" | "--help")) {
+        print!("{USAGE}");
+        return Ok(());
+    }
     let mut dry_run = false;
     let mut versions = Vec::new();
     for arg in args {
@@ -114,10 +118,13 @@ fn prepare(root: &Path, version: &Version, date: &str, dry_run: bool) -> Result<
         return Ok(());
     }
 
-    commit(root, version, &branch, &files).map_err(|e| {
+    git(root, &["switch", "--quiet", "-c", &branch])?;
+    commit(root, version, &files).map_err(|e| {
         format!(
-            "{e}\nTo go back: git restore --staged --worktree . && git switch --detach {head} \
-             && git branch -D {branch}"
+            "{e}\nTo go back, from the top folder of the repository:\n\n  \
+             git restore --staged --worktree .\n  \
+             git switch --detach {head}\n  \
+             git branch -D {branch}"
         )
     })?;
     println!(
@@ -132,13 +139,7 @@ fn prepare(root: &Path, version: &Version, date: &str, dry_run: bool) -> Result<
     Ok(())
 }
 
-fn commit(
-    root: &Path,
-    version: &Version,
-    branch: &str,
-    files: &[(&'static str, String)],
-) -> Result<(), String> {
-    git(root, &["switch", "--quiet", "-c", branch])?;
+fn commit(root: &Path, version: &Version, files: &[(&'static str, String)]) -> Result<(), String> {
     let mut add = vec!["add", "--"];
     for (file, text) in files {
         std::fs::write(root.join(file), text).map_err(|e| format!("{file}: {e}"))?;
@@ -214,13 +215,13 @@ fn preflight(root: &Path, version: &Version) -> Result<Remote, String> {
         ));
     }
     // A tag carries its author's e-mail, and the pre-push guard reads only commits (ADR 007).
-    let identity = git(root, &["var", "GIT_COMMITTER_IDENT"])?;
-    if !is_noreply(&identity) {
-        return Err(
-            "git's user.email is not a GitHub noreply address, and it would be published with \
-             the release (ADR 007)"
-                .into(),
-        );
+    for role in ["GIT_COMMITTER_IDENT", "GIT_AUTHOR_IDENT"] {
+        if !is_noreply(&git(root, &["var", role])?) {
+            return Err(format!(
+                "git's e-mail ({role}) is not a GitHub noreply address, and it would be \
+                 published with the release (ADR 007)"
+            ));
+        }
     }
     current_version(root)?;
     let tag = format!("refs/tags/v{version}");

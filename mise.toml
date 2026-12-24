@@ -1,6 +1,6 @@
 # The project's command menu (ADR 030): `mise run <task>`, list with `mise tasks`.
 #
-# Optional: every task only calls npm, cargo or git, and the same commands work without mise.
+# Optional: every task only calls npm, cargo, git or python3, and the same commands work without mise.
 # Rust is pinned by rust-toolchain.toml alone. Personal settings go to mise's
 # "local" file next to this one, which git ignores.
 

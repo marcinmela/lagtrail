@@ -258,7 +258,7 @@ mise tasks                   # list the commands
 
 `mise run install` installs the app; `mise install`, without `run`, installs Node.
 
-The tasks only call npm, cargo and git, so everything works without mise too:
+The tasks only call npm, cargo, git and python3, so everything works without mise too:
 
 ```bash
 npm ci                    # UI dependencies and the Tauri CLI

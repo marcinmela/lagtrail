@@ -324,7 +324,66 @@ fn data_in_use_is_not_purged() {
     assert!(error.contains("in use"), "{error}");
     assert!(data.exists() && fake.installed(&app, home.path()).exists());
     drop(lock);
-    assert!(!in_use(&data));
+    assert!(!in_use(&data).unwrap());
+}
+
+/// A removal or an install that was cut short leaves hidden copies, never half an app.
+#[test]
+fn leftovers_of_an_interrupted_run_are_cleared() {
+    let home = full_home();
+    let (app, fake) = (app(), Fake::default());
+    let installed = fake.installed(&app, home.path());
+    let folder = installed.parent().unwrap();
+    let leftovers = || {
+        for suffix in [INSTALLING, PREVIOUS, REMOVING] {
+            // Without Info.plist, as after a partial removal.
+            std::fs::create_dir_all(sibling(&installed, suffix).join("Contents")).unwrap();
+        }
+    };
+    let count = || std::fs::read_dir(folder).unwrap().count();
+    leftovers();
+    uninstall(&fake, &app, home.path(), false, &mut Answer(None, 0)).unwrap();
+    assert_eq!(count(), 0);
+    // Also when the app itself is already gone.
+    leftovers();
+    uninstall(&fake, &app, home.path(), false, &mut Answer(None, 0)).unwrap();
+    assert_eq!(count(), 0);
+
+    let bundle = home.path().join("build/Sample.app");
+    bundle_at(&bundle, "org.example.sample", "1");
+    bundle_at(&installed, "org.example.sample", "0");
+    leftovers();
+    replace(&fake, &bundle, &installed).unwrap();
+    assert_eq!(count(), 1);
+}
+
+/// "Nothing to delete" must not mean "not allowed to look".
+#[cfg(unix)]
+#[test]
+fn an_unreadable_folder_is_an_error() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let home = full_home();
+    let (app, fake) = (app(), Fake::default());
+    let support = home.path().join("Library/Application Support");
+    let mode = |path: &Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    mode(&support, 0o000);
+    // Root may look everywhere.
+    let blocked =
+        support.join("x").symlink_metadata().unwrap_err().kind() == io::ErrorKind::PermissionDenied;
+    let mut answer = Answer(Some("Sample"), 0);
+    let result = uninstall(&fake, &app, home.path(), true, &mut answer);
+    mode(&support, 0o755);
+    if blocked {
+        assert!(result.is_err() && answer.1 == 0);
+        assert!(fake.installed(&app, home.path()).exists());
+        let data = fake.data_dir(&app, home.path());
+        mode(&data.join("sub"), 0o000);
+        let text = described(&data, home.path());
+        mode(&data.join("sub"), 0o755);
+        assert!(text.contains("size unknown"), "{text}");
+    }
 }
 
 #[test]
@@ -349,5 +408,5 @@ fn a_link_is_removed_but_not_its_target() {
     std::os::unix::fs::symlink(&target, &link).unwrap();
     assert!(described(&link, dir.path()).contains("a link"));
     remove(&link).unwrap();
-    assert!(!present(&link) && target.join("file").exists());
+    assert!(!present(&link).unwrap() && target.join("file").exists());
 }

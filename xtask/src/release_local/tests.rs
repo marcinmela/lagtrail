@@ -195,6 +195,31 @@ fn a_dry_run_changes_nothing() {
 }
 
 #[test]
+fn a_failed_commit_says_how_to_go_back() {
+    let repo = Repo::new();
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    // An unusable signing program makes `git commit` fail, after the files were written.
+    repo.git(&["config", "commit.gpgsign", "true"]);
+    repo.git(&["config", "gpg.program", "no-such-program"]);
+    let error = repo.prepare("0.2.0").unwrap_err();
+    let steps: Vec<&str> = error
+        .lines()
+        .filter_map(|line| line.strip_prefix("  git "))
+        .collect();
+    assert_eq!(steps.len(), 3, "{error}");
+    for step in steps {
+        repo.git(&step.split(' ').collect::<Vec<_>>());
+    }
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
+
+    // When the branch cannot be made, nothing has changed and there is nothing to undo.
+    repo.git(&["branch", "release"]);
+    let error = repo.prepare("0.2.0").unwrap_err();
+    assert!(!error.contains("To go back"), "{error}");
+}
+
+#[test]
 fn a_dirty_tree_is_refused() {
     let repo = Repo::new();
     repo.write("untracked", "");
@@ -274,6 +299,11 @@ fn a_personal_address_never_reaches_a_release() {
     let error = repo.prepare("0.2.0").unwrap_err();
     assert!(error.contains("noreply"), "{error}");
     assert!(!error.contains("someone"), "{error}");
+    // The author can differ from the committer.
+    repo.git(&["config", "user.email", "1+a@users.noreply.github.com"]);
+    repo.git(&["config", "author.email", "someone@example.com"]);
+    let error = repo.prepare("0.2.0").unwrap_err();
+    assert!(error.contains("GIT_AUTHOR_IDENT"), "{error}");
     assert!(is_noreply("A <1+a@users.noreply.github.com> 1 +0000"));
     assert!(!is_noreply("A <a@users.noreply.github.com.example.com> 1"));
     assert!(!is_noreply("A <> 1 +0000"));
