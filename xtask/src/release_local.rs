@@ -214,7 +214,8 @@ fn preflight(root: &Path, version: &Version) -> Result<Remote, String> {
             "the working tree is not clean; commit or remove these first:\n{changes}"
         ));
     }
-    // A tag carries its author's e-mail, and the pre-push guard reads only commits (ADR 007).
+    // A tag carries its author's e-mail. The pre-push guard checks it too (ADR 007), but only at the
+    // push and only where the hook is turned on.
     for role in ["GIT_COMMITTER_IDENT", "GIT_AUTHOR_IDENT"] {
         if !is_noreply(&git(root, &["var", role])?) {
             return Err(format!(

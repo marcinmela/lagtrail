@@ -34,6 +34,11 @@ Added lines, commit messages, author and committer e-mail addresses, file names 
 every commit that is about to leave the machine. Commits that reach a branch through a merge are
 included.
 
+The pre-push hook also checks each pushed annotated tag, and any tag it points to (added
+2026-12-24): the tagger e-mail address follows the same noreply rule as a commit author's, and the
+tagger name, tag name and tag message are scanned like a commit's name and message. `ci` and
+`scan-repo` read commits only.
+
 | Severity | Finding                                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | BLOCK    | This machine's own identifiers, detected at run time and never stored: interface addresses, the gateway, DNS servers, addresses in the local subnet, MAC addresses, the SSID, the hostname, the username in paths. Also: secrets (tokens, private keys, webhooks), sensitive files (`.env`, keys, `.pcap`, `.har`), a commit identity that is not a GitHub noreply address, and Claude attribution trailers. |

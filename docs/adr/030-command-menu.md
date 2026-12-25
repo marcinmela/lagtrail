@@ -76,8 +76,9 @@ that does not exist until the merge. Hence two commands:
   version; `tag` refuses a commit that is not on `origin/main`.
 - Both have `--dry-run`, and both **print the push command instead of running it**: pushing the tag
   starts the pipeline, which is the owner's decision.
-- Both refuse a git author or committer that is not a GitHub noreply address. An annotated tag publishes its
-  author's e-mail, and the pre-push guard reads only commits.
+- Both refuse a git author or committer that is not a GitHub noreply address. An annotated tag
+  publishes its author's e-mail. The pre-push guard checks that too (ADR 007), but only at the push
+  and only in a clone where the hook is turned on; here the wrong address never gets into the tag.
 - Any version the pipeline's tag filter takes is accepted, betas such as `1.2.3-beta.1` included.
 - The lock files are edited as text, and only the project's own packages. This needs no network and
   no build; CI's `--locked` and `npm ci` would fail on a wrong edit.
