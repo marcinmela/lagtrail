@@ -747,6 +747,36 @@ def scan_revs(repo, revs, exclude, ident, allow, F, reviewed, remote_is_github=T
     return n
 
 
+def scan_tag_objects(repo, oid, ident, allow, F, remote_is_github=True):
+    """Scan the annotated tag object `oid` and any tag objects it points to.
+
+    `git log` peels a tag to its commit, so the tag's own name, tagger and message need a separate
+    read. Does nothing when `oid` is not a tag object (a branch or a lightweight tag).
+    """
+    while True:
+        rc, kind, err = git(repo, "cat-file", "-t", oid)
+        if rc == 0 and kind.strip() != "tag":
+            return
+        if rc == 0:
+            rc, text, err = git(repo, "cat-file", "tag", oid)
+        if rc != 0:
+            F.add(REVIEW, "could not read the pushed object", "object %s" % oid[:12], err.strip()[:160])
+            return
+        label = "tag %s" % oid[:12]
+        head, _, msg = text.partition("\n\n")
+        fields = dict(line.partition(" ")[::2] for line in head.split("\n"))
+        tagger = fields.get("tagger", "")
+        m = re.match(r"(.*?)\s*<([^>]*)>", tagger)
+        name, email = m.groups() if m else (tagger, "")
+        if remote_is_github and email and not is_noreply(email) and not allowed_by_list(email, allow):
+            F.add(BLOCK, "tagger e-mail is not the GitHub noreply address", label, email,
+                  "delete the tag and create it again with the noreply identity before pushing")
+        scan_line(name, label + " (tagger name)", ident, allow, F)
+        scan_line(fields.get("tag", ""), label + " (tag name)", ident, allow, F)
+        scan_text(msg, label + " message", ident, allow, F)
+        oid = fields.get("object", "")
+
+
 # --------------------------------------------------------------------------
 # command parsing
 # --------------------------------------------------------------------------
@@ -1387,7 +1417,7 @@ def commit_exists(repo, oid):
 
 
 def pre_push(remote, url, stdin_text):
-    """git pre-push hook: scan every commit about to be pushed."""
+    """git pre-push hook: scan every commit and annotated tag about to be pushed."""
     repo = repo_root(os.getcwd())
     if not repo:
         print("privacy guard: not inside a git repository", file=sys.stderr)
@@ -1404,6 +1434,7 @@ def pre_push(remote, url, stdin_text):
         if set(local_oid) == {"0"}:
             continue  # branch deletion
         scan_line(remote_ref, "remote ref name", ident, allow, F)
+        scan_tag_objects(repo, local_oid, ident, allow, F, remote_is_github=is_github)
         exclude = ["--remotes=%s" % remote] if remote and remote != url else ["--remotes"]
         if set(remote_oid) != {"0"} and commit_exists(repo, remote_oid):
             exclude.append(remote_oid)

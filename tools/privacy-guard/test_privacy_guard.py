@@ -4,6 +4,8 @@ Every private-looking value is assembled at run time so that this file itself
 contains nothing the guard would flag. All values are synthetic.
 """
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -38,6 +40,7 @@ GLOBAL_V6 = "2a02" + ":1234:5678::1"
 PRIVATE_NET = ".".join(["192", "168", "77", "0"]) + "/24"
 LAN_HOST = "ping kitchen-pi" + ".local"
 OTHER_EMAIL = "user" + "@" + "corp.example.org.pl"
+GITHUB_URL = "https://github.com/example-org/example-repo.git"
 DEPENDABOT_SIGNOFF = "Signed-off-by: dependabot[bot] <" + "support" + "@" + "github.com>"
 
 
@@ -190,15 +193,29 @@ class RepositoryTests(unittest.TestCase):
         finally:
             os.chdir(old)
 
-    def run_pre_push(self, ack=False):
+    def tag(self, name, msg, target="HEAD", email=None, tagger=None):
+        extra = (["-c", "user.email=" + email] if email else []) + (["-c", "user.name=" + tagger] if tagger else [])
+        self.git(*(extra + ["-c", "tag.gpgSign=false", "tag", "-a", name, "-m", msg, target]))
+
+    def push_tag(self, name, ack=False, url=GITHUB_URL):
+        """Run the pre-push check for a new tag whose commit is already on the remote."""
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        oid = self.git("rev-parse", "refs/tags/" + name).strip()
+        line = "refs/tags/%s %s refs/tags/%s %s\n" % (name, oid, name, "0" * 40)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = self.run_pre_push(ack=ack, line=line, url=url)
+        return code, err.getvalue()
+
+    def run_pre_push(self, ack=False, line=None, url=GITHUB_URL):
         head = self.git("rev-parse", "HEAD").strip()
         old, old_ack = os.getcwd(), os.environ.pop("PRIVACY_ACK", None)
         os.chdir(self.repo)
         if ack:
             os.environ["PRIVACY_ACK"] = "1"
         try:
-            line = "refs/heads/main %s refs/heads/main %s\n" % (head, self.base)
-            return pg.pre_push("origin", "https://github.com/example-org/example-repo.git", line)
+            line = line or "refs/heads/main %s refs/heads/main %s\n" % (head, self.base)
+            return pg.pre_push("origin", url, line)
         finally:
             os.chdir(old)
             os.environ.pop("PRIVACY_ACK", None)
@@ -230,6 +247,63 @@ class RepositoryTests(unittest.TestCase):
         self.commit(".privacy-allowlist", PRIVATE_NET + "\n", "allowlist")
         self.commit("doc.md", "lan %s\n" % PRIVATE_IP, "docs")
         self.assertEqual(self.run_ci(), 0)
+
+    def test_clean_annotated_tag_passes(self):
+        self.tag("v1.0.0", "Release 1.0.0\n\nGateway 192.0.2.1")
+        self.assertEqual(self.push_tag("v1.0.0"), (0, ""))
+
+    def test_lightweight_tag_has_no_tag_object_to_check(self):
+        self.git("tag", "v1.0.0")
+        self.assertEqual(self.push_tag("v1.0.0"), (0, ""))
+
+    def test_personal_tagger_email_blocks_even_with_ack(self):
+        for i, email in enumerate((PERSONAL_EMAIL, OTHER_EMAIL)):
+            with self.subTest(email=email):
+                name = "v1.0.%d" % i
+                self.tag(name, "Release", email=email)
+                code, err = self.push_tag(name, ack=True)
+                self.assertEqual(code, 1)
+                self.assertIn("[BLOCK] tagger e-mail", err)
+
+    def test_tagger_email_rule_is_only_for_github(self):
+        self.tag("v1.0.0", "Release", email=OTHER_EMAIL)
+        self.assertEqual(self.push_tag("v1.0.0", url="https://git.example.com/r.git"), (0, ""))
+
+    def test_allowlisted_tagger_email_passes(self):
+        self.commit(".privacy-allowlist", OTHER_EMAIL + "\n", "allowlist")
+        self.tag("v1.0.0", "Release", email=OTHER_EMAIL)
+        self.assertEqual(self.push_tag("v1.0.0"), (0, ""))
+
+    def test_tag_message_is_scanned(self):
+        self.tag("v1.0.0", "Release\n\nseen at " + PUBLIC_IP)
+        code, err = self.push_tag("v1.0.0")
+        self.assertEqual(code, 1)
+        self.assertRegex(err, r"\[REVIEW\].*\| tag [0-9a-f]{12} message:3 \|")
+        self.assertEqual(self.push_tag("v1.0.0", ack=True)[0], 0)
+        self.tag("v1.0.1", "Release\n\n" + TRAILER)
+        self.assertEqual(self.push_tag("v1.0.1", ack=True)[0], 1)
+
+    def test_tagger_name_is_scanned(self):
+        self.tag("v1.0.0", "Release", tagger="me at " + PUBLIC_IP)
+        code, err = self.push_tag("v1.0.0")
+        self.assertEqual(code, 1)
+        self.assertIn("(tagger name)", err)
+
+    def test_tag_of_a_tag_is_followed(self):
+        inner = "inner-" + PUBLIC_IP
+        self.tag(inner, "Inner", email=PERSONAL_EMAIL)
+        self.tag("outer", "Outer", target=inner)
+        code, err = self.push_tag("outer")
+        self.assertEqual(code, 1)
+        self.assertIn("[BLOCK] tagger e-mail", err)
+        self.assertIn("(tag name)", err)
+
+    def test_commits_behind_an_annotated_tag_are_still_scanned(self):
+        self.commit("doc.md", "peer %s\n" % PUBLIC_IP, "docs")
+        self.tag("v1.0.0", "Release")
+        oid = self.git("rev-parse", "refs/tags/v1.0.0").strip()
+        line = "refs/tags/v1.0.0 %s refs/tags/v1.0.0 %s\n" % (oid, "0" * 40)
+        self.assertEqual(self.run_pre_push(line=line), 1)
 
 
 class HookModeTests(unittest.TestCase):
