@@ -73,15 +73,43 @@ website.
 
 ## Every release
 
-1. **Set the version** in the three places the tag check reads, in one pull request:
-   `Cargo.toml` (`[workspace.package] version`), `package.json` and
-   `app/src-tauri/tauri.conf.json`, then run `cargo check` so `Cargo.lock` follows. Stable:
-   `1.2.0`. Beta: `1.2.0-beta.1` (WiX cannot build an MSI for it, so betas ship NSIS only on
-   Windows). Add the release to `docs/CHANGELOG.md`.
-2. **Tag** the merged commit on `main` and push the tag:
+Steps 1 and 2 have a command each (ADR 030). Neither pushes anything: each prints the push command
+for you to run. Add `--dry-run` to see what a command would do. Without mise, use
+`cargo xtask release prepare` and `cargo xtask release tag`.
+
+1. **Prepare** the release from the newest `main`, on a clean tree:
 
    ```bash
-   git tag -a v1.2.0 -m "Lagtrail 1.2.0" && git push origin v1.2.0
+   git fetch origin && git switch --detach origin/main
+   ```
+
+   ```bash
+   mise run release 1.2.0
+   ```
+
+   This makes a branch `release/v1.2.0` with one commit: the version in `Cargo.toml`,
+   `package.json`, `app/src-tauri/tauri.conf.json` and both lock files, and a heading in
+   `docs/CHANGELOG.md` that takes over the notes under `[Unreleased]`. Stable: `1.2.0`. Beta:
+   `1.2.0-beta.1` (WiX cannot build an MSI for it, so betas ship NSIS only on Windows). Edit the
+   CHANGELOG entry if you like (`git commit --amend`), push the branch, open the pull request, and
+   merge it like any other.
+
+2. **Tag** the merged commit on `main`:
+
+   ```bash
+   git fetch origin && git switch --detach origin/main
+   ```
+
+   ```bash
+   mise run release:tag 1.2.0
+   ```
+
+   It refuses when the commit is not on `main`, or does not carry this version and its CHANGELOG
+   entry. If `main` has moved on since the merge, switch to the release's own commit first. Then
+   push the tag:
+
+   ```bash
+   git push origin v1.2.0
    ```
 
    The workflow checks the tag against the versions, builds the three systems, and creates a

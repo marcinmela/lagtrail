@@ -468,7 +468,7 @@ impl Facts {
 }
 
 fn share(part: u64, whole: u64) -> Option<Value> {
-    (whole > 0).then(|| Value::Share(part as f64 / whole as f64))
+    (whole > 0).then_some(Value::Share(part as f64 / whole as f64))
 }
 
 /// Reads the facts of `report`.

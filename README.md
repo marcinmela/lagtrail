@@ -236,7 +236,29 @@ You need:
 - **Windows:** the MSVC build tools and WebView2 (included in Windows 10 and 11);
 - **Linux:** the WebKitGTK development packages listed in [CI](.github/workflows/ci.yml).
 
-Then:
+With [mise](https://mise.jdx.dev/) (optional), one menu has the everyday commands, and it brings
+the Node version CI uses:
+
+```bash
+mise trust && mise install   # once: allow this repository's mise.toml, install Node
+mise run setup               # once: npm packages and the privacy hook
+mise tasks                   # list the commands
+```
+
+| Command                      | What it does                                                            |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `mise run dev`               | Run the app in development mode                                         |
+| `mise run build`             | Build the app and its installers (unsigned)                             |
+| `mise run check`             | Run the checks CI runs                                                  |
+| `mise run install`           | Build the app and copy it to `~/Applications` (macOS)                   |
+| `mise run uninstall`         | Remove that copy and keep your data                                     |
+| `mise run uninstall --purge` | Also delete the app's data: shows what goes and asks first. No way back |
+| `mise run release X.Y.Z`     | Maintainers: prepare a release branch ([RELEASING](docs/RELEASING.md))  |
+| `mise run release:tag X.Y.Z` | Maintainers: tag the merged release commit                              |
+
+`mise run install` installs the app; `mise install`, without `run`, installs Node.
+
+The tasks only call npm, cargo, git and python3, so everything works without mise too:
 
 ```bash
 npm ci                    # UI dependencies and the Tauri CLI
@@ -245,6 +267,7 @@ npm run tauri build       # build the app bundle (unsigned)
 npm test                  # UI tests
 cargo test --workspace    # Rust tests
 cargo run -p lagtrail-cli -- scan        # the command-line Quick scan (add --full)
+cargo xtask install       # build and copy the app to ~/Applications (macOS); also: uninstall
 ```
 
 On macOS the app asks for **Location** access to read the Wi-Fi network's name (macOS hides it from
@@ -271,7 +294,8 @@ Ideas, issues and pull requests are welcome. Before you start:
 
 - read the design ([docs/DESIGN.md](docs/DESIGN.md)) and the roadmap ([docs/PLAN.md](docs/PLAN.md));
   decisions are recorded in [docs/adr/](docs/adr/);
-- enable the privacy check once per clone with `git config core.hooksPath .githooks`
+- enable the privacy check once per clone with `mise run setup` or
+  `git config core.hooksPath .githooks`
   ([ADR 007](docs/adr/007-privacy-guard.md));
 - use only documentation addresses in examples and test data (`192.0.2.0/24`, `198.51.100.0/24`,
   `203.0.113.0/24`, `2001:db8::/32`, AS 64496–64511), never data from a real network.

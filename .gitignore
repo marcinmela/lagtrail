@@ -9,3 +9,5 @@ node_modules/
 # Per-worktree notes of a Claude Code stage session; may hold real values from network tests.
 /.claude/stage-notes.md
 /.claude/step-context.md
+# Personal mise settings, such as mise's "local" file; mise.toml is the shared one.
+/mise.*.toml

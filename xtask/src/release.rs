@@ -1,4 +1,5 @@
-//! Release helpers for `.github/workflows/release.yml` (S25, ADR 028):
+//! Release helpers for `.github/workflows/release.yml` (S25, ADR 028); the maintainer's local
+//! commands are in `release_local.rs`:
 //!
 //! - `version <tag>`: the tag must name the version in `Cargo.toml`, `package.json` and
 //!   `tauri.conf.json`; prints `version=…` and `prerelease=…` for `$GITHUB_OUTPUT`;
@@ -170,7 +171,7 @@ pub fn check_version(root: &Path, tag: &str) -> Result<TagInfo, String> {
 }
 
 /// `version = "…"` in `[workspace.package]`.
-fn cargo_version(text: &str) -> Option<String> {
+pub fn cargo_version(text: &str) -> Option<String> {
     let mut in_section = false;
     for line in text.lines().map(str::trim) {
         if line.starts_with('[') {
@@ -183,7 +184,7 @@ fn cargo_version(text: &str) -> Option<String> {
     None
 }
 
-fn json_version(value: &Value) -> Option<String> {
+pub fn json_version(value: &Value) -> Option<String> {
     value.get("version")?.as_str().map(str::to_owned)
 }
 
