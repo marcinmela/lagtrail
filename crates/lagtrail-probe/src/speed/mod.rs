@@ -100,7 +100,7 @@ impl ServerTcpInfo {
             Direction::Upload => self.bytes_received?,
         };
         let secs = self.elapsed?.as_secs_f64();
-        (secs > 0.0).then(|| bytes as f64 * 8.0 / secs)
+        (secs > 0.0).then_some(bytes as f64 * 8.0 / secs)
     }
 
     /// Share of bytes sent again (download only).
@@ -265,7 +265,8 @@ impl<'a> Meter<'a> {
         result.elapsed = elapsed;
         result.bytes = self.bytes;
         let secs = elapsed.as_secs_f64();
-        result.client_bps = (secs > 0.05 && self.bytes > 0).then(|| self.bytes as f64 * 8.0 / secs);
+        result.client_bps =
+            (secs > 0.05 && self.bytes > 0).then_some(self.bytes as f64 * 8.0 / secs);
         result.timeline = self.timeline;
     }
 }

@@ -18,6 +18,8 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
   version (three manifests, two lock files) and the CHANGELOG entry on a branch for a pull request;
   `tag` tags the merged commit. Both have `--dry-run`, and neither pushes. docs/RELEASING.md follows
   them.
+- **Rust 1.101:** four closures its clippy rejects (`then` → `then_some`) in the probe, core and
+  diagnosis crates; no change in behaviour.
 
 ### Privacy guard: annotated tags are checked before a push (2026-12-24)
 

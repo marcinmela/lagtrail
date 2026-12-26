@@ -77,7 +77,7 @@ impl Metric {
                     .iter()
                     .filter(|s| matches!(s.status, SampleStatus::Timeout | SampleStatus::Error))
                     .count();
-                (measured > 0).then(|| failed as f64 * 100.0 / measured as f64)
+                (measured > 0).then_some(failed as f64 * 100.0 / measured as f64)
             }
             Metric::LatencyP50 | Metric::LatencyP95 | Metric::SignalP50 => {
                 let mut values: Vec<f64> = samples
