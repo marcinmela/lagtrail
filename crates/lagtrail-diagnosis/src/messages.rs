@@ -69,6 +69,7 @@ pub fn finding(id: FindingId) -> (&'static str, &'static str) {
         FindingId::HopRateLimited => ("diag-hop-rate-limited", "diag-hop-rate-limited-detail"),
         FindingId::SilentHops => ("diag-silent-hops", "diag-silent-hops-detail"),
         FindingId::Bufferbloat => ("diag-bufferbloat", "diag-bufferbloat-detail"),
+        FindingId::LocalBufferbloat => ("diag-local-bufferbloat", "diag-local-bufferbloat-detail"),
         FindingId::LossUnderLoad => ("diag-loss-under-load", "diag-loss-under-load-detail"),
         FindingId::LowLatencyUnderLoad => (
             "diag-low-latency-under-load",
@@ -281,6 +282,9 @@ pub fn fact(fact: Fact) -> &'static str {
         Fact::LoadIdleLoss => "diag-fact-load-idle-loss",
         Fact::LoadDownRate => "diag-fact-load-down-rate",
         Fact::LoadUpRate => "diag-fact-load-up-rate",
+        Fact::LoadRouterIncrease => "diag-fact-load-router-increase",
+        Fact::LoadNextHopIncrease => "diag-fact-load-next-hop-increase",
+        Fact::LoadQueueLocal => "diag-fact-load-queue-local",
     }
 }
 
@@ -388,5 +392,8 @@ pub fn fact_arg(fact: Fact) -> &'static str {
         Fact::LoadIdleLoss => "load_idle_loss",
         Fact::LoadDownRate => "load_down_rate",
         Fact::LoadUpRate => "load_up_rate",
+        Fact::LoadRouterIncrease => "load_router_increase",
+        Fact::LoadNextHopIncrease => "load_next_hop_increase",
+        Fact::LoadQueueLocal => "load_queue_local",
     }
 }

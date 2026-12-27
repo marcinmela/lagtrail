@@ -113,6 +113,17 @@ use Segment as S;
 
 const NONE: &[Segment] = &[];
 
+/// Shown with latency that grows under load, wherever the queue is.
+const LOAD_EVIDENCE: &[Fact] = &[
+    LoadIdleRtt,
+    LoadDownIncrease,
+    LoadUpIncrease,
+    LoadRouterIncrease,
+    LoadNextHopIncrease,
+    LoadDownRate,
+    LoadUpRate,
+];
+
 /// The weak-signal thresholds of `lagtrail_core::wifi` (DESIGN §7 B2), as the rules compare.
 const WEAK_RSSI: f64 = lagtrail_core::wifi::WEAK_RSSI_DBM as f64;
 const WEAK_SNR: f64 = lagtrail_core::wifi::WEAK_SNR_DB as f64;
@@ -542,29 +553,93 @@ pub static RULES: &[Rule] = &[
     // Latency added under load, with the grade thresholds of `lagtrail_core::speed::grade`:
     // from D (200 ms) the queue is a problem whatever else is going on; C (60 ms) is felt in
     // calls and games. Twenty answered probes under load are enough for a median; ten are thin.
+    // The hops (ADR 031) say on which side of the router it arises. Behind it clears the local
+    // link; before it, it is the Wi-Fi or the cable: strong only when the next hop confirms that
+    // the delay is passed on. Unmeasured hops clear nothing.
     Rule {
         suspects: &[S::RouterWanNat, S::Isp],
+        cleared: &[S::LocalLink],
         next: &[N::EnableSqm, N::RepeatSpeedTest],
-        show: &[
-            LoadIdleRtt,
-            LoadDownIncrease,
-            LoadUpIncrease,
-            LoadDownRate,
-            LoadUpRate,
-        ],
+        show: LOAD_EVIDENCE,
         ..rule(
             F::Bufferbloat,
-            &[AtLeast(LoadIncrease, 200.0), AtLeast(LoadAnswered, 20.0)],
+            &[
+                AtLeast(LoadIncrease, 200.0),
+                AtLeast(LoadAnswered, 20.0),
+                False(LoadQueueLocal),
+            ],
             Strong,
         )
     },
     Rule {
         suspects: &[S::RouterWanNat, S::Isp],
         next: &[N::EnableSqm, N::RepeatSpeedTest],
-        show: &[LoadIdleRtt, LoadDownIncrease, LoadUpIncrease],
+        show: LOAD_EVIDENCE,
         ..rule(
             F::Bufferbloat,
-            &[AtLeast(LoadIncrease, 60.0), AtLeast(LoadAnswered, 10.0)],
+            &[
+                AtLeast(LoadIncrease, 200.0),
+                AtLeast(LoadAnswered, 20.0),
+                NotTrue(LoadQueueLocal),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        cleared: &[S::LocalLink],
+        next: &[N::EnableSqm, N::RepeatSpeedTest],
+        show: LOAD_EVIDENCE,
+        ..rule(
+            F::Bufferbloat,
+            &[
+                AtLeast(LoadIncrease, 60.0),
+                AtLeast(LoadAnswered, 10.0),
+                False(LoadQueueLocal),
+            ],
+            Circumstantial,
+        )
+    },
+    Rule {
+        suspects: &[S::RouterWanNat, S::Isp],
+        next: &[N::EnableSqm, N::RepeatSpeedTest],
+        show: LOAD_EVIDENCE,
+        ..rule(
+            F::Bufferbloat,
+            &[
+                AtLeast(LoadIncrease, 60.0),
+                AtLeast(LoadAnswered, 10.0),
+                NotTrue(LoadQueueLocal),
+            ],
+            Circumstantial,
+        )
+    },
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::TryCable, N::MoveCloser, N::RepeatSpeedTest],
+        show: LOAD_EVIDENCE,
+        ..rule(
+            F::LocalBufferbloat,
+            &[
+                AtLeast(LoadIncrease, 200.0),
+                AtLeast(LoadAnswered, 20.0),
+                True(LoadQueueLocal),
+                AtLeast(LoadNextHopIncrease, 100.0),
+            ],
+            Strong,
+        )
+    },
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::TryCable, N::MoveCloser, N::RepeatSpeedTest],
+        show: LOAD_EVIDENCE,
+        ..rule(
+            F::LocalBufferbloat,
+            &[
+                AtLeast(LoadIncrease, 60.0),
+                AtLeast(LoadAnswered, 10.0),
+                True(LoadQueueLocal),
+            ],
             Circumstantial,
         )
     },
@@ -580,8 +655,24 @@ pub static RULES: &[Rule] = &[
                 AtLeast(LoadLoss, 0.05),
                 AtMost(LoadIdleLoss, 0.01),
                 AtLeast(LoadAnswered, 20.0),
+                NotTrue(LoadQueueLocal),
             ],
             Strong,
+        )
+    },
+    // With the queue on this side of the router, the provider is not a suspect.
+    Rule {
+        suspects: &[S::LocalLink],
+        next: &[N::TryCable, N::MoveCloser, N::RepeatSpeedTest],
+        show: &[LoadAnswered, LoadIncrease],
+        ..rule(
+            F::LossUnderLoad,
+            &[
+                AtLeast(LoadLoss, 0.05),
+                AtMost(LoadIdleLoss, 0.05),
+                True(LoadQueueLocal),
+            ],
+            Circumstantial,
         )
     },
     Rule {

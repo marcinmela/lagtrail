@@ -166,6 +166,46 @@ describe('speed test', () => {
     expect(startButton()).toHaveProperty('disabled', true);
   });
 
+  it.each([undefined, null])(
+    'shows a test without hop data (%s) without the table',
+    async (path) => {
+      const [, stored] = (speedTests as unknown as [string, SpeedReport][])[1]!;
+      const report = { ...stored, path };
+      const view: SpeedView = {
+        phase: 'upload',
+        progress: null,
+        downloadBps: null,
+        uploadBps: null,
+        samples: [],
+        report,
+        findings: [],
+        args: {},
+        testId: 3,
+      };
+      const run = {
+        id: 5,
+        request: { tool: 'speed', allowMetered: false },
+        startedAt: 0,
+        finishedAt: 1,
+        timeLimitMs: 90_000,
+        state: 'completed',
+        failure: null,
+        address: '192.0.2.10',
+        result: { tool: 'speed', ...view },
+      } as ToolRun;
+      useToolsStore.setState({ runs: { speed: 5 } });
+      render(
+        <Root
+          source={source()}
+          backend={speedBackend(settingsView({ mlabConsent: true }), { run })}
+        />,
+      );
+      await openSpeed();
+      expect(await screen.findByLabelText('Bufferbloat grade D')).toBeTruthy();
+      expect(screen.queryByRole('table', { name: 'Where the latency arises' })).toBeNull();
+    },
+  );
+
   it('shows a finished test with its grade and findings', async () => {
     const [, report] = (speedTests as unknown as [string, SpeedReport][])[1]!;
     const view: SpeedView = {
@@ -217,6 +257,12 @@ describe('speed test', () => {
     expect(screen.getByText('Latency grows under load (bufferbloat)')).toBeTruthy();
     expect(screen.getByText(/380 ms longer than when it was idle/)).toBeTruthy();
     expect(screen.getByText(/smart queue management/)).toBeTruthy();
+    // Where the latency arises: the router stays quick, the next hop waits with the upload.
+    const path = screen.getByRole('table', { name: 'Where the latency arises' });
+    const router = within(path).getByText('Router').closest('tr')!;
+    expect(within(router).getByText('2.8 ms')).toBeTruthy();
+    const next = within(path).getByText('Next hop after the router').closest('tr')!;
+    expect(next.textContent).toMatch(/389 ms \(\+380(\.2)? ms\)$/);
     // Turn into a monitor: a speed monitor.
     fireEvent.click(screen.getByRole('button', { name: 'Turn into a monitor' }));
     await waitFor(() =>

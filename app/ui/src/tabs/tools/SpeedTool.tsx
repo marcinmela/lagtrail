@@ -34,9 +34,11 @@ import {
 } from './speedQueries';
 import type {
   Grade,
+  HopPhase,
   PhaseReport,
   ServerKind,
   SpeedPhase,
+  SpeedReport,
   SpeedSettingsView,
   SpeedView,
 } from './speedTypes';
@@ -194,6 +196,51 @@ function latencyRow(t: T, label: string, phase: PhaseReport | null) {
   );
 }
 
+/** Median and growth of one direction: "120 ms (+100 ms)". */
+function hopCell(t: T, phase: HopPhase | PhaseReport | null): string {
+  if (!phase) return t('tools-none');
+  const median = ms(t, phase.latency.p50Ms);
+  return phase.increaseMs === null ? median : `${median} (+${ms(t, phase.increaseMs)})`;
+}
+
+/** Latency per point of the path (ADR 031). */
+function PathTable({ report }: { report: SpeedReport }) {
+  const t = useT();
+  if (!report.path) return null;
+  const rows = [
+    { label: t('tools-speed-path-router'), at: report.path.router },
+    { label: t('tools-speed-path-next-hop'), at: report.path.nextHop },
+    { label: t('tools-speed-path-target'), at: report },
+  ];
+  return (
+    <Stack gap={2}>
+      <Table fz="sm" aria-label={t('tools-speed-path')}>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>{t('tools-speed-path')}</Table.Th>
+            <Table.Th>{t('tools-speed-idle')}</Table.Th>
+            <Table.Th>{t('tools-speed-loaded-download')}</Table.Th>
+            <Table.Th>{t('tools-speed-loaded-upload')}</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {rows.map(({ label, at }) => (
+            <Table.Tr key={label}>
+              <Table.Td>{label}</Table.Td>
+              <Table.Td>{ms(t, at.idle.p50Ms)}</Table.Td>
+              <Table.Td>{hopCell(t, at.download)}</Table.Td>
+              <Table.Td>{hopCell(t, at.upload)}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+      <Text size="xs" c="dimmed">
+        {t('tools-speed-path-help')}
+      </Text>
+    </Stack>
+  );
+}
+
 /** A finished or running test. */
 export function SpeedResult({ view }: { view: SpeedView }) {
   const t = useT();
@@ -254,6 +301,7 @@ export function SpeedResult({ view }: { view: SpeedView }) {
               {latencyRow(t, t('tools-speed-loaded-upload'), r.upload)}
             </Table.Tbody>
           </Table>
+          <PathTable report={r} />
           <Text size="xs" c="dimmed">
             {[
               `${t('tools-speed-data')}: ${megabytes(t, r.bytes)}`,

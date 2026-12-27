@@ -128,9 +128,22 @@ fn quantile(sorted: &[f64], q: f64) -> Option<f64> {
 /// The fewest answered probes, idle and loaded each, for a grade (§8.4 "sample too small").
 pub const MIN_ANSWERED: u32 = 5;
 
+/// The fewest idle answers from a hop (ADR 031). Routers leave many TTL-limited probes
+/// unanswered, and an idle hop's round trip varies little.
+pub const MIN_HOP_IDLE: u32 = 3;
+
 /// The added latency of `loaded` over `idle`, when both have enough answers.
 pub fn increase(idle: &LatencyStats, loaded: &LatencyStats) -> Option<f64> {
-    if idle.sent - idle.lost < MIN_ANSWERED || loaded.sent - loaded.lost < MIN_ANSWERED {
+    increase_from(idle, loaded, MIN_ANSWERED)
+}
+
+/// [`increase`] for a hop of the path.
+pub fn hop_increase(idle: &LatencyStats, loaded: &LatencyStats) -> Option<f64> {
+    increase_from(idle, loaded, MIN_HOP_IDLE)
+}
+
+fn increase_from(idle: &LatencyStats, loaded: &LatencyStats, min_idle: u32) -> Option<f64> {
+    if idle.sent - idle.lost < min_idle || loaded.sent - loaded.lost < MIN_ANSWERED {
         return None;
     }
     let added = (loaded.p50_ms? - idle.p50_ms?).max(0.0);

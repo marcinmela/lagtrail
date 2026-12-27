@@ -874,7 +874,79 @@
           "atMs": 5900,
           "rttMs": 19.8
         }
-      ]
+      ],
+      "path": {
+        "router": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 2.2,
+            "p50Ms": 2.8,
+            "p90Ms": 3.5999999999999996,
+            "maxMs": 3.8,
+            "jitterMs": 0.6399999999999999
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 3.2,
+              "p50Ms": 4.0,
+              "p90Ms": 4.8,
+              "maxMs": 4.8,
+              "jitterMs": 0.7466666666666665
+            },
+            "increaseMs": 1.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 3.2,
+              "p50Ms": 4.0,
+              "p90Ms": 4.8,
+              "maxMs": 4.8,
+              "jitterMs": 0.7466666666666665
+            },
+            "increaseMs": 1.2
+          }
+        },
+        "nextHop": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 8.2,
+            "p50Ms": 8.8,
+            "p90Ms": 9.600000000000001,
+            "maxMs": 9.8,
+            "jitterMs": 0.6400000000000006
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 14.2,
+              "p50Ms": 15.0,
+              "p90Ms": 15.8,
+              "maxMs": 15.8,
+              "jitterMs": 0.7466666666666674
+            },
+            "increaseMs": 6.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 13.2,
+              "p50Ms": 14.0,
+              "p90Ms": 14.8,
+              "maxMs": 14.8,
+              "jitterMs": 0.7466666666666674
+            },
+            "increaseMs": 5.2
+          }
+        }
+      }
     }
   ],
   [
@@ -1752,7 +1824,79 @@
           "atMs": 5900,
           "rttMs": 394.8
         }
-      ]
+      ],
+      "path": {
+        "router": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 2.2,
+            "p50Ms": 2.8,
+            "p90Ms": 3.5999999999999996,
+            "maxMs": 3.8,
+            "jitterMs": 0.6399999999999999
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 3.2,
+              "p50Ms": 4.0,
+              "p90Ms": 4.8,
+              "maxMs": 4.8,
+              "jitterMs": 0.7466666666666665
+            },
+            "increaseMs": 1.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 3.2,
+              "p50Ms": 4.0,
+              "p90Ms": 4.8,
+              "maxMs": 4.8,
+              "jitterMs": 0.7466666666666665
+            },
+            "increaseMs": 1.2
+          }
+        },
+        "nextHop": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 8.2,
+            "p50Ms": 8.8,
+            "p90Ms": 9.600000000000001,
+            "maxMs": 9.8,
+            "jitterMs": 0.6400000000000006
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 23.2,
+              "p50Ms": 24.0,
+              "p90Ms": 24.8,
+              "maxMs": 24.8,
+              "jitterMs": 0.7466666666666666
+            },
+            "increaseMs": 15.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 388.2,
+              "p50Ms": 389.0,
+              "p90Ms": 389.8,
+              "maxMs": 389.8,
+              "jitterMs": 0.7466666666666659
+            },
+            "increaseMs": 380.2
+          }
+        }
+      }
     }
   ],
   [
@@ -2630,7 +2774,79 @@
           "atMs": 5900,
           "rttMs": null
         }
-      ]
+      ],
+      "path": {
+        "router": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 2.2,
+            "p50Ms": 2.8,
+            "p90Ms": 3.5999999999999996,
+            "maxMs": 3.8,
+            "jitterMs": 0.6399999999999999
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 3.2,
+              "p50Ms": 4.0,
+              "p90Ms": 4.8,
+              "maxMs": 4.8,
+              "jitterMs": 0.7466666666666665
+            },
+            "increaseMs": 1.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 3.2,
+              "p50Ms": 4.0,
+              "p90Ms": 4.8,
+              "maxMs": 4.8,
+              "jitterMs": 0.7466666666666665
+            },
+            "increaseMs": 1.2
+          }
+        },
+        "nextHop": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 8.2,
+            "p50Ms": 8.8,
+            "p90Ms": 9.600000000000001,
+            "maxMs": 9.8,
+            "jitterMs": 0.6400000000000006
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 98.2,
+              "p50Ms": 99.0,
+              "p90Ms": 99.8,
+              "maxMs": 99.8,
+              "jitterMs": 0.7466666666666668
+            },
+            "increaseMs": 90.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 54.2,
+              "p50Ms": 55.0,
+              "p90Ms": 55.8,
+              "maxMs": 55.8,
+              "jitterMs": 0.746666666666664
+            },
+            "increaseMs": 46.2
+          }
+        }
+      }
     }
   ],
   [
@@ -3508,7 +3724,958 @@
           "atMs": 5900,
           "rttMs": null
         }
-      ]
+      ],
+      "path": null
+    }
+  ],
+  [
+    "bloated-wifi",
+    {
+      "startedAt": 1765000000000,
+      "durationMs": 24600,
+      "server": {
+        "kind": "ndt7",
+        "machine": "ndt.example.com"
+      },
+      "latencyTarget": "192.0.2.10",
+      "latencyProtocol": "icmp",
+      "idle": {
+        "sent": 20,
+        "lost": 0,
+        "minMs": 13.2,
+        "p50Ms": 14.0,
+        "p90Ms": 14.8,
+        "maxMs": 14.8,
+        "jitterMs": 0.5894736842105268
+      },
+      "download": {
+        "transfer": {
+          "direction": "download",
+          "stop": "completed",
+          "error": null,
+          "streams": 1,
+          "connect": {
+            "secs": 0,
+            "nanos": 42000000
+          },
+          "elapsed": {
+            "secs": 10,
+            "nanos": 0
+          },
+          "bytes": 118750000,
+          "clientBps": 95000000.0,
+          "serverBps": null,
+          "serverTcp": null,
+          "timeline": [
+            {
+              "atMs": 1000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 2000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 3000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 4000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 5000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 6000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 7000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 8000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 9000,
+              "bps": 95000000.0
+            },
+            {
+              "atMs": 10000,
+              "bps": 95000000.0
+            }
+          ]
+        },
+        "bps": 95000000.0,
+        "latency": {
+          "sent": 60,
+          "lost": 0,
+          "minMs": 253.2,
+          "p50Ms": 254.0,
+          "p90Ms": 254.8,
+          "maxMs": 254.8,
+          "jitterMs": 0.6237288135593309
+        },
+        "increaseMs": 240.0,
+        "grade": "D"
+      },
+      "upload": {
+        "transfer": {
+          "direction": "upload",
+          "stop": "completed",
+          "error": null,
+          "streams": 1,
+          "connect": {
+            "secs": 0,
+            "nanos": 42000000
+          },
+          "elapsed": {
+            "secs": 10,
+            "nanos": 0
+          },
+          "bytes": 23750000,
+          "clientBps": 19000000.0,
+          "serverBps": null,
+          "serverTcp": null,
+          "timeline": [
+            {
+              "atMs": 1000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 2000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 3000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 4000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 5000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 6000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 7000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 8000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 9000,
+              "bps": 19000000.0
+            },
+            {
+              "atMs": 10000,
+              "bps": 19000000.0
+            }
+          ]
+        },
+        "bps": 19000000.0,
+        "latency": {
+          "sent": 60,
+          "lost": 0,
+          "minMs": 39.2,
+          "p50Ms": 40.0,
+          "p90Ms": 40.8,
+          "maxMs": 40.8,
+          "jitterMs": 0.6237288135593199
+        },
+        "increaseMs": 26.0,
+        "grade": "A"
+      },
+      "increaseMs": 240.0,
+      "grade": "D",
+      "rpm": 408,
+      "bytes": 142500000,
+      "outcome": "completed",
+      "failure": null,
+      "samples": [
+        {
+          "phase": "idle",
+          "atMs": 0,
+          "rttMs": 13.2
+        },
+        {
+          "phase": "idle",
+          "atMs": 100,
+          "rttMs": 13.6
+        },
+        {
+          "phase": "idle",
+          "atMs": 200,
+          "rttMs": 14.0
+        },
+        {
+          "phase": "idle",
+          "atMs": 300,
+          "rttMs": 14.4
+        },
+        {
+          "phase": "idle",
+          "atMs": 400,
+          "rttMs": 14.8
+        },
+        {
+          "phase": "idle",
+          "atMs": 500,
+          "rttMs": 13.2
+        },
+        {
+          "phase": "idle",
+          "atMs": 600,
+          "rttMs": 13.6
+        },
+        {
+          "phase": "idle",
+          "atMs": 700,
+          "rttMs": 14.0
+        },
+        {
+          "phase": "idle",
+          "atMs": 800,
+          "rttMs": 14.4
+        },
+        {
+          "phase": "idle",
+          "atMs": 900,
+          "rttMs": 14.8
+        },
+        {
+          "phase": "idle",
+          "atMs": 1000,
+          "rttMs": 13.2
+        },
+        {
+          "phase": "idle",
+          "atMs": 1100,
+          "rttMs": 13.6
+        },
+        {
+          "phase": "idle",
+          "atMs": 1200,
+          "rttMs": 14.0
+        },
+        {
+          "phase": "idle",
+          "atMs": 1300,
+          "rttMs": 14.4
+        },
+        {
+          "phase": "idle",
+          "atMs": 1400,
+          "rttMs": 14.8
+        },
+        {
+          "phase": "idle",
+          "atMs": 1500,
+          "rttMs": 13.2
+        },
+        {
+          "phase": "idle",
+          "atMs": 1600,
+          "rttMs": 13.6
+        },
+        {
+          "phase": "idle",
+          "atMs": 1700,
+          "rttMs": 14.0
+        },
+        {
+          "phase": "idle",
+          "atMs": 1800,
+          "rttMs": 14.4
+        },
+        {
+          "phase": "idle",
+          "atMs": 1900,
+          "rttMs": 14.8
+        },
+        {
+          "phase": "download",
+          "atMs": 0,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 100,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 200,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 300,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 400,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 500,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 600,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 700,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 800,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 900,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 1000,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 1100,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 1200,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 1300,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 1400,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 1500,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 1600,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 1700,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 1800,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 1900,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 2000,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 2100,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 2200,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 2300,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 2400,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 2500,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 2600,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 2700,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 2800,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 2900,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 3000,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 3100,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 3200,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 3300,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 3400,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 3500,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 3600,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 3700,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 3800,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 3900,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 4000,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 4100,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 4200,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 4300,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 4400,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 4500,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 4600,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 4700,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 4800,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 4900,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 5000,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 5100,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 5200,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 5300,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 5400,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "download",
+          "atMs": 5500,
+          "rttMs": 253.2
+        },
+        {
+          "phase": "download",
+          "atMs": 5600,
+          "rttMs": 253.6
+        },
+        {
+          "phase": "download",
+          "atMs": 5700,
+          "rttMs": 254.0
+        },
+        {
+          "phase": "download",
+          "atMs": 5800,
+          "rttMs": 254.4
+        },
+        {
+          "phase": "download",
+          "atMs": 5900,
+          "rttMs": 254.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 0,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 100,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 200,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 300,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 400,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 500,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 600,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 700,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 800,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 900,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 1000,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 1100,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 1200,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 1300,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 1400,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 1500,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 1600,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 1700,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 1800,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 1900,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 2000,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 2100,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 2200,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 2300,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 2400,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 2500,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 2600,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 2700,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 2800,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 2900,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 3000,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 3100,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 3200,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 3300,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 3400,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 3500,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 3600,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 3700,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 3800,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 3900,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 4000,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 4100,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 4200,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 4300,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 4400,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 4500,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 4600,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 4700,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 4800,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 4900,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 5000,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 5100,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 5200,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 5300,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 5400,
+          "rttMs": 40.8
+        },
+        {
+          "phase": "upload",
+          "atMs": 5500,
+          "rttMs": 39.2
+        },
+        {
+          "phase": "upload",
+          "atMs": 5600,
+          "rttMs": 39.6
+        },
+        {
+          "phase": "upload",
+          "atMs": 5700,
+          "rttMs": 40.0
+        },
+        {
+          "phase": "upload",
+          "atMs": 5800,
+          "rttMs": 40.4
+        },
+        {
+          "phase": "upload",
+          "atMs": 5900,
+          "rttMs": 40.8
+        }
+      ],
+      "path": {
+        "router": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 2.2,
+            "p50Ms": 2.8,
+            "p90Ms": 3.5999999999999996,
+            "maxMs": 3.8,
+            "jitterMs": 0.6399999999999999
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 239.2,
+              "p50Ms": 240.0,
+              "p90Ms": 240.8,
+              "maxMs": 240.8,
+              "jitterMs": 0.7466666666666772
+            },
+            "increaseMs": 237.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 27.2,
+              "p50Ms": 28.0,
+              "p90Ms": 28.8,
+              "maxMs": 28.8,
+              "jitterMs": 0.7466666666666666
+            },
+            "increaseMs": 25.2
+          }
+        },
+        "nextHop": {
+          "idle": {
+            "sent": 8,
+            "lost": 2,
+            "minMs": 8.2,
+            "p50Ms": 8.8,
+            "p90Ms": 9.600000000000001,
+            "maxMs": 9.8,
+            "jitterMs": 0.6400000000000006
+          },
+          "download": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 247.2,
+              "p50Ms": 248.0,
+              "p90Ms": 248.8,
+              "maxMs": 248.8,
+              "jitterMs": 0.7466666666666772
+            },
+            "increaseMs": 239.2
+          },
+          "upload": {
+            "latency": {
+              "sent": 24,
+              "lost": 8,
+              "minMs": 34.2,
+              "p50Ms": 35.0,
+              "p90Ms": 35.8,
+              "maxMs": 35.8,
+              "jitterMs": 0.746666666666664
+            },
+            "increaseMs": 26.2
+          }
+        }
+      }
     }
   ]
 ]

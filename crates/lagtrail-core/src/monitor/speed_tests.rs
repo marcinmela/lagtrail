@@ -23,7 +23,7 @@ struct Host {
 }
 
 impl SpeedHost for Host {
-    fn context(&self, metered: bool) -> Option<Context> {
+    fn context(&self, network: &NetworkContext) -> Option<Context> {
         Some(Context {
             settings: SpeedSettings {
                 server: ServerChoice::Ndt7 {
@@ -33,7 +33,8 @@ impl SpeedHost for Host {
                 ..SpeedSettings::default()
             },
             consent: self.consent,
-            metered: Some(metered),
+            metered: Some(network.metered),
+            router: network.router,
             used_today: 0,
             mlab_today: Default::default(),
         })
@@ -48,6 +49,7 @@ fn network(metered: bool) -> NetworkContext {
     NetworkContext {
         network_id: Some(1),
         gateway: Some(IpAddr::V4(Ipv4Addr::new(192, 168, 50, 1))),
+        router: Some(IpAddr::V4(Ipv4Addr::new(192, 168, 50, 1))),
         dns: Vec::new(),
         online: true,
         metered,

@@ -158,6 +158,23 @@ impl LocalFingerprint {
         self.ssids.first().map(String::as_str)
     }
 
+    /// The user's own router, when the default route surely goes through one (ADR 031): a private
+    /// IPv4 gateway on a cable or Wi-Fi, with no VPN that carries all traffic. A VPN's server, a
+    /// provider's gateway (a public or carrier-grade NAT address) and a mobile or dial-up link's
+    /// far end are not the router at home.
+    pub fn router(&self) -> Option<IpAddr> {
+        use lagtrail_platform::local::interfaces::InterfaceKind as K;
+        let local = matches!(
+            self.interface.as_ref()?.kind,
+            K::Ethernet | K::WiFi | K::Bridge
+        );
+        if !local || self.vpn.is_some_and(|v| v.full_tunnel) {
+            return None;
+        }
+        self.gateway()
+            .filter(|g| matches!(g, IpAddr::V4(v4) if v4.is_private()))
+    }
+
     /// The gateway to probe: the first IPv4 gateway, else the first one.
     pub fn gateway(&self) -> Option<IpAddr> {
         self.gateways

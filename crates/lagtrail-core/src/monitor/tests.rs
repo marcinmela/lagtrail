@@ -77,6 +77,7 @@ fn home(id: i64) -> NetworkContext {
     NetworkContext {
         network_id: Some(id),
         gateway: Some(IpAddr::V4(Ipv4Addr::new(192, 168, 50, 1))),
+        router: Some(IpAddr::V4(Ipv4Addr::new(192, 168, 50, 1))),
         dns: vec![IpAddr::V4(Ipv4Addr::new(192, 168, 50, 1))],
         online: true,
         metered: false,

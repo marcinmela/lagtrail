@@ -1111,6 +1111,137 @@ fn a_scan_with_random_loss_and_a_speed_test_answers_the_load_branch() {
 }
 
 #[test]
+fn a_queue_behind_the_router_clears_the_local_link() {
+    let d = load(fixture::LoadScenario::BloatedUpload);
+    let f = d.main_finding().unwrap();
+    assert_eq!(f.cleared, [Segment::LocalLink]);
+    assert_eq!(
+        f.evidence_value(Fact::LoadRouterIncrease),
+        Some(Value::Millis(1))
+    );
+    assert_eq!(
+        f.evidence_value(Fact::LoadNextHopIncrease),
+        Some(Value::Millis(380))
+    );
+    // A test without the hops keeps the wider answer.
+    let mut report = fixture::speed_report(fixture::LoadScenario::BloatedUpload);
+    report.path = None;
+    let d = crate::diagnose_load(&report);
+    let f = d.main_finding().unwrap();
+    assert_eq!((f.id, f.level), (FindingId::Bufferbloat, Level::Strong));
+    assert!(f.cleared.is_empty());
+    assert_eq!(f.suspects, [Segment::RouterWanNat, Segment::Isp]);
+}
+
+#[test]
+fn a_queue_before_the_router_is_the_local_link_not_the_isp() {
+    let d = load(fixture::LoadScenario::BloatedWifi);
+    assert_eq!(ids(&d), [FindingId::LocalBufferbloat]);
+    let f = d.main_finding().unwrap();
+    assert_eq!((f.kind, f.level), (Kind::Problem, Level::Strong));
+    assert_eq!(f.suspects, [Segment::LocalLink]);
+    assert_eq!(f.next[0], Next::TryCable);
+    assert!(!f.next.contains(&Next::EnableSqm));
+}
+
+/// The bloated upload (380 ms in all) with other increases at the hops.
+fn placed(router: Option<f64>, next: Option<f64>) -> Diagnosis {
+    let mut report = fixture::speed_report(fixture::LoadScenario::BloatedUpload);
+    let path = report.path.as_mut().unwrap();
+    path.router.upload.as_mut().unwrap().increase_ms = router;
+    path.next_hop.upload.as_mut().unwrap().increase_ms = next;
+    crate::diagnose_load(&report)
+}
+
+fn local(d: &Diagnosis) -> Option<Level> {
+    d.finding(FindingId::LocalBufferbloat).map(|f| f.level)
+}
+
+/// `Bufferbloat`'s suspects with the local link cleared or not.
+fn behind(d: &Diagnosis) -> Option<bool> {
+    let f = d.finding(FindingId::Bufferbloat)?;
+    assert_eq!(f.suspects, [Segment::RouterWanNat, Segment::Isp]);
+    assert!(f.next.contains(&Next::EnableSqm));
+    Some(f.cleared == [Segment::LocalLink])
+}
+
+#[test]
+fn the_side_of_the_router_needs_a_clear_share_of_the_delay() {
+    // Half of 380 ms and more, at both hops: before the router. A quarter and less: behind it.
+    assert_eq!(
+        local(&placed(Some(190.0), Some(190.0))),
+        Some(Level::Strong)
+    );
+    assert_eq!(behind(&placed(Some(95.0), Some(370.0))), Some(true));
+    // In between, or not measured: neither.
+    for router in [Some(189.0), Some(96.0), None] {
+        let d = placed(router, Some(370.0));
+        assert_eq!((local(&d), behind(&d)), (None, Some(false)), "{router:?}");
+    }
+    // The next hop does not pass the delay on: the router is only slow to answer itself.
+    for (router, next) in [(300.0, 20.0), (200.0, 110.0), (190.0, 95.0)] {
+        let d = placed(Some(router), Some(next));
+        assert_eq!(
+            (local(&d), behind(&d)),
+            (None, Some(false)),
+            "{router} {next}"
+        );
+    }
+    // A silent next hop cannot confirm it.
+    assert_eq!(
+        local(&placed(Some(300.0), None)),
+        Some(Level::Circumstantial)
+    );
+    // Behind a second router both hops stay quick: the user's router is still a suspect.
+    assert_eq!(behind(&placed(Some(5.0), Some(10.0))), Some(true));
+}
+
+#[test]
+fn directions_that_disagree_are_not_placed() {
+    // The download waits before the router (240 ms), the upload behind it (190 ms).
+    let mut report = fixture::speed_report(fixture::LoadScenario::BloatedWifi);
+    report.upload.as_mut().unwrap().increase_ms = Some(190.0);
+    let d = crate::diagnose_load(&report);
+    assert_eq!((local(&d), behind(&d)), (None, Some(false)));
+
+    // The upload adds little, but loses packets behind the router.
+    let mut report = fixture::speed_report(fixture::LoadScenario::BloatedWifi);
+    let up = report.upload.as_mut().unwrap();
+    up.latency.lost = up.latency.sent * 3 / 10;
+    let d = crate::diagnose_load(&report);
+    assert_eq!((local(&d), behind(&d)), (None, Some(false)));
+    let loss = d.finding(FindingId::LossUnderLoad).unwrap();
+    assert_eq!(loss.level, Level::Strong);
+    assert_eq!(loss.suspects, [Segment::RouterWanNat, Segment::Isp]);
+}
+
+#[test]
+fn small_increases_are_not_placed_and_local_loss_does_not_blame_the_isp() {
+    // Loss in the download, all of its delay already at both hops.
+    let with = |total: f64| {
+        let mut report = fixture::speed_report(fixture::LoadScenario::LossUnderLoad);
+        report.increase_ms = Some(total);
+        report.download.as_mut().unwrap().increase_ms = Some(total);
+        let up = report.upload.as_mut().unwrap();
+        up.increase_ms = Some(5.0);
+        up.latency.lost = 0;
+        let path = report.path.as_mut().unwrap();
+        path.router.download.as_mut().unwrap().increase_ms = Some(total);
+        path.next_hop.download.as_mut().unwrap().increase_ms = Some(total);
+        let d = crate::diagnose_load(&report);
+        let f = d.finding(FindingId::LossUnderLoad).unwrap();
+        (f.level, f.suspects.to_vec())
+    };
+    let wide = vec![Segment::RouterWanNat, Segment::Isp];
+    // Grade A: a few milliseconds are noise.
+    assert_eq!(with(20.0), (Level::Strong, wide));
+    assert_eq!(
+        with(90.0),
+        (Level::Circumstantial, vec![Segment::LocalLink])
+    );
+}
+
+#[test]
 fn milliseconds_and_rates_display_without_locale() {
     assert_eq!(Value::Millis(380).display(), "380 ms");
     // Load facts are whole milliseconds rounded down, so the rules' whole-millisecond thresholds

@@ -471,11 +471,13 @@ impl MonitorConfig {
             MonitorConfig::PublicIp {} => 6,
             // Read from the OS; nothing is sent.
             MonitorConfig::Wifi {} => 0,
-            // Latency probes (idle, and ten a second under load each way) and the handshakes;
-            // the bulk data counts against the daily data limit instead (ADR 027).
+            // Latency probes (idle, and ten a second under load each way), four a second to each
+            // of the two hops (ADR 031) and the handshakes; the bulk data counts against the
+            // daily data limit instead (ADR 027).
             MonitorConfig::Speed { duration_s, .. }
             | MonitorConfig::Bufferbloat { duration_s, .. } => {
-                crate::speed::run::IDLE_PROBES * 2 + 20 * u32::from(*duration_s) + 10
+                let hops = 2 * 4 * (4 + 2 * u32::from(*duration_s));
+                crate::speed::run::IDLE_PROBES * 2 + 20 * u32::from(*duration_s) + hops + 10
             }
         }
     }
@@ -720,7 +722,7 @@ mod tests {
         .unwrap();
         assert_eq!(own.default_interval(), Duration::from_secs(6 * 3600));
         assert!(own.check_interval(Duration::from_secs(3600)).is_ok());
-        assert_eq!(own.packets_per_run(), 40 + 100 + 10);
+        assert_eq!(own.packets_per_run(), 40 + 100 + 8 * 14 + 10);
         let e = |json: &str| MonitorConfig::from_json(json).unwrap_err();
         assert_eq!(
             e(r#"{"kind":"speed","durationS":60}"#),

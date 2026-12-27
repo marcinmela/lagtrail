@@ -35,3 +35,4 @@ Every non-trivial decision and every spike ends with a short record `NNN-title.m
 | [028](028-releases-and-updates.md)               | Releases, updates and the project website                  | S25     |
 | [029](029-application-name.md)                   | The application name, Lagtrail                             | S25     |
 | [030](030-command-menu.md)                       | mise command menu, local install, local release steps      | —       |
+| [031](031-latency-under-load-by-segment.md)      | Where the latency under load arises                        | —       |
