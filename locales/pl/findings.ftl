@@ -95,6 +95,8 @@ diag-silent-hops-detail = Routery nigdy nie odpowiadają, choć dalsze tak (licz
 
 diag-bufferbloat = Opóźnienie rośnie pod obciążeniem (bufferbloat)
 diag-bufferbloat-detail = Gdy łącze było zajęte, pakiety wracały o { $load_increase } później niż na wolnym łączu. Kolejka w routerze lub modemie się zapełnia: rozmowy, gry i strony zwalniają, gdy ktoś coś pobiera lub wysyła.
+diag-local-bufferbloat = Opóźnienie pod obciążeniem rośnie między tym komputerem a routerem
+diag-local-bufferbloat-detail = Gdy łącze było zajęte, pakiety wracały o { $load_increase } później niż na wolnym łączu, a odpowiedzi samego routera też się opóźniały. To wskazuje raczej na Wi-Fi lub kabel do routera niż na dostawcę internetu.
 diag-loss-under-load = Pakiety giną tylko pod obciążeniem
 diag-loss-under-load-detail = Pod obciążeniem zginęło { $load_loss } pakietów pomiaru opóźnienia, a na wolnym łączu prawie żaden. Pod obciążeniem przepełnia się kolejka (przeciążenie); to nie są losowe straty na łączu.
 diag-low-latency-under-load = Opóźnienie pod obciążeniem pozostaje niskie
@@ -381,3 +383,10 @@ diag-fact-load-loss = Utracone pakiety pomiaru opóźnienia pod obciążeniem: {
 diag-fact-load-idle-loss = Utracone pakiety pomiaru opóźnienia na wolnym łączu: { $value }
 diag-fact-load-down-rate = Prędkość pobierania: { $value }
 diag-fact-load-up-rate = Prędkość wysyłania: { $value }
+diag-fact-load-router-increase = Opóźnienie dodane do odpowiedzi routera: { $value }
+diag-fact-load-next-hop-increase = Opóźnienie dodane do odpowiedzi następnego węzła za routerem: { $value }
+diag-fact-load-queue-local =
+    { $value ->
+        [true] Opóźnienie powstaje między tym komputerem a routerem
+       *[other] Opóźnienie powstaje za routerem
+    }

@@ -48,7 +48,7 @@ pub async fn start(
     let db = state.db.clone();
     let (context, network) = tauri::async_runtime::spawn_blocking(move || {
         let network = crate::monitors::identify(&db);
-        let context = speed::context(&db.lock(), Some(network.metered));
+        let context = speed::context(&db.lock(), &network);
         (context, network)
     })
     .await

@@ -63,6 +63,7 @@ pub fn context(
     NetworkContext {
         network_id,
         gateway: local.gateway(),
+        router: local.router(),
         dns: local.dns_addresses(),
         online: local.gateway().is_some(),
         metered,
@@ -91,6 +92,40 @@ mod tests {
         wifi.interface.as_mut().unwrap().name = "en0".into();
         assert_eq!(resolve(&store, &wifi, 2).unwrap(), Some(id));
         assert_eq!(store.counts().unwrap().networks, 1);
+    }
+
+    #[test]
+    fn only_the_users_own_router_is_the_router() {
+        use crate::fingerprint::Vpn;
+        let router = |f: &LocalFingerprint| context(f, None, false).router;
+        assert_eq!(router(&home()), home().gateway());
+        // A VPN that carries everything: its server may answer as the first hop.
+        let mut vpn = home();
+        vpn.vpn = Some(Vpn {
+            active: true,
+            full_tunnel: true,
+        });
+        assert_eq!(router(&vpn), None);
+        // A tunnel's or a dial-up link's far end, even when the VPN state was not read.
+        for kind in [
+            InterfaceKind::Tunnel,
+            InterfaceKind::Ppp,
+            InterfaceKind::Cellular,
+        ] {
+            let mut tunnel = home();
+            tunnel.vpn = None;
+            tunnel.interface.as_mut().unwrap().kind = kind;
+            assert_eq!(router(&tunnel), None, "{kind:?}");
+        }
+        // Straight into the modem: the gateway is the provider's.
+        let mut modem = home();
+        modem.gateways = vec!["203.0.113.1".parse().unwrap()];
+        assert_eq!(router(&modem), None);
+        assert!(context(&modem, None, false).gateway.is_some());
+        let mut offline = home();
+        offline.interface = None;
+        offline.gateways.clear();
+        assert_eq!(router(&offline), None);
     }
 
     #[test]

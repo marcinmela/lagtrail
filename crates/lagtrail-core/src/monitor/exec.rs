@@ -49,7 +49,7 @@ const ICMP_SPACING: Duration = Duration::from_millis(200);
 /// What speed and bufferbloat runs need from the app: the policy's state and where reports go.
 pub trait SpeedHost: Send + Sync + 'static {
     /// Settings, consents and today's data use (the network's metered state is the loop's).
-    fn context(&self, metered: bool) -> Option<speed::Context>;
+    fn context(&self, network: &NetworkContext) -> Option<speed::Context>;
     /// A test ran: store it (and count its data).
     fn finished(&self, monitor: MonitorId, network: Option<NetworkId>, report: &SpeedReport);
 }
@@ -399,7 +399,7 @@ impl ProbeExecutor {
         let Some(host) = &self.speed else {
             return not_measured("speed-unavailable");
         };
-        let Some(context) = host.context(network.metered) else {
+        let Some(context) = host.context(network) else {
             return not_measured("speed-unavailable");
         };
         let options = speed::Options {

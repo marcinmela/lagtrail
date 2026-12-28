@@ -235,7 +235,8 @@ and discarded, as for any pause.
   code.
 - **Created off.** From the editor, a template ("Gaming / video" now has bufferbloat every 6 h)
   and the Tools tab's "Turn into a monitor", a monitor of either kind starts disabled.
-- **Packet cost** is the latency probes and handshakes (`40 + 20 × seconds + 10`); the bulk data
+- **Packet cost** is the latency probes, the hop probes (ADR 031) and handshakes
+  (`40 + 20 × seconds + 8 × (4 + 2 × seconds) + 10`); the bulk data
   counts against the data limits.
 - **M-Lab's guidance** for automated clients is at most 4 tests a day, at randomized times, and
   at most 40 a day per client in all. A monitor without its own server may use M-Lab, so its
@@ -278,7 +279,7 @@ or bundle reads it.
 | `LowLatencyUnderLoad` | healthy | strong: increase < 30 ms (A), loss < 5 %, ≥ 20 answers                                    |
 | `LoadNotMeasured`     | warning | certain: at most 4 probes answered under load                                             |
 
-- Suspects: the router's WAN side and the ISP. Next steps:
+- Suspects: the router's WAN side and the ISP; ADR 031 narrows them by hop. Next steps:
   - `EnableSqm`: smart queue management (fq_codel or CAKE) set a little below the line's speed;
   - `RepeatSpeedTest`;
   - `ContactIsp`.

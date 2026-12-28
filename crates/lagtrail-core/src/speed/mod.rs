@@ -22,7 +22,10 @@ pub use grade::{Grade, LatencyStats};
 pub use policy::{
     Allowed, Consent, ConsentRecord, Origin, Refusal, ServerChoice, ServerKind, SpeedSettings,
 };
-pub use run::{Phase, Plan, SpeedEvent, SpeedReport, ThreadTransfers, Transfers};
+pub use run::{
+    HopLatency, HopPhase, PathLatency, Phase, Plan, SpeedEvent, SpeedReport, ThreadTransfers,
+    Transfers,
+};
 
 /// The state [`start`] checks, read by the caller from its store and the network.
 #[derive(Debug, Clone)]
@@ -30,6 +33,8 @@ pub struct Context {
     pub settings: SpeedSettings,
     pub consent: Consent,
     pub metered: Option<bool>,
+    /// The user's own router (ADR 031); `None` when there is none or it is not known.
+    pub router: Option<IpAddr>,
     pub used_today: u64,
     /// M-Lab tests since local midnight.
     pub mlab_today: policy::MlabCount,
@@ -65,6 +70,7 @@ pub fn plan(context: &Context, options: &Options, latency_target: IpAddr) -> Res
         mlab_today: context.mlab_today,
     })?;
     let mut plan = Plan::new(server, allowed.max_bytes, latency_target);
+    plan.router = context.router;
     if let Some(d) = options.duration {
         plan.duration = d.min(lagtrail_probe::speed::MAX_TRANSFER_DURATION);
     }

@@ -49,12 +49,21 @@ fn manual(allow_metered: bool) -> Options {
     }
 }
 
-async fn run(db: &Db, metered: Option<bool>, options: &Options) -> Result<SpeedReport, Refusal> {
+fn network(metered: bool) -> NetworkContext {
+    NetworkContext {
+        router: Some(IpAddr::V4(Ipv4Addr::new(192, 168, 50, 1))),
+        online: true,
+        metered,
+        ..NetworkContext::default()
+    }
+}
+
+async fn run(db: &Db, metered: bool, options: &Options) -> Result<SpeedReport, Refusal> {
     let prober = Prober::new(ProberConfig::default());
     let transfers = ThreadTransfers {
         prober: prober.clone(),
     };
-    let context = context(&db.lock(), metered);
+    let context = context(&db.lock(), &network(metered));
     run_manual(
         &prober,
         &transfers,
@@ -73,7 +82,7 @@ async fn the_test_does_not_start_without_consent() {
     let (url, connections) = counting_listener().await;
     own_server(&db.lock(), &url);
     // No consent at all, then only M-Lab's (which does not cover an own server).
-    let refused = run(&db, Some(false), &manual(false)).await;
+    let refused = run(&db, false, &manual(false)).await;
     assert_eq!(
         refused.unwrap_err(),
         Refusal::ConsentRequired {
@@ -81,19 +90,19 @@ async fn the_test_does_not_start_without_consent() {
         }
     );
     set_consent(&db.lock(), ServerKind::Mlab, true, 1).unwrap();
-    assert!(run(&db, Some(false), &manual(false)).await.is_err());
+    assert!(run(&db, false, &manual(false)).await.is_err());
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(connections.load(Ordering::Relaxed), 0, "nothing was sent");
     assert_eq!(db.lock().speed_tests(10).unwrap().len(), 0);
 
     // With the consent, the same path reaches the server (it closes at once: no data).
     set_consent(&db.lock(), ServerKind::Own, true, 2).unwrap();
-    let report = run(&db, Some(false), &manual(false)).await.unwrap();
+    let report = run(&db, false, &manual(false)).await.unwrap();
     assert!(connections.load(Ordering::Relaxed) >= 1);
     assert_eq!(report.bytes, 0);
     // Withdrawn again: refused again.
     set_consent(&db.lock(), ServerKind::Own, false, 3).unwrap();
-    assert!(run(&db, Some(false), &manual(false)).await.is_err());
+    assert!(run(&db, false, &manual(false)).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -103,7 +112,7 @@ async fn on_a_metered_connection_the_test_is_disabled_by_default() {
     own_server(&db.lock(), &url);
     set_consent(&db.lock(), ServerKind::Own, true, 1).unwrap();
     assert_eq!(
-        run(&db, Some(true), &manual(false)).await.unwrap_err(),
+        run(&db, true, &manual(false)).await.unwrap_err(),
         Refusal::Metered
     );
     // A monitor cannot be confirmed on a metered connection.
@@ -112,13 +121,13 @@ async fn on_a_metered_connection_the_test_is_disabled_by_default() {
         ..manual(true)
     };
     assert_eq!(
-        run(&db, Some(true), &monitor).await.unwrap_err(),
+        run(&db, true, &monitor).await.unwrap_err(),
         Refusal::Metered
     );
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(connections.load(Ordering::Relaxed), 0, "nothing was sent");
     // The user confirms this one test.
-    run(&db, Some(true), &manual(true)).await.unwrap();
+    run(&db, true, &manual(true)).await.unwrap();
     assert!(connections.load(Ordering::Relaxed) >= 1);
 }
 
@@ -159,7 +168,15 @@ fn consents_settings_and_tests_are_stored() {
         ..SpeedSettings::default()
     };
     write_settings(&db.lock(), &settings).unwrap();
-    let ctx = context(&db.lock(), Some(false));
+    let ctx = context(&db.lock(), &network(false));
+    // The router reaches the test's plan (ADR 031), for the Tools tab and for the monitors.
+    let router = network(false).router;
+    assert!(router.is_some());
+    assert_eq!(ctx.router, router);
+    let host = AppSpeedHost {
+        db: Arc::new(Db::in_memory()),
+    };
+    assert_eq!(host.context(&network(false)).unwrap().router, router);
     assert!(matches!(
         lagtrail_core::speed::plan(&ctx, &manual(false), LOOPBACK),
         Err(Refusal::DataLimit { .. })

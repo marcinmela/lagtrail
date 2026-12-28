@@ -60,6 +60,8 @@ pub struct NetworkContext {
     /// `network.id` of the current network.
     pub network_id: Option<NetworkId>,
     pub gateway: Option<IpAddr>,
+    /// The gateway, when it is the user's own router ([`crate::fingerprint::LocalFingerprint::router`]).
+    pub router: Option<IpAddr>,
     /// The system resolver's servers.
     pub dns: Vec<IpAddr>,
     /// There is a default route.

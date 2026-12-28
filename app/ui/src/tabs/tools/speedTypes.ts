@@ -93,6 +93,25 @@ export interface PhaseReport {
   grade: Grade | null;
 }
 
+/** `run::HopPhase`. */
+export interface HopPhase {
+  latency: LatencyStats;
+  increaseMs: number | null;
+}
+
+/** `run::HopLatency`: its `lost` counts are rate-limited answers, not loss. */
+export interface HopLatency {
+  idle: LatencyStats;
+  download: HopPhase | null;
+  upload: HopPhase | null;
+}
+
+/** `run::PathLatency` (ADR 031). */
+export interface PathLatency {
+  router: HopLatency;
+  nextHop: HopLatency;
+}
+
 /** `run::SpeedReport`. */
 export interface SpeedReport {
   startedAt: number;
@@ -110,6 +129,8 @@ export interface SpeedReport {
   outcome: 'completed' | 'cancelled' | 'failed';
   failure: { kind: 'locate'; error: { kind: string } } | { kind: 'noTransfer' } | null;
   samples: LatencySample[];
+  /** Missing or `null`: not measured. */
+  path?: PathLatency | null;
 }
 
 /** `speed::SpeedView` (app). */

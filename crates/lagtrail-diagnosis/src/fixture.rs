@@ -812,14 +812,17 @@ pub enum LoadScenario {
     LossUnderLoad,
     /// ICMP and TCP probes unanswered: speeds without a grade.
     Unanswered,
+    /// A slow radio link: the download adds 240 ms, and the router's own answers wait as long.
+    BloatedWifi,
 }
 
 impl LoadScenario {
-    pub const ALL: [LoadScenario; 4] = [
+    pub const ALL: [LoadScenario; 5] = [
         LoadScenario::Clean,
         LoadScenario::BloatedUpload,
         LoadScenario::LossUnderLoad,
         LoadScenario::Unanswered,
+        LoadScenario::BloatedWifi,
     ];
 }
 
@@ -828,7 +831,8 @@ impl LoadScenario {
 pub fn speed_report(scenario: LoadScenario) -> lagtrail_core::speed::SpeedReport {
     use lagtrail_core::speed::grade::{self, LatencyStats};
     use lagtrail_core::speed::run::{
-        LatencyProtocol, LatencySample, Outcome, Phase, PhaseReport, ServerReport, SpeedReport,
+        HopLatency, HopPhase, LatencyProtocol, LatencySample, Outcome, PathLatency, Phase,
+        PhaseReport, ServerReport, SpeedReport,
     };
     use lagtrail_probe::speed::{Direction, RatePoint, StopReason, TransferResult};
 
@@ -838,6 +842,7 @@ pub fn speed_report(scenario: LoadScenario) -> lagtrail_core::speed::SpeedReport
         LoadScenario::BloatedUpload => (14.0, 29.0, 394.0, 0, false),
         LoadScenario::LossUnderLoad => (14.0, 104.0, 60.0, 10, false),
         LoadScenario::Unanswered => (0.0, 0.0, 0.0, 0, true),
+        LoadScenario::BloatedWifi => (14.0, 254.0, 40.0, 0, false),
     };
     // A little deterministic spread around each level.
     let wobble = |i: u32| f64::from(i % 5) * 0.4 - 0.8;
@@ -898,6 +903,43 @@ pub fn speed_report(scenario: LoadScenario) -> lagtrail_core::speed::SpeedReport
         .map(|s| s.rtt_ms)
         .collect();
     let loaded = LatencyStats::from_samples(&loaded);
+    // The hops: idle, download and upload levels of the router and of the next hop. Every third
+    // probe goes unanswered, as routers limit these answers.
+    let hop = |levels: [f64; 3]| {
+        let stats = |n: u32, level: f64| {
+            let rtts: Vec<Option<f64>> = series(Phase::Idle, n, level, 3)
+                .iter()
+                .map(|s| s.rtt_ms)
+                .collect();
+            LatencyStats::from_samples(&rtts)
+        };
+        let idle = stats(8, levels[0]);
+        let phase = |level: f64| {
+            let latency = stats(24, level);
+            Some(HopPhase {
+                latency,
+                increase_ms: grade::hop_increase(&idle, &latency),
+            })
+        };
+        HopLatency {
+            idle,
+            download: phase(levels[1]),
+            upload: phase(levels[2]),
+        }
+    };
+    let path = (!silent).then(|| {
+        let (router, next_hop) = if scenario == LoadScenario::BloatedWifi {
+            ([3.0, 240.0, 28.0], [9.0, 248.0, 35.0])
+        } else {
+            // The queue is behind the router: only the next hop sees it.
+            let next = [9.0, down_ms - 5.0, up_ms - 5.0];
+            ([3.0, 4.0, 4.0], next)
+        };
+        PathLatency {
+            router: hop(router),
+            next_hop: hop(next_hop),
+        }
+    });
     let mut samples = idle;
     samples.extend(down_samples);
     samples.extend(up_samples);
@@ -923,6 +965,7 @@ pub fn speed_report(scenario: LoadScenario) -> lagtrail_core::speed::SpeedReport
         outcome: Outcome::Completed,
         failure: None,
         samples,
+        path,
     }
 }
 

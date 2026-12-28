@@ -123,6 +123,8 @@ diag-silent-hops-detail =
 
 diag-bufferbloat = Latency grows under load (bufferbloat)
 diag-bufferbloat-detail = While the connection was busy, round trips took { $load_increase } longer than when it was idle. A queue in the router or the modem fills up: calls, games and browsing lag whenever someone downloads or uploads.
+diag-local-bufferbloat = Latency grows under load between this computer and the router
+diag-local-bufferbloat-detail = While the connection was busy, round trips took { $load_increase } longer than when it was idle, and the router's own answers were delayed too. This points to the Wi-Fi or the cable to the router rather than to the internet provider.
 diag-loss-under-load = Packets are lost only under load
 diag-loss-under-load-detail = { $load_loss } of the latency probes were lost while the connection was busy, but hardly any while it was idle. A queue overflows under load (congestion); this is not random loss on the line.
 diag-low-latency-under-load = Latency stays low under load
@@ -404,3 +406,10 @@ diag-fact-load-loss = Latency probes lost under load: { $value }
 diag-fact-load-idle-loss = Latency probes lost while idle: { $value }
 diag-fact-load-down-rate = Download speed: { $value }
 diag-fact-load-up-rate = Upload speed: { $value }
+diag-fact-load-router-increase = Latency added to the router's answers: { $value }
+diag-fact-load-next-hop-increase = Latency added to the answers of the next hop after the router: { $value }
+diag-fact-load-queue-local =
+    { $value ->
+        [true] The delay arises between this computer and the router
+       *[other] The delay arises behind the router
+    }

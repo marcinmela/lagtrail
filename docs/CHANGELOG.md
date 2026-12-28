@@ -4,6 +4,19 @@ Session notes (docs/PLAN.md, definition of done). Newest first.
 
 ## [Unreleased]
 
+### Speed test: which side of the router the latency arises on (2026-12-27)
+
+- **Two more points measured** (ADR 031): beside the latency target, the speed test times the
+  router and the next hop, while idle and in each direction, with TTL-limited echoes. The grade, loss
+  and increase are measured as before. Only the user's own router counts: with a VPN that carries
+  all traffic, or a provider's public gateway, there is no hop data.
+- **Findings:** new `LocalBufferbloat` (the delay arises on the Wi-Fi or the cable to the router:
+  try a cable, move closer). `Bufferbloat` clears the local link when the router's answers stay
+  quick. Without hop data the findings are the same as before.
+- **Tools tab:** a table "Where the latency arises". Reports stored earlier still open.
+- Tested on a fake network and synthetic reports, and once on a real Wi-Fi connection (macOS). The
+  table has not been looked at in the running app yet.
+
 ### Dependency updates (2026-12-26)
 
 - **Four Dependabot pull requests in one** (#38, #40, #42, #43): `tauri` 2.13.1 with

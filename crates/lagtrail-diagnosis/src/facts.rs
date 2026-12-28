@@ -24,6 +24,7 @@ use lagtrail_probe::dns_checks::{
 use lagtrail_probe::flow::{FlowTestReport, FlowVerdict, GroupVerdict};
 use lagtrail_probe::http_timing::HttpErrorKind;
 use lagtrail_probe::net_checks::{CaptiveVerdict, PortState, TransferVerdict};
+use lagtrail_probe::speed::Direction;
 use lagtrail_probe::trace::{HopVerdict, PathAnalysis, PathTrace};
 use lagtrail_probe::{ErrorCode, ProbeStatus};
 use serde::{Deserialize, Serialize};
@@ -316,10 +317,17 @@ pub enum Fact {
     LoadIdleLoss,
     LoadDownRate,
     LoadUpRate,
+    // Where the latency under load arises (ADR 031), in the worse direction.
+    /// Latency added to the router's answers, and to the next hop's.
+    LoadRouterIncrease,
+    LoadNextHopIncrease,
+    /// The added latency arises before the router (true) or behind it (false), in every loaded
+    /// direction. Missing: not measured, partly on both sides, or the directions differ.
+    LoadQueueLocal,
 }
 
 impl Fact {
-    pub const ALL: [Fact; 101] = [
+    pub const ALL: [Fact; 104] = [
         Fact::RunInvalidated,
         Fact::NoFingerprint,
         Fact::RunIncomplete,
@@ -421,6 +429,9 @@ impl Fact {
         Fact::LoadIdleLoss,
         Fact::LoadDownRate,
         Fact::LoadUpRate,
+        Fact::LoadRouterIncrease,
+        Fact::LoadNextHopIncrease,
+        Fact::LoadQueueLocal,
     ];
 }
 
@@ -1338,6 +1349,40 @@ pub(crate) fn whole_ms(ms: f64) -> u64 {
     ms.max(0.0).floor() as u64
 }
 
+/// The least added latency that is placed on one side of the router (ADR 031): the end of grade
+/// A. Below it the differences are noise.
+const PLACED_FROM_MS: f64 = 30.0;
+/// From here a direction has a problem of its own: the rules' thresholds for `Bufferbloat` and
+/// `LossUnderLoad`.
+const FELT_FROM_MS: f64 = 60.0;
+const LOSS_FROM: f64 = 0.05;
+
+/// Whether the latency one direction adds arises before the router (`true`) or behind it
+/// (`false`); `None` when the hops do not tell.
+///
+/// Before it: the router's answers show at least half of the delay, and so do the next hop's when
+/// it answered. A delay that is not passed on is only the router being slow to answer. Behind it:
+/// the router's answers show at most a quarter.
+fn queue_is_local(
+    report: &lagtrail_core::speed::SpeedReport,
+    path: &lagtrail_core::speed::PathLatency,
+    direction: Direction,
+) -> Option<bool> {
+    let total = report.phase(direction)?.increase_ms?;
+    if total < PLACED_FROM_MS {
+        return None;
+    }
+    let router = path.router.phase(direction)?.increase_ms?;
+    let next = path.next_hop.phase(direction).and_then(|p| p.increase_ms);
+    if router <= total * 0.25 {
+        Some(false)
+    } else if router >= total * 0.5 && next.is_none_or(|n| n >= total * 0.5) {
+        Some(true)
+    } else {
+        None
+    }
+}
+
 /// Reads the facts of a speed test (latency under load, F3; S22, ADR 027). A direction that did
 /// not run, or too few answered probes for a comparison, leaves its facts out.
 pub fn extract_load(report: &lagtrail_core::speed::SpeedReport) -> Facts {
@@ -1377,6 +1422,31 @@ pub fn extract_load(report: &lagtrail_core::speed::SpeedReport) -> Facts {
     }
     if let Some(v) = report.increase_ms {
         facts.set(Fact::LoadIncrease, Value::Millis(whole_ms(v)), None);
+    }
+    if let (Some(path), Some(worst)) = (report.path, report.worst_direction()) {
+        for (hop, fact) in [
+            (&path.router, Fact::LoadRouterIncrease),
+            (&path.next_hop, Fact::LoadNextHopIncrease),
+        ] {
+            if let Some(v) = hop.phase(worst).and_then(|p| p.increase_ms) {
+                facts.set(fact, Value::Millis(whole_ms(v)), None);
+            }
+        }
+        // The worse direction, and the other one when it has a problem of its own: a finding
+        // speaks for the whole test, so all of them have to agree.
+        let affected = |d: Direction| {
+            report.phase(d).is_some_and(|p| {
+                p.increase_ms.is_some_and(|v| v >= FELT_FROM_MS) || p.latency.loss() >= LOSS_FROM
+            })
+        };
+        let mut sides = [Direction::Download, Direction::Upload]
+            .into_iter()
+            .filter(|d| *d == worst || affected(*d))
+            .map(|d| queue_is_local(report, &path, d));
+        let first = sides.next().flatten();
+        if let Some(local) = first.filter(|_| sides.all(|s| s == first)) {
+            facts.set(Fact::LoadQueueLocal, Value::Flag(local), None);
+        }
     }
     if loaded_sent > 0 {
         facts.set(

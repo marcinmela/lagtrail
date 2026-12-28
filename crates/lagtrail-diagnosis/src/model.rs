@@ -149,6 +149,8 @@ pub enum FindingId {
     SilentHops,
     // Load (S22)
     Bufferbloat,
+    /// The delay under load arises between this computer and the router (ADR 031).
+    LocalBufferbloat,
     LossUnderLoad,
     LowLatencyUnderLoad,
     LoadNotMeasured,
@@ -190,7 +192,7 @@ pub enum FindingId {
 }
 
 impl FindingId {
-    pub const ALL: [FindingId; 60] = [
+    pub const ALL: [FindingId; 61] = [
         FindingId::RunInvalidated,
         FindingId::NoMeasurements,
         FindingId::RunIncomplete,
@@ -218,6 +220,7 @@ impl FindingId {
         FindingId::HopRateLimited,
         FindingId::SilentHops,
         FindingId::Bufferbloat,
+        FindingId::LocalBufferbloat,
         FindingId::LossUnderLoad,
         FindingId::LowLatencyUnderLoad,
         FindingId::LoadNotMeasured,
@@ -282,7 +285,8 @@ impl FindingId {
             TlsIntercepted | PmtuBlackHole | QuicBlocked | PortsBlocked => Stage::Services,
             WeakWifiSignal | LossOnWifiLink | SlowWifiLink | WifiPowerSave
             | WifiRoamedDuringRun => Stage::Radio,
-            Bufferbloat | LossUnderLoad | LowLatencyUnderLoad | LoadNotMeasured => Stage::Load,
+            Bufferbloat | LocalBufferbloat | LossUnderLoad | LowLatencyUnderLoad
+            | LoadNotMeasured => Stage::Load,
             NoProblemFound => Stage::Verdict,
         }
     }
@@ -315,7 +319,7 @@ impl FindingId {
             | DnsRedirected | NxdomainRewritten | DnsAnswersLate | DnsUncachedSlow
             | DnsLargeAnswersLost | DnsTcpFallbackBroken | CaptivePortal | Ipv6Broken
             | RouterDnsSlow | RouterDnsFailing | TlsIntercepted | PmtuBlackHole
-            | WeakWifiSignal | Bufferbloat | LossUnderLoad => Kind::Problem,
+            | WeakWifiSignal | Bufferbloat | LocalBufferbloat | LossUnderLoad => Kind::Problem,
             NoProblemFound | LowLatencyUnderLoad => Kind::Healthy,
         }
     }

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lagtrail_core::monitor::exec::SpeedHost;
+use lagtrail_core::monitor::scheduler::NetworkContext;
 use lagtrail_core::speed::policy::{CONSENT_KEY, SETTINGS_KEY, local_day_start};
 use lagtrail_core::speed::run::{LatencySample, Outcome, Phase};
 use lagtrail_core::speed::{
@@ -75,7 +76,7 @@ pub fn used_today(store: &Store, now: i64) -> u64 {
 }
 
 /// The policy's state now.
-pub fn context(store: &Store, metered: Option<bool>) -> Context {
+pub fn context(store: &Store, network: &NetworkContext) -> Context {
     let since = local_day_start(now_ms());
     let (automated, all) = store
         .speed_test_counts_since(since, "mlab")
@@ -83,7 +84,8 @@ pub fn context(store: &Store, metered: Option<bool>) -> Context {
     Context {
         settings: read_settings(store),
         consent: read_consent(store),
-        metered,
+        metered: Some(network.metered),
+        router: network.router,
         used_today: store.speed_bytes_since(since).unwrap_or(0),
         mlab_today: lagtrail_core::speed::policy::MlabCount { automated, all },
     }
@@ -134,8 +136,8 @@ pub struct AppSpeedHost {
 }
 
 impl SpeedHost for AppSpeedHost {
-    fn context(&self, metered: bool) -> Option<Context> {
-        Some(context(&self.db.lock(), Some(metered)))
+    fn context(&self, network: &NetworkContext) -> Option<Context> {
+        Some(context(&self.db.lock(), network))
     }
 
     fn finished(&self, monitor: MonitorId, network: Option<NetworkId>, report: &SpeedReport) {
